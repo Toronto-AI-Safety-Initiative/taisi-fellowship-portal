@@ -56,17 +56,24 @@ export async function pageInfo(raw: string): Promise<PageInfo> {
   }
   if (!allowed(url)) return empty;
 
+  const youtube = /(^|\.)youtube\.com$|^youtu\.be$/.test(url.hostname);
   let res: Response;
   try {
     res = await fetch(url, {
       redirect: "follow",
       signal: AbortSignal.timeout(10000),
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; TAISI portal)", "Accept-Language": "en" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+        "Accept-Language": "en",
+        // Skips YouTube's cookie-consent page, which servers outside North
+        // America are shown instead of the video.
+        ...(youtube && { Cookie: "CONSENT=YES+1; SOCS=CAI" }),
+      },
     });
   } catch {
-    return empty;
+    return youtube ? youtubeTitleOnly(url) : empty;
   }
-  if (!res.ok) return empty;
+  if (!res.ok) return youtube ? youtubeTitleOnly(url) : empty;
 
   const type = res.headers.get("content-type") ?? "";
   if (type.includes("pdf")) {
@@ -78,12 +85,26 @@ export async function pageInfo(raw: string): Promise<PageInfo> {
   const title = decode(meta(html, "og:title") ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
 
   // YouTube: the video's length, not a reading estimate.
-  const seconds = /"lengthSeconds":"(\d+)"/.exec(html)?.[1];
-  if (/(^|\.)youtube\.com$|^youtu\.be$/.test(url.hostname) && seconds) {
-    return { title: title.replace(/ - YouTube$/, ""), time: formatMinutes(Number(seconds) / 60), words: 0, excerpt: decode(meta(html, "og:description") ?? "").slice(0, 1500) };
+  if (youtube) {
+    const seconds = /"lengthSeconds":"(\d+)"/.exec(html)?.[1];
+    const clean = title.replace(/\s*-\s*YouTube$/, "").trim();
+    if (!seconds || !clean) return youtubeTitleOnly(url);
+    return { title: clean, time: formatMinutes(Number(seconds) / 60), words: 0, excerpt: decode(meta(html, "og:description") ?? "").slice(0, 1500) };
   }
 
   const text = bodyText(html);
   const words = text.split(" ").filter((w) => /[a-z]/i.test(w)).length;
   return { title, time: words > 150 ? formatMinutes(words / WPM) : "", words, excerpt: text.slice(0, 2500) };
+}
+
+// YouTube's official lookup gives the title even when the page itself can't
+// be read. It doesn't give a length, so the time is left for the admin.
+async function youtubeTitleOnly(url: URL): Promise<PageInfo> {
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url.toString())}`, { signal: AbortSignal.timeout(8000) });
+    const data = res.ok ? await res.json() : null;
+    return { title: typeof data?.title === "string" ? data.title : "", time: "", words: 0, excerpt: "" };
+  } catch {
+    return { title: "", time: "", words: 0, excerpt: "" };
+  }
 }
