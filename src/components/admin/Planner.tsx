@@ -761,6 +761,8 @@ function GroupTile({
   onRemoveFellow: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // Picking the cohort's current time again clears it.
+  const pick = (s: Start) => onChange(group.day === s.day && group.start === s.start ? { day: null, start: null } : { day: s.day, start: s.start });
   const firstNames = group.facilitatorIds.map((id) => facilitators.find((f) => f.id === id)?.name.split(" ")[0]).filter(Boolean).join(" and ");
   const green = fellows.filter((f) => fitIn(f) === "fit").length;
   const red = fellows.filter((f) => fitIn(f) === "miss").length;
@@ -889,7 +891,7 @@ function GroupTile({
               <button
                 key={`${s.day}:${s.start}`}
                 type="button"
-                onClick={() => onChange({ day: s.day, start: s.start })}
+                onClick={() => pick(s)}
                 aria-pressed={on}
                 className={`block w-full rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] ${on ? "border-accent bg-accent/5" : "border-line hover:border-accent"}`}
               >
@@ -939,7 +941,7 @@ function GroupTile({
           unplaced={unplaced}
           current={group.day !== null && group.start !== null ? { day: group.day, start: group.start } : null}
           onHover={onHover}
-          onPick={(s) => onChange({ day: s.day, start: s.start })}
+          onPick={pick}
           onClose={() => {
             setExpanded(false);
             onHover(null);
@@ -997,7 +999,7 @@ function TimeList({
                     <li key={s.start}>
                       <button
                         type="button"
-                        title={slotLabel(s.day, s.start, length)}
+                        title={on ? "Click again to clear the time" : slotLabel(s.day, s.start, length)}
                         onMouseEnter={() => onHover(s)}
                         onFocus={() => onHover(s)}
                         onBlur={() => onHover(null)}
