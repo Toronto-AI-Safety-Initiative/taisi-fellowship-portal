@@ -62,6 +62,8 @@ export default function People({
   const [filter, setFilter] = useState<Filter>("everyone");
   const [layout, setLayout] = useState<"cohorts" | "list">("cohorts");
   const [viewing, setViewing] = useState<PersonRow | null>(null);
+  // Clicking the same name again closes the panel.
+  const open = (p: PersonRow) => setViewing((v) => (v?.id === p.id ? null : p));
   const [details, setDetails] = useState<CohortGroup | null>(null);
   const [editing, setEditing] = useState<PersonRow | null>(null);
   const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
@@ -91,74 +93,80 @@ export default function People({
         </section>
       )}
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Chips size="sm" options={["cohorts", "list"] as const} value={layout} onChange={setLayout} format={(l) => (l === "cohorts" ? "By cohort" : "One list")} />
-          <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
+      <div className={`mt-8 ${viewing ? "lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-5" : ""}`}>
+        {viewing && (
+          <PersonPanel inline key={viewing.id} name={viewing.name} background={backgrounds[viewing.id]} onClose={() => setViewing(null)} />
+        )}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Chips size="sm" options={["cohorts", "list"] as const} value={layout} onChange={setLayout} format={(l) => (l === "cohorts" ? "By cohort" : "One list")} />
+              <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
+            </div>
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-text-secondary">
+              {Object.entries(MARK).map(([status, m]) => (
+                <span key={status} className="flex items-center gap-1.5">
+                  <span className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded text-[10.5px] font-semibold ${m.style}`}>{m.short}</span>
+                  {status}
+                </span>
+              ))}
+            </p>
+          </div>
+
+          {layout === "list" && (
+            <div className="mt-6">
+              <div className="mb-2 flex justify-end">
+                {everyone.some((p) => !p.status && p.email) && (
+                  <CopyButton text={everyone.filter((p) => keep(p) && !p.status && p.email).map((p) => p.email).join(", ")} label="Copy these emails" />
+                )}
+              </div>
+              <PeopleTable
+                rows={everyone.filter(keep).sort((x, y) => Number(!!x.status) - Number(!!y.status) || x.name.localeCompare(y.name))}
+                cohortOf={(id) =>
+                  groups
+                    .filter((g) => g.cohort && g.people.some((p) => p.id === id))
+                    .map((g) => g.label)
+                    .join(", ")
+                }
+                onStatus={setEditing}
+                onOpen={open}
+              />
+            </div>
+          )}
+
+          {layout === "cohorts" && groups.map((g) => {
+            const shown = g.people.filter(keep);
+            if (!shown.length && filter !== "everyone") return null;
+            const emails = g.people.filter((p) => !p.status).map((p) => p.email).filter(Boolean);
+            return (
+              <section key={g.id || "none"} className="mt-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p>
+                    <span className="text-[16px] font-semibold">{g.label}</span>
+                    {g.meeting && <span className="ml-2 text-[13px] text-muted">{g.meeting}</span>}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+                    {g.cohort && (
+                      <>
+                        <a href={`/?cohort=${g.id}`} className="font-semibold text-accent hover:underline">
+                          Cohort page
+                        </a>
+                        <DocLink key={g.cohort.sessionDoc} cohortId={g.id} cohortName={g.label} doc={g.cohort.sessionDoc} />
+                        <button type="button" className="font-semibold text-muted hover:text-accent" onClick={() => setDetails(g)}>
+                          Edit details
+                        </button>
+                      </>
+                    )}
+                    {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
+                  </div>
+                </div>
+                <PeopleTable rows={shown} onStatus={setEditing} onOpen={open} />
+              </section>
+            );
+          })}
         </div>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-text-secondary">
-          {Object.entries(MARK).map(([status, m]) => (
-            <span key={status} className="flex items-center gap-1.5">
-              <span className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded text-[10.5px] font-semibold ${m.style}`}>{m.short}</span>
-              {status}
-            </span>
-          ))}
-        </p>
       </div>
 
-      {layout === "list" && (
-        <div className="mt-6">
-          <div className="mb-2 flex justify-end">
-            {everyone.some((p) => !p.status && p.email) && (
-              <CopyButton text={everyone.filter((p) => keep(p) && !p.status && p.email).map((p) => p.email).join(", ")} label="Copy these emails" />
-            )}
-          </div>
-          <PeopleTable
-            rows={everyone.filter(keep).sort((x, y) => Number(!!x.status) - Number(!!y.status) || x.name.localeCompare(y.name))}
-            cohortOf={(id) =>
-              groups
-                .filter((g) => g.cohort && g.people.some((p) => p.id === id))
-                .map((g) => g.label)
-                .join(", ")
-            }
-            onStatus={setEditing}
-            onOpen={setViewing}
-          />
-        </div>
-      )}
-
-      {layout === "cohorts" && groups.map((g) => {
-        const shown = g.people.filter(keep);
-        if (!shown.length && filter !== "everyone") return null;
-        const emails = g.people.filter((p) => !p.status).map((p) => p.email).filter(Boolean);
-        return (
-          <section key={g.id || "none"} className="mt-8">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p>
-                <span className="text-[16px] font-semibold">{g.label}</span>
-                {g.meeting && <span className="ml-2 text-[13px] text-muted">{g.meeting}</span>}
-              </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-                {g.cohort && (
-                  <>
-                    <a href={`/?cohort=${g.id}`} className="font-semibold text-accent hover:underline">
-                      Cohort page
-                    </a>
-                    <DocLink key={g.cohort.sessionDoc} cohortId={g.id} cohortName={g.label} doc={g.cohort.sessionDoc} />
-                    <button type="button" className="font-semibold text-muted hover:text-accent" onClick={() => setDetails(g)}>
-                      Edit details
-                    </button>
-                  </>
-                )}
-                {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
-              </div>
-            </div>
-            <PeopleTable rows={shown} onStatus={setEditing} onOpen={setViewing} />
-          </section>
-        );
-      })}
-
-      {viewing && <PersonPanel key={viewing.id} name={viewing.name} background={backgrounds[viewing.id]} onClose={() => setViewing(null)} />}
 
       <Sheet open={!!details} onClose={() => setDetails(null)} title={details?.label ?? ""}>
         {details?.cohort && (

@@ -7,7 +7,19 @@ import { useEffect } from "react";
 // question wording.
 export type Background = { major: string; year: string; track: string; prior: string; ml: string };
 
-export default function PersonPanel({ name, background, onClose }: { name: string; background?: Background; onClose: () => void }) {
+// `inline` sits in the page's layout (the People tab, to the left of the
+// list); otherwise it's fixed down the right of the window.
+export default function PersonPanel({
+  name,
+  background,
+  onClose,
+  inline = false,
+}: {
+  name: string;
+  background?: Background;
+  onClose: () => void;
+  inline?: boolean;
+}) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", esc);
@@ -18,7 +30,11 @@ export default function PersonPanel({ name, background, onClose }: { name: strin
   return (
     <aside
       aria-label={name}
-      className="slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
+      className={
+        inline
+          ? "slide-left card mb-5 flex flex-col lg:sticky lg:top-20 lg:mb-0 lg:max-h-[calc(100vh-6rem)]"
+          : "slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
+      }
     >
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
