@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Reading, Week } from "@/lib/data";
 import { send } from "@/lib/client";
+import Chips from "@/components/Chips";
 import { WEEK_NUMBERS } from "@/lib/schema";
 
 // Edits what fellows and facilitators see each week: the week's text and
@@ -49,11 +50,17 @@ export default function AdminContent({ weeks, readings }: { weeks: Week[]; readi
       </datalist>
       <ul className="card mt-3 px-4">
         {list.map((r, i) => (
-          <ReadingRow key={`${r.id}:${JSON.stringify(r)}:${i}`} reading={r} order={list.map((x) => x.id)} index={i} />
+          <ReadingRow
+            key={`${r.id}:${JSON.stringify(r)}:${i}`}
+            reading={r}
+            order={list.map((x) => x.id)}
+            index={i}
+            others={list.filter((x) => x.id !== r.id && !x.partOf)}
+          />
         ))}
         {list.length === 0 && <li className="py-4 text-[14px] text-muted">No readings for this week yet.</li>}
       </ul>
-      <AddReading key={selected} week={selected} />
+      <AddReading key={selected} week={selected} others={list.filter((x) => !x.partOf)} />
     </div>
   );
 }
@@ -126,9 +133,9 @@ function WeekForm({ number, week }: { number: number; week?: Week }) {
   );
 }
 
-type Draft = { title: string; url: string; section: string; time: string; note: string; parts: string };
+type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string };
 
-function ReadingFields({ d, set }: { d: Draft; set: (k: keyof Draft, v: string) => void }) {
+function ReadingFields({ d, set, others }: { d: Draft; set: (k: keyof Draft, v: string) => void; others: Reading[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-[1fr_180px_140px]">
       <label className="block sm:col-span-3">
@@ -151,16 +158,23 @@ function ReadingFields({ d, set }: { d: Draft; set: (k: keyof Draft, v: string) 
         <span className="text-[13px] font-semibold">Note</span>
         <input className="field mt-1" placeholder="Optional line under the title" value={d.note} onChange={(e) => set("note", e.target.value)} />
       </label>
-      <label className="block sm:col-span-3">
-        <span className="text-[13px] font-semibold">Parts</span>
-        <span className="ml-2 text-[12px] text-muted">Optional, one per line as: Title | link</span>
-        <textarea className="field mt-1 font-mono text-[13px]" rows={3} value={d.parts} onChange={(e) => set("parts", e.target.value)} />
-      </label>
+      {others.length > 0 && (
+        <div className="sm:col-span-3">
+          <Chips
+            label="Part of"
+            size="sm"
+            options={["", ...others.map((r) => r.id)]}
+            value={d.partOf}
+            onChange={(v) => set("partOf", v)}
+            format={(id) => (id ? others.find((r) => r.id === id)?.title ?? "" : "Its own reading")}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-function ReadingRow({ reading, order, index }: { reading: Reading; order: string[]; index: number }) {
+function ReadingRow({ reading, order, index, others }: { reading: Reading; order: string[]; index: number; others: Reading[] }) {
   const [editing, setEditing] = useState(false);
   const [d, setD] = useState<Draft>({
     title: reading.title,
@@ -168,7 +182,7 @@ function ReadingRow({ reading, order, index }: { reading: Reading; order: string
     section: reading.section,
     time: reading.time,
     note: reading.note,
-    parts: reading.parts.map((p) => (p.url ? `${p.title} | ${p.url}` : p.title)).join("\n"),
+    partOf: reading.partOf,
   });
   const { state, error, run } = useSave();
 
@@ -198,7 +212,7 @@ function ReadingRow({ reading, order, index }: { reading: Reading; order: string
                 run("PATCH", "/api/admin/readings", { id: reading.id, ...d }, () => setEditing(false));
               }}
             >
-              <ReadingFields d={d} set={(k, v) => setD((x) => ({ ...x, [k]: v }))} />
+              <ReadingFields d={d} set={(k, v) => setD((x) => ({ ...x, [k]: v }))} others={others} />
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button type="submit" className="btn btn-primary" disabled={state === "saving"}>
                   Save
@@ -222,7 +236,7 @@ function ReadingRow({ reading, order, index }: { reading: Reading; order: string
               <div className="min-w-0">
                 <p className="text-[15px] font-semibold">{reading.title}</p>
                 <p className="truncate text-[13px] text-muted">
-                  {reading.section}
+                  {reading.partOf ? `Part of ${others.find((r) => r.id === reading.partOf)?.title ?? "another reading"}` : reading.section}
                   {reading.time && ` · ${reading.time}`}
                   {reading.url && ` · ${reading.url}`}
                 </p>
@@ -239,8 +253,8 @@ function ReadingRow({ reading, order, index }: { reading: Reading; order: string
   );
 }
 
-function AddReading({ week }: { week: number }) {
-  const empty: Draft = { title: "", url: "", section: "Core", time: "", note: "", parts: "" };
+function AddReading({ week, others }: { week: number; others: Reading[] }) {
+  const empty: Draft = { title: "", url: "", section: "Core", time: "", note: "", partOf: "" };
   const [d, setD] = useState(empty);
   const [open, setOpen] = useState(false);
   const { state, error, run } = useSave();
@@ -260,7 +274,7 @@ function AddReading({ week }: { week: number }) {
         run("POST", "/api/admin/readings", { week, ...d }, () => setD(empty));
       }}
     >
-      <ReadingFields d={d} set={(k, v) => setD((x) => ({ ...x, [k]: v }))} />
+      <ReadingFields d={d} set={(k, v) => setD((x) => ({ ...x, [k]: v }))} others={others} />
       <div className="mt-3 flex items-center gap-3">
         <button type="submit" className="btn btn-primary" disabled={state === "saving"}>
           {state === "saving" ? "Adding…" : "Add to week " + week}

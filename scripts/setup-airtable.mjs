@@ -60,7 +60,7 @@ const TABLES = [
       text("Time", 'Estimated reading time as shown to fellows, e.g. "13 min".'),
       rich("Note", "Optional line under the title. Markdown, so it can hold extra links."),
       num("Order", "Sort order within the week."),
-      long("Parts", 'Optional. One per line as "Title | link", shown as a list under the reading (e.g. the videos in a playlist).'),
+      link("Part of", "Readings"),
     ],
   },
   {

@@ -1,0 +1,6 @@
+.env*
+!.env.example
+*.pdf
+*.zip
+.next
+node_modules

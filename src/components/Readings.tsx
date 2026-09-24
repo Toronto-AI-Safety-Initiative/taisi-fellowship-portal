@@ -9,92 +9,40 @@ import Markdown from "./Markdown";
 // view. Fellows can mark each one done, rate it, and log how long it took;
 // facilitators see the list alone.
 export default function Readings({ readings, logs, editable }: { readings: Reading[]; logs: ReadingLog[]; editable: boolean }) {
+  // Parts of a reading (like the videos in a series) are listed under it,
+  // not on their own.
+  const ids = new Set(readings.map((r) => r.id));
+  const partsOf = (id: string) => readings.filter((r) => r.partOf === id);
   const sections: { name: string; items: Reading[] }[] = [];
-  for (const r of readings) {
+  for (const r of readings.filter((x) => !x.partOf || !ids.has(x.partOf))) {
     const section = sections.find((s) => s.name === r.section);
     if (section) section.items.push(r);
     else sections.push({ name: r.section, items: [r] });
   }
   const byReading = new Map(logs.map((l) => [l.readingId, l]));
-  const [reader, setReader] = useState<Reading | null>(null);
 
   if (!readings.length) return <p className="text-[15px] text-muted">No readings have been posted for this week yet.</p>;
 
-  // The list stays mounted while the reader is open, so nothing typed or
-  // ticked on it is lost.
   return (
-    <>
-    {reader && <ReaderPane key={reader.id} reading={reader} onClose={() => setReader(null)} />}
-    <div className={`space-y-8 ${reader ? "hidden" : ""}`}>
+    <div className="space-y-8">
       {sections.map((s) => (
         <section key={s.name}>
           <h3 className="mb-2.5 flex items-baseline gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
             {s.name}
-            {sectionTime(s.items) && <span className="tracking-normal normal-case">· {sectionTime(s.items)}</span>}
+            {sectionTime(s.items, partsOf) && <span className="tracking-normal normal-case">· {sectionTime(s.items, partsOf)}</span>}
           </h3>
           <ul className="space-y-2">
-            {s.items.map((r) => (
-              <ReadingItem key={r.id} reading={r} log={byReading.get(r.id)} editable={editable} onOpenHere={() => setReader(r)} />
-            ))}
+            {s.items.map((r) =>
+              partsOf(r.id).length ? (
+                <ReadingGroup key={r.id} reading={r} parts={partsOf(r.id)} logs={byReading} editable={editable} />
+              ) : (
+                <ReadingItem key={r.id} reading={r} log={byReading.get(r.id)} editable={editable} />
+              ),
+            )}
           </ul>
         </section>
       ))}
     </div>
-    </>
-  );
-}
-
-// Beta: the reading's own page, shown inside the portal so notes can sit
-// beside it. Sites that refuse to be shown inside another page get a link to
-// open it in a new tab instead.
-function ReaderPane({ reading, onClose }: { reading: Reading; onClose: () => void }) {
-  const [src, setSrc] = useState<string | null | undefined>(undefined);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-    let live = true;
-    send<{ src: string | null }>("GET", `/api/frameable?reading=${reading.id}`).then((r) => live && setSrc(r.ok ? r.data.src : null));
-    return () => {
-      live = false;
-    };
-  }, [reading.id]);
-
-  return (
-    <section className="card flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-        <p className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
-          <span className="rounded-full bg-amber-mist px-2 py-0.5 text-[10.5px] font-semibold tracking-wide text-plum-deep uppercase">Beta</span>
-          <span className="truncate">{reading.title}</span>
-        </p>
-        <div className="flex items-center gap-3 text-[13px] font-semibold">
-          <a href={reading.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-accent">
-            Open in new tab ↗
-          </a>
-          <button type="button" onClick={onClose} className="btn btn-secondary px-3 py-1 text-[13px]">
-            Back to readings
-          </button>
-        </div>
-      </div>
-      {src === undefined ? (
-        <p className="p-6 text-[14px] text-muted">Loading…</p>
-      ) : src ? (
-        <iframe
-          src={src}
-          title={reading.title}
-          className="w-full flex-1 bg-white"
-          referrerPolicy="no-referrer"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
-          allow="fullscreen; encrypted-media; picture-in-picture"
-        />
-      ) : (
-        <div className="p-6">
-          <p className="text-[15px]">This site doesn&apos;t allow being opened inside the portal.</p>
-          <a href={reading.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-4 px-3 py-1.5 text-[13px]">
-            Open in new tab ↗
-          </a>
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -116,17 +64,83 @@ function duration(total: number) {
   return h ? `${h} hr${m ? ` ${m} min` : ""}` : `${m} min`;
 }
 
-function sectionTime(items: Reading[]) {
-  const times = items.map((r) => minutes(r.time)).filter((t): t is [number, number] => !!t);
+function sectionTime(items: Reading[], partsOf: (id: string) => Reading[]) {
+  const leaves = items.flatMap((r) => (partsOf(r.id).length ? partsOf(r.id) : [r]));
+  const times = leaves.map((r) => minutes(r.time)).filter((t): t is [number, number] => !!t);
   if (!times.length) return "";
   const low = times.reduce((a, t) => a + t[0], 0);
   const high = times.reduce((a, t) => a + t[1], 0);
   return low === high ? duration(low) : `${duration(low)} to ${duration(high)}`;
 }
 
+// A reading made of parts: a tile for the whole, which opens to show a full
+// tile for each part, each marked read on its own.
+function ReadingGroup({ reading, parts, logs, editable }: { reading: Reading; parts: Reading[]; logs: Map<string, ReadingLog>; editable: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState(() => new Set(parts.filter((p) => logs.get(p.id)?.done).map((p) => p.id)));
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const { id, done } = (e as CustomEvent<{ id: string; done: boolean }>).detail;
+      if (!parts.some((p) => p.id === id)) return;
+      setRead((prev) => {
+        if (prev.has(id) === done) return prev;
+        const next = new Set(prev);
+        if (done) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    };
+    window.addEventListener("reading-done", onChange);
+    return () => window.removeEventListener("reading-done", onChange);
+  }, [parts]);
+
+  return (
+    <li>
+      <div className="card flex items-start gap-3 px-4 py-3">
+        <SiteIcon url={reading.url} />
+        <div className="min-w-0 flex-1">
+          {reading.url ? (
+            <a href={reading.url} target="_blank" rel="noopener noreferrer" className="text-[15px] leading-snug font-semibold text-text hover:text-accent">
+              {reading.title}
+              <svg className="ml-1.5 inline-block align-[-1px] text-accent" width="11" height="11" viewBox="0 0 12 12" aria-hidden>
+                <path d="M4 2h6v6M10 2L3 9" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+            </a>
+          ) : (
+            <span className="text-[15px] leading-snug font-semibold">{reading.title}</span>
+          )}
+          {reading.note && (
+            <div className="mt-1 text-text-secondary">
+              <Markdown small>{reading.note}</Markdown>
+            </div>
+          )}
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+            {editable ? `${read.size} of ${parts.length} read` : `${parts.length} parts`}
+            <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
+              <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
+          </button>
+        </div>
+        {reading.time && (
+          <span className="mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
+            {reading.time}
+          </span>
+        )}
+      </div>
+      {/* Kept mounted while closed, so the count above stays right. */}
+      <ul className={`mt-2 space-y-2 border-l-2 border-line pl-3 sm:ml-5 ${open ? "" : "hidden"}`}>
+        {parts.map((p) => (
+          <ReadingItem key={p.id} reading={p} log={logs.get(p.id)} editable={editable} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
 type Draft = { rating: number | null; minutes: number | null; done: boolean };
 
-function ReadingItem({ reading, log, editable, onOpenHere }: { reading: Reading; log?: ReadingLog; editable: boolean; onOpenHere: () => void }) {
+function ReadingItem({ reading, log, editable }: { reading: Reading; log?: ReadingLog; editable: boolean }) {
   const [draft, setDraft] = useState<Draft>({ rating: log?.rating ?? null, minutes: log?.minutes ?? null, done: log?.done ?? false });
   const { state, error } = useAutosave(draft, (d) => send("PUT", "/api/logs", { reading: reading.id, ...d }), 400);
   // Lets the "Get started" checklist keep its reading count current.
@@ -150,12 +164,6 @@ function ReadingItem({ reading, log, editable, onOpenHere }: { reading: Reading;
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
           {!!draft.minutes && <span>took you {draft.minutes} min</span>}
-          {reading.url && (
-            <button type="button" onClick={onOpenHere} className="flex items-center gap-1 font-semibold text-muted hover:text-accent">
-              Open here
-              <span className="rounded-full bg-amber-mist px-1.5 py-px text-[10px] font-semibold text-plum-deep uppercase">Beta</span>
-            </button>
-          )}
           {editable && <Stars value={draft.rating} onChange={(rating) => setDraft((d) => ({ ...d, rating }))} label={reading.title} />}
           {editable && <SaveNote state={state} error={error} />}
         </div>
@@ -164,7 +172,6 @@ function ReadingItem({ reading, log, editable, onOpenHere }: { reading: Reading;
             <Markdown small>{reading.note}</Markdown>
           </div>
         )}
-        {reading.parts.length > 0 && <Parts parts={reading.parts} />}
       </div>
 
       {reading.time && (
@@ -272,36 +279,6 @@ function TimeMenu({ minutes, onChange, title }: { minutes: number | null; onChan
             )}
           </div>
         </form>
-      )}
-    </div>
-  );
-}
-
-// A reading made of several pieces, like the videos in a playlist.
-function Parts({ parts }: { parts: Reading["parts"] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-1.5">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
-        {parts.length} parts
-        <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
-          <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
-      </button>
-      {open && (
-        <ol className="mt-1.5 space-y-1 text-[14px]">
-          {parts.map((p, i) => (
-            <li key={i}>
-              {p.url ? (
-                <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-text hover:text-accent">
-                  {p.title} <span className="text-accent">↗</span>
-                </a>
-              ) : (
-                p.title
-              )}
-            </li>
-          ))}
-        </ol>
       )}
     </div>
   );

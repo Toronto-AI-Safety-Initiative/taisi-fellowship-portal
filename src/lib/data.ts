@@ -35,18 +35,9 @@ export type Fellow = Person & {
 export type Account = { id: string; email: string; role: Role; personId: string; hash: string; dismissed: string[] };
 
 export type Week = { id: string; number: number; title: string; published: boolean; goals: string; prompts: string; guide: string };
-export type ReadingPart = { title: string; url: string };
-export type Reading = { id: string; week: number; title: string; url: string; section: string; time: string; note: string; parts: ReadingPart[] };
-
-// "Title | link" per line, as typed in Airtable or the admin editor.
-export const parseParts = (text: string): ReadingPart[] =>
-  text
-    .split("\n")
-    .map((line) => {
-      const i = line.lastIndexOf("|");
-      return i < 0 ? { title: line.trim(), url: "" } : { title: line.slice(0, i).trim(), url: line.slice(i + 1).trim() };
-    })
-    .filter((p) => p.title);
+// `partOf` is the reading this one belongs to (e.g. one video in a series),
+// or "" for a reading of its own.
+export type Reading = { id: string; week: number; title: string; url: string; section: string; time: string; note: string; partOf: string };
 
 export type ReadingLog = { readingId: string; rating: number | null; minutes: number | null; done: boolean };
 export type Visit = { id: string; fellowId: string; cohortId: string; week: number };
@@ -190,7 +181,7 @@ export const getContent = cache(async () => {
         section: choice(r.fields[F.readings.section]) || "Readings",
         time: str(r.fields[F.readings.time]).trim(),
         note: str(r.fields[F.readings.note]),
-        parts: parseParts(str(r.fields[F.readings.parts])),
+        partOf: ids(r.fields[F.readings.partOf])[0] ?? "",
       },
       order: num(r.fields[F.readings.order]) ?? Number.MAX_SAFE_INTEGER,
     }))

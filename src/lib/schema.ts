@@ -75,7 +75,7 @@ export const F = {
     time: "fldOXnktZVsS14zgJ",
     note: "fldA2BwmJU6UczC1L",
     order: "fld2L3ut2wIrW6Oeo",
-    parts: "fldiesxdZS7LAheQa",
+    partOf: "fldbH5Yk6KMZflSNC",
   },
   accounts: {
     email: "fldvMQXCpFxrrSoKY",

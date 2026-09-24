@@ -223,7 +223,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
 // Week 1's core readings (or all of them, if none are marked core) that the
 // fellow has marked done, for the "Get started" checklist.
 function week1Progress(readings: Reading[], logs: ReadingLog[]) {
-  const week1 = readings.filter((r) => r.week === 1);
+  const week1 = readings.filter((r) => r.week === 1 && !readings.some((p) => p.partOf === r.id));
   const core = week1.some((r) => r.section === "Core") ? week1.filter((r) => r.section === "Core") : week1;
   const done = new Set(logs.filter((l) => l.done).map((l) => l.readingId));
   return { ids: core.map((r) => r.id), done: core.filter((r) => done.has(r.id)).map((r) => r.id) };

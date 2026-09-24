@@ -16,7 +16,7 @@ function readingFields(body: Record<string, unknown>) {
     [F.readings.section]: text(body.section, 100).trim() || "Core",
     [F.readings.time]: text(body.time, 100).trim(),
     [F.readings.note]: text(body.note, 5000),
-    [F.readings.parts]: text(body.parts, 10000),
+    [F.readings.partOf]: isRecordId(body.partOf) ? [body.partOf] : [],
   };
 }
 
