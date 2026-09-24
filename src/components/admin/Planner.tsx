@@ -47,6 +47,7 @@ export default function Planner({
   const [selected, setSelected] = useState<string[]>([]);
   const [over, setOver] = useState("");
   const [confirming, setConfirming] = useState<"" | "submit" | "reset">("");
+  const [removing, setRemoving] = useState<PlanGroup | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [suggested, setSuggested] = useState<{ before: Plan; placed: number } | null>(null);
@@ -120,11 +121,17 @@ export default function Planner({
     const key = `new-${Date.now().toString(36)}`;
     setPlan((p) => ({
       ...p,
-      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: focus ? [focus] : [], day: null, start: null, fellowIds: [] }],
+      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [] }],
     }));
   }
   function removeCohort(g: PlanGroup) {
-    setPlan((p) => ({ ...p, pool: [...p.pool, ...g.fellowIds], groups: p.groups.filter((x) => x.key !== g.key) }));
+    setPlan((p) => ({
+      ...p,
+      pool: [...p.pool, ...g.fellowIds],
+      groups: p.groups.filter((x) => x.key !== g.key),
+      removed: g.cohortId ? [...p.removed, g.cohortId] : p.removed,
+    }));
+    setRemoving(null);
   }
   function suggest() {
     const result = suggestMatching(plan, fellows, facilitators, maxSize);
@@ -192,7 +199,7 @@ export default function Planner({
     .map((id) => byId.get(id)!)
     .filter((f) => f && matches(f) && (!onlyFits || !focus || fitPool(f) === "fit"))
     .sort((a, b) => Number(fitPool(b) === "fit") - Number(fitPool(a) === "fit") || a.name.localeCompare(b.name));
-  const changed = changes.moved + changes.created + changes.updated > 0;
+  const changed = changes.moved + changes.created + changes.updated + plan.removed.length > 0;
 
   return (
     <div onKeyDown={(e) => e.key === "Escape" && setSelected([])}>
@@ -311,13 +318,17 @@ export default function Planner({
                 onToggle={toggle}
                 onMoveHere={() => move(selected, g.key)}
                 onChange={(change) => setGroup(g.key, change)}
-                onRemove={g.cohortId ? undefined : () => removeCohort(g)}
+                onRemove={() => setRemoving(g)}
               />
             ))}
+            <button
+              type="button"
+              onClick={addCohort}
+              className="flex min-h-40 items-center justify-center rounded-[14px] border-2 border-dashed border-line text-[15px] font-semibold text-muted hover:border-accent hover:text-accent"
+            >
+              + Add a cohort
+            </button>
           </div>
-          <button type="button" className="btn btn-secondary mt-4" onClick={addCohort}>
-            Add a cohort{focus ? ` with ${firstName(focus)}` : ""}
-          </button>
         </div>
       </div>
 
@@ -325,6 +336,7 @@ export default function Planner({
         <ul className="list-disc space-y-1 pl-5 text-[15px]">
           {changes.created > 0 && <li>{changes.created === 1 ? "1 new cohort" : `${changes.created} new cohorts`} created</li>}
           {changes.updated > 0 && <li>{changes.updated === 1 ? "1 cohort" : `${changes.updated} cohorts`} updated (name, track, facilitators or time)</li>}
+          {plan.removed.length > 0 && <li>{plan.removed.length === 1 ? "1 cohort" : `${plan.removed.length} cohorts`} deleted from Airtable</li>}
           {changes.moved > 0 && <li>{changes.moved === 1 ? "1 fellow" : `${changes.moved} fellows`} moved to a new cohort</li>}
         </ul>
         <p className="mt-3 text-[14px] text-text-secondary">
@@ -337,6 +349,23 @@ export default function Planner({
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming("")}>
             Cancel
+          </button>
+        </div>
+      </Sheet>
+
+      <Sheet open={!!removing} onClose={() => setRemoving(null)} title="Delete this cohort?">
+        <p className="text-[15px]">
+          {removing?.fellowIds.length ? `Its ${removing.fellowIds.length === 1 ? "fellow goes" : `${removing.fellowIds.length} fellows go`} back to "Not in a cohort". ` : ""}
+          {removing?.cohortId
+            ? "It's already in Airtable, so finalizing will delete it there too, along with its meeting time and doc link."
+            : "It isn't in Airtable yet, so nothing else changes."}
+        </p>
+        <div className="mt-5 flex gap-3">
+          <button type="button" className="btn btn-primary" onClick={() => removing && removeCohort(removing)}>
+            Yes, delete it
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setRemoving(null)}>
+            Keep it
           </button>
         </div>
       </Sheet>
@@ -362,6 +391,18 @@ const FIT_STYLE: Record<Exclude<Fit, null>, string> = {
   none: "border-dashed border-line bg-card",
 };
 
+// Year of study as a small coloured tag: "Y1" to "Y4", "Grad", or the
+// answer itself for anything else.
+const YEAR_STYLES = ["bg-amber-mist text-plum-deep", "bg-amber text-plum-deep", "bg-plum-light text-white", "bg-plum text-white"];
+function yearTag(year: string) {
+  if (!year) return null;
+  const n = /^(\d)(st|nd|rd|th) year/i.exec(year)?.[1];
+  if (n) return { label: `Y${n}`, style: YEAR_STYLES[Math.min(Number(n), 4) - 1] };
+  if (/grad/i.test(year)) return { label: "Grad", style: "bg-live text-white" };
+  if (/not a u of t/i.test(year)) return { label: "Not UofT", style: "bg-black/[0.08] text-text" };
+  return { label: year, style: "bg-black/[0.08] text-text" };
+}
+
 function FellowTile({
   fellow,
   fit,
@@ -375,7 +416,7 @@ function FellowTile({
   selected: boolean;
   onToggle: () => void;
 }) {
-  const about = [fellow.major, fellow.year].filter(Boolean).join(" · ");
+  const year = yearTag(fellow.year);
   return (
     <button
       type="button"
@@ -388,8 +429,15 @@ function FellowTile({
         selected ? "ring-2 ring-accent" : ""
       }`}
     >
-      <span className="block truncate text-[13.5px] font-semibold">{fellow.name}</span>
-      {about && <span className="block truncate text-[12px] text-text-secondary">{about}</span>}
+      <span className="flex items-center gap-1.5">
+        <span className="min-w-0 truncate text-[13.5px] font-semibold">{fellow.name}</span>
+        {year && (
+          <span title={fellow.year} className={`shrink-0 rounded-full px-1.5 text-[11px] leading-[18px] font-semibold ${year.style}`}>
+            {year.label}
+          </span>
+        )}
+      </span>
+      {fellow.major && <span className="block truncate text-[12px] text-text-secondary">{fellow.major}</span>}
       {fellow.track && (
         <span className={`block truncate text-[12px] ${otherTrack ? "font-semibold text-danger" : "text-muted"}`} title={otherTrack ? "A different track from this cohort's" : undefined}>
           {fellow.track}
@@ -431,7 +479,7 @@ function GroupTile({
   onToggle: (id: string) => void;
   onMoveHere: () => void;
   onChange: (change: Partial<PlanGroup>) => void;
-  onRemove?: () => void;
+  onRemove: () => void;
 }) {
   const green = fellows.filter((f) => fitIn(f) === "fit").length;
   const red = fellows.filter((f) => fitIn(f) === "miss").length;
@@ -585,11 +633,9 @@ function GroupTile({
         ))}
         {fellows.length === 0 && <li className="text-[13px] text-muted sm:col-span-2">Drag fellows here.</li>}
       </ul>
-      {onRemove && (
-        <button type="button" className="mt-3 self-start text-[12.5px] font-semibold text-muted hover:text-danger" onClick={onRemove}>
-          Remove this cohort
-        </button>
-      )}
+      <button type="button" className="mt-3 self-start text-[12.5px] font-semibold text-muted hover:text-danger" onClick={onRemove}>
+        Delete this cohort
+      </button>
     </section>
   );
 }

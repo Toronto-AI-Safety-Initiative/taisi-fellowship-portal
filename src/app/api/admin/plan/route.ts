@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { withViewer } from "@/lib/api";
-import { create, expire, update, upsert, type Fields } from "@/lib/airtable";
+import { create, expire, remove, update, upsert, type Fields } from "@/lib/airtable";
 import { getRoster } from "@/lib/data";
 import { planFromDraft, toHHMM } from "@/lib/plan";
 import { F, PLAN_SETTING, T, WEEKDAYS } from "@/lib/schema";
@@ -22,7 +22,7 @@ export const PUT = withViewer(
   { role: "admin" },
 );
 
-// Submits the plan: creates the new cohorts, sets each cohort's facilitators
+// Finalizes the plan: creates the new cohorts, deletes removed ones, sets each cohort's facilitators
 // meeting time, track and number, and moves fellows into their cohorts. Fellows left
 // outside every cohort are taken out of theirs. Only what changed is written.
 export const POST = withViewer(
@@ -68,6 +68,8 @@ export const POST = withViewer(
       .filter((f) => (target.get(f.id) ?? "") !== (f.cohortIds[0] ?? ""))
       .map((f) => ({ id: f.id, fields: { [F.fellows.cohort]: target.has(f.id) ? [target.get(f.id)!] : [] } }));
     await update(T.fellows, moves);
+    // Cohorts deleted in the planner. Their fellows were moved above.
+    await remove(T.cohorts, plan.removed);
 
     await saveDraft("");
     expire("roster");

@@ -17,8 +17,8 @@ export type PlanGroup = {
   fellowIds: string[];
 };
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
-// in a cohort.
-export type Plan = { length: number; groups: PlanGroup[]; pool: string[] };
+// in a cohort. `removed` is existing cohorts to delete from Airtable.
+export type Plan = { length: number; groups: PlanGroup[]; pool: string[]; removed: string[] };
 
 export const SESSION_LENGTHS = [60, 90, 120, 150, 180];
 
@@ -59,17 +59,20 @@ export function reconcile(
       fellowIds: take(g.fellowIds),
     });
   }
+  const removed = (Array.isArray(v.removed) ? v.removed : []).filter((id): id is string => typeof id === "string" && cohortIds.has(id) && !groups.some((g) => g.cohortId === id));
   // Cohorts added in Airtable since the draft was saved.
-  for (const g of fallback.groups) if (!groups.some((x) => x.cohortId === g.cohortId)) groups.push({ ...g, fellowIds: take(g.fellowIds) });
+  for (const g of fallback.groups) {
+    if (!groups.some((x) => x.cohortId === g.cohortId) && !removed.includes(g.cohortId)) groups.push({ ...g, fellowIds: take(g.fellowIds) });
+  }
   const pool = take(v.pool);
   // Fellows added since: where Airtable has them, or the pool.
   for (const g of fallback.groups) {
-    const into = groups.find((x) => x.cohortId === g.cohortId)!;
-    into.fellowIds.push(...take(g.fellowIds));
+    const into = groups.find((x) => x.cohortId === g.cohortId);
+    (into ? into.fellowIds : pool).push(...take(g.fellowIds));
   }
   pool.push(...take(fallback.pool));
   const length = SESSION_LENGTHS.includes(v.length as number) ? (v.length as number) : fallback.length;
-  return { length, groups: numbered(groups), pool };
+  return { length, groups: numbered(groups), pool, removed };
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -98,6 +101,7 @@ export function planFromRoster(roster: RosterLike): Plan {
       };
     })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
+    removed: [],
   };
 }
 
