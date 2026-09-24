@@ -55,7 +55,7 @@ export default function PersonPanel({
           : "slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
       }
     >
-      <div className={placement === "attached" ? "sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col" : "flex min-h-0 flex-1 flex-col"}>
+      <div className={placement === "attached" ? "sticky top-20 flex max-h-[min(100%,calc(100vh-6rem))] flex-col" : "flex min-h-0 flex-1 flex-col"}>
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
           <p className="text-[17px] font-semibold">{name}</p>

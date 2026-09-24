@@ -158,7 +158,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           ))}
         </div>
       </nav>
-      <main className="mx-auto max-w-[1200px] px-4 pt-6 pb-28 sm:px-6">{body}</main>
+      <main className={`mx-auto max-w-[1200px] px-4 pt-6 sm:px-6 ${tab === "plan" ? "pb-28 lg:pb-0" : "pb-28"}`}>{body}</main>
     </>
   );
 }

@@ -225,6 +225,20 @@ export default function Planner({
   // Clicking a fellow selects them (for "Move here") and shows their
   // background on the right.
   const [viewing, setViewing] = useState("");
+  // On wide screens the controls stay put and the two columns ("Not in a
+  // cohort" and the cohorts) fill the rest of the window, each scrolling on
+  // its own.
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const [columnsHeight, setColumnsHeight] = useState(640);
+  useEffect(() => {
+    const measure = () => {
+      const top = (columnsRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+      setColumnsHeight(Math.max(420, window.innerHeight - top - 16));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   // The panel grows leftward out of the "Not in a cohort" list, into the
   // margin beside it, so nothing on the page moves. `room` is how wide that
   // margin is.
@@ -369,13 +383,17 @@ export default function Planner({
         </div>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div
+        ref={columnsRef}
+        style={{ "--columns-h": `${columnsHeight}px` } as React.CSSProperties}
+        className="mt-6 grid items-start gap-5 lg:h-[var(--columns-h)] lg:grid-cols-[320px_minmax(0,1fr)]"
+      >
         <section
           {...dropTarget(POOL)}
           ref={poolRef}
           aria-label="Not in a cohort"
           data-pool
-          className={`card relative flex max-h-[calc(100vh-7rem)] flex-col p-3 ${over === POOL ? "ring-2 ring-accent" : ""} ${
+          className={`card relative flex max-h-[calc(100vh-7rem)] flex-col p-3 lg:h-full lg:max-h-none ${over === POOL ? "ring-2 ring-accent" : ""} ${
             viewing && room >= 260 ? "rounded-l-none" : ""
           }`}
         >
@@ -428,7 +446,7 @@ export default function Planner({
           )}
         </section>
 
-        <div>
+        <div className="lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:pb-20">
           <div className="grid gap-4 xl:grid-cols-2">
             {plan.groups.map((g) => (
               <GroupTile
