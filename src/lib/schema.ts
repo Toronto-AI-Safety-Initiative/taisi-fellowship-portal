@@ -35,6 +35,7 @@ export const F = {
     feedbackGiven: "fldlzJHbUHKnz4Mxf",
     discord: "fldBRr9I5FAhADSdR",
     survey0: "fldOsRWxx0A41D9BJ",
+    status: "fld1DlcQ9NedODAzj",
   },
   applicants: {
     schoolEmail: "fld8Q9YmTp9eBuFBC",
@@ -222,6 +223,10 @@ export const ATTENDANCE = [
 ] as const;
 export type AttendanceStatus = (typeof ATTENDANCE)[number];
 export const VISITED = "Attended different cohort" satisfies AttendanceStatus;
+
+// Choices on Fellows.Status, exactly as spelled in Airtable. Empty means
+// they're in the fellowship.
+export const FELLOW_STATUSES = ["Dropped out", "Declined"] as const;
 
 // Choices on the two feedback tables' "Preparation time" fields.
 export const FELLOW_PREP_TIMES = [

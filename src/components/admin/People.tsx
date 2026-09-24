@@ -3,54 +3,60 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Chips from "@/components/Chips";
+import Sheet from "@/components/Sheet";
 import { send } from "@/lib/client";
+import { ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
 
 export type SignupRequest = { id: string; email: string; name: string; created: string };
 export type Candidate = { id: string; role: "fellow" | "facilitator"; name: string; detail: string };
-export type FellowProgress = {
+export type PersonRow = {
   id: string;
+  role: "fellow" | "facilitator";
   name: string;
-  cohort: string;
-  account: string; // email they signed up with, or ""
-  lastSignIn: string;
+  email: string;
+  discord: string;
+  account: string; // the email they signed up with, or ""
   survey0: boolean;
-  discord: boolean;
-  week1: { done: number; total: number };
-  feedbackMissing: number[];
+  status: string; // "" while in the fellowship
+  // Fellows only: each week's attendance, and where they went on weeks they
+  // sat in on another cohort.
+  attendance: Record<number, AttendanceStatus | "">;
+  visited: Record<number, string>;
 };
-export type FacilitatorProgress = { id: string; name: string; cohort: string; account: string; lastSignIn: string };
+export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[] };
 
-const FILTERS = ["everyone", "todo", "noAccount"] as const;
+const FILTERS = ["everyone", "noAccount", "noSurvey"] as const;
 type Filter = (typeof FILTERS)[number];
-const FILTER_LABEL: Record<Filter, string> = { everyone: "Everyone", todo: "Has something to do", noAccount: "No account yet" };
+const FILTER_LABEL: Record<Filter, string> = { everyone: "Everyone", noAccount: "No account yet", noSurvey: "No survey 0 yet" };
+const WEEKS = Object.keys(ATTENDANCE_FIELDS).map(Number);
 
-const outstanding = (f: FellowProgress) =>
-  !f.account || !f.survey0 || !f.discord || f.week1.done < f.week1.total || f.feedbackMissing.length > 0;
-const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" }) : "");
+const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
+  "Fully present": { short: "P", style: "bg-accent text-white" },
+  "Left early": { short: "L", style: "bg-amber-mist text-plum-deep" },
+  "Absent with warning": { short: "A", style: "bg-black/[0.08] text-text" },
+  "Absent without warning": { short: "X", style: "bg-danger text-white" },
+  "Attended different cohort": { short: "V", style: "border border-accent text-accent" },
+};
 
-// Who has signed up, sign-ups waiting to be matched to an application, and
-// what each fellow still has to do.
-export default function People({
-  requests,
-  candidates,
-  fellows,
-  facilitators,
-}: {
-  requests: SignupRequest[];
-  candidates: Candidate[];
-  fellows: FellowProgress[];
-  facilitators: FacilitatorProgress[];
-}) {
-  const [filter, setFilter] = useState<Filter>("todo");
-  const signedUp = fellows.filter((f) => f.account).length;
-  const shown = fellows.filter((f) => (filter === "todo" ? outstanding(f) : filter === "noAccount" ? !f.account : true));
+// Everyone by cohort: facilitators and fellows, their contact details,
+// whether they've signed up and done survey 0, attendance, and whether
+// they're still in the fellowship. Sign-ups from unknown emails wait at the
+// top.
+export default function People({ requests, candidates, groups }: { requests: SignupRequest[]; candidates: Candidate[]; groups: CohortGroup[] }) {
+  const [filter, setFilter] = useState<Filter>("everyone");
+  const [editing, setEditing] = useState<PersonRow | null>(null);
+  const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
+  const fellows = everyone.filter((p) => p.role === "fellow" && !p.status);
+  const facilitators = everyone.filter((p) => p.role === "facilitator");
+  const left = everyone.filter((p) => p.status).length;
+  const keep = (p: PersonRow) => (filter === "noAccount" ? !p.account : filter === "noSurvey" ? p.role === "fellow" && !p.survey0 : true);
 
   return (
     <div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat value={`${signedUp} of ${fellows.length}`} label="fellows have an account" />
+        <Stat value={`${fellows.filter((f) => f.account).length} of ${fellows.length}`} label="fellows have an account" />
         <Stat value={`${facilitators.filter((f) => f.account).length} of ${facilitators.length}`} label="facilitators have an account" />
-        <Stat value={String(fellows.filter(outstanding).length)} label="fellows with something to do" />
+        <Stat value={String(left)} label="dropped out or declined" />
       </div>
 
       {requests.length > 0 && (
@@ -67,66 +73,188 @@ export default function People({
         </section>
       )}
 
-      <section className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-[20px] font-semibold">Fellows</h2>
-          <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
-        </div>
-        <div className="card mt-3 overflow-x-auto px-4">
-          <table className="w-full min-w-[760px] border-collapse text-[14px]">
-            <thead>
-              <tr className="border-b border-line text-left text-[12px] font-semibold tracking-[0.08em] text-muted uppercase">
-                <th className="py-2 pr-4 font-semibold">Fellow</th>
-                <th className="py-2 pr-4 font-semibold">Account</th>
-                <th className="py-2 pr-4 font-semibold">Survey 0</th>
-                <th className="py-2 pr-4 font-semibold">Discord</th>
-                <th className="py-2 pr-4 font-semibold">Week 1 readings</th>
-                <th className="py-2 font-semibold">Session feedback</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((f) => (
-                <tr key={f.id} className="border-b border-line align-top last:border-b-0">
-                  <td className="py-2 pr-4">
-                    <span className="font-medium">{f.name}</span>
-                    {f.cohort && <span className="block text-[12.5px] text-muted">{f.cohort}</span>}
-                  </td>
-                  <td className="py-2 pr-4">{f.account ? <Done title={f.account}>{f.lastSignIn ? `Last in ${day(f.lastSignIn)}` : "Yes"}</Done> : <Missing />}</td>
-                  <td className="py-2 pr-4">{f.survey0 ? <Done /> : <Missing />}</td>
-                  <td className="py-2 pr-4">{f.discord ? <Done /> : <Missing />}</td>
-                  <td className="py-2 pr-4 tabular-nums">
-                    {f.week1.total ? f.week1.done >= f.week1.total ? <Done>All {f.week1.total}</Done> : <Missing>{`${f.week1.done} of ${f.week1.total}`}</Missing> : ""}
-                  </td>
-                  <td className="py-2">{f.feedbackMissing.length ? <Missing>{`Missing week ${f.feedbackMissing.join(", ")}`}</Missing> : <Done />}</td>
-                </tr>
-              ))}
-              {shown.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-4 text-[14px] text-muted">
-                    No one here.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <h2 className="text-[20px] font-semibold">Facilitators</h2>
-        <ul className="card mt-3 divide-y divide-line px-4">
-          {facilitators.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2 text-[14px]">
-              <span>
-                <span className="font-medium">{f.name}</span>
-                {f.cohort && <span className="ml-2 text-[12.5px] text-muted">{f.cohort}</span>}
-              </span>
-              {f.account ? <Done title={f.account}>{f.lastSignIn ? `Last in ${day(f.lastSignIn)}` : "Has an account"}</Done> : <Missing>No account yet</Missing>}
-            </li>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-text-secondary">
+          {Object.entries(MARK).map(([status, m]) => (
+            <span key={status} className="flex items-center gap-1.5">
+              <span className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded text-[10.5px] font-semibold ${m.style}`}>{m.short}</span>
+              {status}
+            </span>
           ))}
-        </ul>
-      </section>
+        </p>
+      </div>
+
+      {groups.map((g) => {
+        const shown = g.people.filter(keep);
+        if (!shown.length && filter !== "everyone") return null;
+        const emails = g.people.filter((p) => !p.status).map((p) => p.email).filter(Boolean);
+        return (
+          <section key={g.id || "none"} className="mt-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <h2 className="text-[18px] font-semibold">{g.label}</h2>
+                {g.meeting && <p className="text-[13px] text-muted">{g.meeting}</p>}
+              </div>
+              {emails.length > 0 && <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} emails`} />}
+            </div>
+            <div className="card mt-2 overflow-x-auto px-4">
+              <table className="w-full min-w-[980px] border-collapse text-[14px]">
+                <thead>
+                  <tr className="border-b border-line text-left text-[12px] font-semibold tracking-[0.08em] text-muted uppercase">
+                    <th className="py-2 pr-4 font-semibold">Name</th>
+                    <th className="py-2 pr-4 font-semibold">Email</th>
+                    <th className="py-2 pr-4 font-semibold">Discord</th>
+                    <th className="py-2 pr-4 font-semibold">Account</th>
+                    <th className="py-2 pr-4 font-semibold">Survey 0</th>
+                    {WEEKS.map((w) => (
+                      <th key={w} className="w-9 py-2 text-center font-semibold">
+                        W{w}
+                      </th>
+                    ))}
+                    <th className="py-2 pl-3 text-right font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((p) => (
+                    <tr key={p.id} className={`border-b border-line last:border-b-0 ${p.status ? "opacity-55" : ""}`}>
+                      <td className="py-2 pr-4">
+                        <span className="font-medium">{p.name}</span>
+                        <span
+                          className={`ml-2 rounded-full px-1.5 text-[11px] leading-[18px] font-medium ${
+                            p.role === "facilitator" ? "bg-accent/10 text-accent" : "bg-black/[0.05] text-text-secondary"
+                          }`}
+                        >
+                          {p.role === "facilitator" ? "Facilitator" : "Fellow"}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-4">{p.email ? <Copyable text={p.email} /> : <span className="text-muted">None</span>}</td>
+                      <td className="py-2 pr-4">{p.discord ? <Copyable text={p.discord} /> : <span className="text-muted">{p.role === "fellow" ? "Not yet" : ""}</span>}</td>
+                      <td className="py-2 pr-4">{p.account ? <Done title={p.account} /> : <Missing />}</td>
+                      <td className="py-2 pr-4">{p.role === "fellow" ? p.survey0 ? <Done /> : <Missing /> : null}</td>
+                      {WEEKS.map((w) => {
+                        const status = p.role === "fellow" ? p.attendance[w] : "";
+                        return (
+                          <td key={w} className="py-2 text-center">
+                            {status ? (
+                              <span
+                                title={p.visited[w] ? `Went to ${p.visited[w]}` : status}
+                                className={`inline-flex h-6 w-6 items-center justify-center rounded text-[12px] font-semibold ${MARK[status].style}`}
+                              >
+                                {MARK[status].short}
+                              </span>
+                            ) : (
+                              <span className="text-muted/50" aria-label="Not marked">
+                                ·
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="py-2 pl-3 text-right">
+                        {p.role === "fellow" && (
+                          <button
+                            type="button"
+                            onClick={() => setEditing(p)}
+                            className={`text-[13px] font-semibold ${p.status ? "text-danger" : "text-muted"} hover:text-accent`}
+                          >
+                            {p.status || "In"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {shown.length === 0 && (
+                    <tr>
+                      <td colSpan={6 + WEEKS.length} className="py-3 text-[14px] text-muted">
+                        No one yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? editing.name : ""} subtitle={editing?.status ? `Currently: ${editing.status}` : "Currently in the fellowship"}>
+        {editing && <StatusForm key={editing.id} person={editing} onDone={() => setEditing(null)} />}
+      </Sheet>
     </div>
+  );
+}
+
+// Pick a status, then confirm.
+function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void }) {
+  const router = useRouter();
+  const [target, setTarget] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const options = ["", ...FELLOW_STATUSES].filter((s) => s !== person.status);
+  const label = (s: string) => s || "In the fellowship";
+
+  if (target === null) return <Chips label="Change to" options={options} value="" onChange={setTarget} format={label} />;
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    const result = await send("PATCH", "/api/admin/fellows", { fellow: person.id, status: target });
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    onDone();
+    router.refresh();
+  }
+
+  return (
+    <div>
+      <p className="text-[15px] leading-relaxed">
+        Mark <strong>{person.name}</strong> as <strong>{label(target!).toLowerCase()}</strong>?
+      </p>
+      <p className="mt-2 text-[14px] text-text-secondary">
+        {target
+          ? "They come off their facilitator's attendance list and the cohort planner. Their cohort and attendance stay on record, and they can still sign in."
+          : "They go back on their cohort's attendance list and into the cohort planner."}
+      </p>
+      <div className="mt-5 flex gap-3">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? "Saving…" : "Yes, change it"}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => setTarget(null)}>
+          Back
+        </button>
+      </div>
+      {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+    </div>
+  );
+}
+
+// Selectable text with a copy button beside it.
+function Copyable({ text }: { text: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="select-all">{text}</span>
+      <CopyButton text={text} label="Copy" small />
+    </span>
+  );
+}
+
+function CopyButton({ text, label, small = false }: { text: string; label: string; small?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {}
+      }}
+      className={small ? "shrink-0 text-[12px] font-semibold text-muted hover:text-accent" : "btn btn-secondary px-3 py-1 text-[13px]"}
+    >
+      {copied ? "Copied" : label}
+    </button>
   );
 }
 
@@ -139,12 +267,14 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const Done = ({ children, title }: { children?: React.ReactNode; title?: string }) => (
+const Done = ({ title }: { title?: string }) => (
   <span className="text-live" title={title}>
-    ✓{children ? <span className="ml-1 text-[13px] text-text-secondary">{children}</span> : null}
+    ✓
   </span>
 );
-const Missing = ({ children }: { children?: React.ReactNode }) => <span className="text-[13px] text-danger">{children ?? "Not yet"}</span>;
+const Missing = () => <span className="text-[13px] text-danger">Not yet</span>;
+
+const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" }) : "");
 
 // Finding the person behind a sign-up request: names that share a word with
 // what they typed come first.

@@ -5,6 +5,10 @@ import { getRoster } from "@/lib/data";
 import { planFromDraft, toHHMM } from "@/lib/plan";
 import { F, PLAN_SETTING, T, WEEKDAYS } from "@/lib/schema";
 
+// Fellows who dropped out or declined are left out of the plan, and
+// finalizing leaves their cohort as it was.
+const active = <R extends { fellows: { status: string }[] }>(roster: R): R => ({ ...roster, fellows: roster.fellows.filter((f) => !f.status) });
+
 const saveDraft = (data: string) => upsert(T.settings, F.settings.name, [{ [F.settings.name]: PLAN_SETTING, [F.settings.data]: data }]);
 
 // Autosaves the cohort planner's draft. `plan: null` throws it away, so the
@@ -15,7 +19,7 @@ export const PUT = withViewer(
       await saveDraft("");
       return NextResponse.json({ ok: true });
     }
-    const plan = planFromDraft(body.plan, await getRoster());
+    const plan = planFromDraft(body.plan, active(await getRoster()));
     await saveDraft(JSON.stringify(plan));
     return NextResponse.json({ ok: true });
   },
@@ -27,7 +31,7 @@ export const PUT = withViewer(
 // outside every cohort are taken out of theirs. Only what changed is written.
 export const POST = withViewer(
   async (_viewer, body) => {
-    const roster = await getRoster();
+    const roster = active(await getRoster());
     const plan = planFromDraft(body.plan, roster);
     const time = (day: number | null, start: number | null): Fields =>
       day === null || start === null

@@ -151,12 +151,14 @@ const EXTRA_FIELDS = {
     link("Cohort", "Cohorts"),
     link("Applicant", "Applicants"),
     ...[1, 2, 3, 4, 5, 6].map((n) => select(`Week ${n} attendance`, ATTENDANCE)),
+    select("Status", ["Dropped out", "Declined"]),
     { name: "Feedback given", type: "multipleSelects", options: { choices: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Week ${n}` })) }, description: "Weeks they sent session feedback. Only marks that they did; the feedback itself isn't linked to them." },
   ],
   Cohorts: [
     select("Meeting day", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
     text("Start time", '24-hour, e.g. "18:00".'),
     text("End time", '24-hour, e.g. "20:00".'),
+    select("Track", ["AI Safety Fundamentals", "AI Governance and Safety"]),
   ],
   "participant feedback form": [
     link("Cohort", "Cohorts"),

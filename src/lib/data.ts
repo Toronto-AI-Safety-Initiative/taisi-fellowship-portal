@@ -31,6 +31,8 @@ export type Fellow = Person & {
   discord: string;
   survey0Done: boolean;
   timetable: string;
+  // "Dropped out" or "Declined", or "" while they're in the fellowship.
+  status: string;
   feedbackWeeks: number[];
   attendance: Record<number, AttendanceStatus | "">;
 };
@@ -101,6 +103,7 @@ export const getRoster = cache(async () => {
       discord: str(r.fields[F.fellows.discord]).trim(),
       survey0Done: ids(r.fields[F.fellows.survey0]).length > 0,
       timetable: str(r.fields[F.fellows.timetable]).trim(),
+      status: choice(r.fields[F.fellows.status]),
       feedbackWeeks: weekNumbers(r.fields[F.fellows.feedbackGiven]),
       cohortIds: ids(r.fields[F.fellows.cohort]),
       attendance: Object.fromEntries(
@@ -307,27 +310,16 @@ export async function getSignupRequests() {
     .sort((a, b) => a.created.localeCompare(b.created));
 }
 
-// Who has an account and when they last signed in, and every reading
-// marked read, for the admin People tab.
+// Who has an account and when they last signed in, for the admin People
+// tab.
 export async function getPeopleActivity() {
-  const [accountRows, logRows] = await Promise.all([
-    list(T.accounts, { fields: [F.accounts.email, F.accounts.fellow, F.accounts.facilitator, F.accounts.lastSignIn], cache: "none" }),
-    list(T.readingLogs, { fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.done], cache: "none" }),
-  ]);
+  const accountRows = await list(T.accounts, { fields: [F.accounts.email, F.accounts.fellow, F.accounts.facilitator, F.accounts.lastSignIn], cache: "none" });
   const accounts = new Map<string, { email: string; lastSignIn: string }>();
   for (const r of accountRows) {
     const person = ids(r.fields[F.accounts.fellow])[0] ?? ids(r.fields[F.accounts.facilitator])[0];
     if (person) accounts.set(person, { email: str(r.fields[F.accounts.email]), lastSignIn: str(r.fields[F.accounts.lastSignIn]) });
   }
-  const read = new Map<string, Set<string>>();
-  for (const r of logRows) {
-    const fellow = ids(r.fields[F.readingLogs.fellow])[0];
-    const reading = ids(r.fields[F.readingLogs.reading])[0];
-    if (!fellow || !reading || r.fields[F.readingLogs.done] !== true) continue;
-    if (!read.has(fellow)) read.set(fellow, new Set());
-    read.get(fellow)!.add(reading);
-  }
-  return { accounts, read };
+  return { accounts };
 }
 
 // Someone's own logs are read fresh: only they write them, and they expect
@@ -611,6 +603,7 @@ const standIn = (id: string, name: string): Fellow => ({
   discord: "",
   survey0Done: false,
   timetable: "",
+  status: "",
   feedbackWeeks: [],
   attendance: {},
 });

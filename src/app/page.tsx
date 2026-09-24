@@ -71,7 +71,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const weekInfo = visible.find((w) => w.number === week);
   const readings = live.readings.filter((r) => r.week === week);
   let members = cohort
-    ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id)).sort((a, b) => a.name.localeCompare(b.name))
+    ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id) && !f.status).sort((a, b) => a.name.localeCompare(b.name))
     : [];
   // The local facilitator demo fills an empty cohort with stand-in names so
   // the attendance screen can be tried.
