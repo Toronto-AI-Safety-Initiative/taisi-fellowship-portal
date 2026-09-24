@@ -8,12 +8,11 @@ import { useEffect } from "react";
 export type Background = { major: string; year: string; track: string; prior: string; ml: string };
 
 // Where it goes: "inline" takes a place in the page's layout (the People
-// tab, left of the list); "beside" floats just right of its positioned
-// parent without moving anything (the planner's "Not in a cohort" list);
-// "fixed" runs down the right of the window. "attached" grows out leftward
-// from its positioned parent, as if part of it, over whatever is to the
-// left (`width` says how much room there is); with too little room it
-// covers the parent instead.
+// tab, left of the list); "fixed" runs down the right of the window;
+// "attached" grows out leftward from its positioned parent (the planner's
+// "Not in a cohort" list), as if part of it, over whatever is to the left
+// (`width` says how much room there is), with its contents staying in view
+// as the page scrolls. With too little room it covers the parent instead.
 export default function PersonPanel({
   name,
   background,
@@ -24,7 +23,7 @@ export default function PersonPanel({
   name: string;
   background?: Background;
   onClose: () => void;
-  placement?: "inline" | "beside" | "fixed" | "attached";
+  placement?: "inline" | "fixed" | "attached";
   width?: number;
 }) {
   useEffect(() => {
@@ -45,11 +44,10 @@ export default function PersonPanel({
             : "slide-left card absolute inset-0 z-30 flex flex-col"
           : placement === "inline"
           ? "slide-left card mb-5 flex flex-col lg:sticky lg:top-20 lg:mb-0 lg:max-h-[calc(100vh-6rem)]"
-          : placement === "beside"
-            ? "slide-in card fixed inset-x-4 top-20 bottom-4 z-30 flex flex-col shadow-[8px_8px_24px_rgba(27,6,48,0.12)] lg:absolute lg:inset-x-auto lg:top-0 lg:bottom-auto lg:left-full lg:ml-3 lg:max-h-[calc(100vh-6rem)] lg:w-[340px]"
-            : "slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
+          : "slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
       }
     >
+      <div className={placement === "attached" ? "sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col" : "flex min-h-0 flex-1 flex-col"}>
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
           <p className="text-[17px] font-semibold">{name}</p>
@@ -68,6 +66,7 @@ export default function PersonPanel({
             <Answer label="ML experience" text={background.ml} />
           </>
         )}
+      </div>
       </div>
     </aside>
   );

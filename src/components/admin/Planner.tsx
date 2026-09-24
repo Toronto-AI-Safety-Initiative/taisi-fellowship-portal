@@ -301,7 +301,7 @@ export default function Planner({
           ref={poolRef}
           aria-label="Not in a cohort"
           data-pool
-          className={`card relative flex flex-col p-3 lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""} ${
+          className={`card relative flex flex-col p-3 ${over === POOL ? "ring-2 ring-accent" : ""} ${
             viewing && room >= 260 ? "rounded-l-none" : ""
           }`}
         >
@@ -315,7 +315,7 @@ export default function Planner({
               Move {selected.length} selected here
             </button>
           )}
-          <ul className="mt-2 min-h-16 flex-1 space-y-1.5 overflow-y-auto">
+          <ul className="mt-2 min-h-16 space-y-1.5">
             {pool.map((f) => (
               <li key={f.id}>
                 <FellowTile fellow={f} fit={fitPool(f)} selected={selected.includes(f.id)} onToggle={() => toggle(f.id)} />
