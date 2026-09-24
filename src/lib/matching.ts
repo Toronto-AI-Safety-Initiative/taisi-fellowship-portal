@@ -9,19 +9,28 @@
 //    counts less if an earlier cohort already has a time they can make.
 // 2. The pool is placed with the fewest options first (they're the hardest
 //    to place), each into the emptiest cohort of their track whose time they
-//    can make, up to the size limit.
-// Cohorts without a facilitator are left as they are.
+//    can make, up to the size limit. With `groupYears`, a fellow avoids
+//    cohorts leaning toward the other year band (1st and 2nd years together,
+//    3rd and 4th together) while there's room elsewhere.
+// Locked cohorts, and cohorts without a facilitator, are left as they are.
 
 import { fits, startTimes, type Availability } from "./availability";
 import type { Plan } from "./plan";
 
-type Fellow = { id: string; track: string; availability: Availability };
+type Fellow = { id: string; track: string; year: string; availability: Availability };
 type Facilitator = { id: string; availability: Availability };
 
 const PINNED_WEIGHT = 10;
 const sameTrack = (a: string, b: string) => !a || !b || a === b;
 
-export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Facilitator[], maxSize: number) {
+// "early" for 1st and 2nd years, "late" for 3rd and 4th, "" for anyone
+// else (grad students, people outside the university).
+export const yearBand = (year: string) => {
+  const n = Number(/^(\d)(st|nd|rd|th) year/i.exec(year)?.[1]);
+  return n === 1 || n === 2 ? "early" : n === 3 || n === 4 ? "late" : "";
+};
+
+export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Facilitator[], maxSize: number, { groupYears = false } = {}) {
   const byId = new Map(fellows.map((f) => [f.id, f]));
   const facilitator = new Map(facilitators.map((f) => [f.id, f]));
   const len = plan.length;
@@ -33,7 +42,7 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
 
   const poolIds = [...plan.pool];
   const groups = plan.groups.map((g) => {
-    if (!g.facilitatorIds.length) return { ...g, fellowIds: [...g.fellowIds] };
+    if (g.locked || !g.facilitatorIds.length) return { ...g, fellowIds: [...g.fellowIds] };
     poolIds.push(...g.fellowIds.filter((id) => !g.pinnedIds.includes(id)));
     return { ...g, fellowIds: [...g.pinnedIds], day: null as number | null, start: null as number | null };
   });
@@ -41,7 +50,7 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
 
   const claimed = new Map<string, number>();
   const withFacilitator = groups
-    .filter((g) => g.facilitatorIds.length)
+    .filter((g) => !g.locked && g.facilitatorIds.length)
     .map((g) => ({ g, starts: startsFor(g.facilitatorIds) }))
     .sort((a, b) => a.starts.length - b.starts.length);
   for (const { g, starts } of withFacilitator) {
@@ -61,7 +70,7 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
     for (const f of candidates) if (fits(f.availability, best.day, best.start, len)) claimed.set(f.id, (claimed.get(f.id) ?? 0) + 1);
   }
 
-  const timed = groups.filter((g) => g.facilitatorIds.length && g.day !== null && g.start !== null);
+  const timed = groups.filter((g) => !g.locked && g.facilitatorIds.length && g.day !== null && g.start !== null);
   const options = (f: Fellow) => timed.filter((g) => sameTrack(f.track, g.track) && fits(f.availability, g.day!, g.start!, len));
   const left: string[] = poolIds.filter((id) => !byId.has(id));
   for (const f of [...pool].sort((a, b) => options(a).length - options(b).length)) {
@@ -70,7 +79,17 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
       left.push(f.id);
       continue;
     }
-    open.sort((a, b) => a.fellowIds.length - b.fellowIds.length)[0].fellowIds.push(f.id);
+    // How much more of this fellow's year band a cohort has than the other band.
+    const band = groupYears ? yearBand(f.year) : "";
+    const lean = (g: (typeof open)[number]) => {
+      if (!band) return 0;
+      const bands = g.fellowIds.map((id) => yearBand(byId.get(id)?.year ?? ""));
+      return bands.filter((b) => b === band).length - bands.filter((b) => b && b !== band).length;
+    };
+    // Cohorts not leaning toward the other band first, the emptiest of
+    // those, so cohorts stay even; the rest only if there's no other room.
+    const against = (g: (typeof open)[number]) => (lean(g) < 0 ? 1 : 0);
+    open.sort((a, b) => against(a) - against(b) || a.fellowIds.length - b.fellowIds.length)[0].fellowIds.push(f.id);
   }
   return { plan: { ...plan, groups, pool: left }, placed: pool.length - (left.length - poolIds.filter((id) => !byId.has(id)).length), total: pool.length };
 }

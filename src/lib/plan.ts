@@ -6,7 +6,8 @@
 // names it ("3 - AISF - Annie") and is stored as its Group name. `track` is
 // the application track it's for. `day` is 0 for Monday; `start` is minutes
 // after midnight. `pinnedIds` are fellows pinned to this cohort's
-// facilitator, whom "Suggest a matching" leaves in place.
+// facilitator, whom "Suggest a matching" leaves in place. A `locked` cohort
+// is left entirely alone by "Suggest a matching" and "Clear unpinned".
 export type PlanGroup = {
   key: string;
   cohortId: string;
@@ -17,6 +18,7 @@ export type PlanGroup = {
   start: number | null;
   fellowIds: string[];
   pinnedIds: string[];
+  locked: boolean;
 };
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
 // in a cohort. `removed` is existing cohorts to delete from Airtable.
@@ -60,6 +62,7 @@ export function reconcile(
       start: Number.isInteger(g.start) && g.start! >= 0 && g.start! < 24 * 60 ? g.start! : null,
       fellowIds: take(g.fellowIds),
       pinnedIds: [],
+      locked: g.locked === true,
     });
     const added = groups.at(-1)!;
     added.pinnedIds = (Array.isArray(g.pinnedIds) ? g.pinnedIds : []).filter((id): id is string => added.fellowIds.includes(id as string));
@@ -104,6 +107,7 @@ export function planFromRoster(roster: RosterLike): Plan {
         start: toMinutes(c.meeting.start),
         fellowIds: roster.fellows.filter((f) => f.cohortIds[0] === c.id).map((f) => f.id),
         pinnedIds: [],
+        locked: false,
       };
     })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),

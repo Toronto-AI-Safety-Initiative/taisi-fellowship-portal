@@ -139,6 +139,8 @@ export default function Planner({
     fellows.forEach((f) => f.track && count.set(f.track, (count.get(f.track) ?? 0) + 1));
     return [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!);
   }, [fellows]);
+  // "Suggest a matching" keeps 1st and 2nd years together, and 3rd and 4th.
+  const [groupYears, setGroupYears] = useState(false);
   const [maxSize, setMaxSize] = useState(() => {
     const perGroup = Math.ceil(fellows.length / Math.max(1, initial.groups.length));
     return SIZES.find((s) => s >= perGroup) ?? SIZES.at(-1)!;
@@ -189,7 +191,7 @@ export default function Planner({
     const key = `new-${Date.now().toString(36)}`;
     setPlan((p) => ({
       ...p,
-      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [] }],
+      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [], locked: false }],
     }));
   }
   function removeCohort(g: PlanGroup) {
@@ -206,18 +208,19 @@ export default function Planner({
       ...p,
       groups: p.groups.map((g) => (g.key === key ? { ...g, pinnedIds: g.pinnedIds.includes(id) ? g.pinnedIds.filter((x) => x !== id) : [...g.pinnedIds, id] } : g)),
     }));
-  // Everyone in a cohort who isn't pinned goes back to "Not in a cohort".
-  const unpinnedCount = plan.groups.reduce((n, g) => n + g.fellowIds.filter((id) => !g.pinnedIds.includes(id)).length, 0);
+  // Everyone in an unlocked cohort who isn't pinned goes back to "Not in a
+  // cohort".
+  const unpinnedCount = plan.groups.reduce((n, g) => n + (g.locked ? 0 : g.fellowIds.filter((id) => !g.pinnedIds.includes(id)).length), 0);
   function clearUnpinned() {
     setNote(`Cleared ${unpinnedCount === 1 ? "1 fellow" : `${unpinnedCount} fellows`}.`);
     setPlan((p) => ({
       ...p,
-      pool: [...p.pool, ...p.groups.flatMap((g) => g.fellowIds.filter((id) => !g.pinnedIds.includes(id)))],
-      groups: p.groups.map((g) => ({ ...g, fellowIds: g.fellowIds.filter((id) => g.pinnedIds.includes(id)) })),
+      pool: [...p.pool, ...p.groups.flatMap((g) => (g.locked ? [] : g.fellowIds.filter((id) => !g.pinnedIds.includes(id))))],
+      groups: p.groups.map((g) => (g.locked ? g : { ...g, fellowIds: g.fellowIds.filter((id) => g.pinnedIds.includes(id)) })),
     }));
   }
   function suggest() {
-    const result = suggestMatching(plan, fellows, facilitators, maxSize);
+    const result = suggestMatching(plan, fellows, facilitators, maxSize, { groupYears });
     const left = result.plan.pool.length;
     setNote(`Placed ${result.placed} of ${result.total}.${left ? ` ${left} didn't fit any cohort's time and track.` : ""}`);
     setPlan(result.plan);
@@ -368,6 +371,15 @@ export default function Planner({
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
         <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={groupYears}
+            onClick={() => setGroupYears((v) => !v)}
+            title="When suggesting a matching, put 1st and 2nd years together, and 3rd and 4th years together, where times allow"
+            className={`self-end border px-2.5 py-1 text-[12.5px] font-semibold ${groupYears ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+          >
+            Y1–2 and Y3–4 together
+          </button>
           <button
             type="button"
             className="btn btn-yellow"
@@ -551,7 +563,7 @@ export default function Planner({
       <Sheet open={confirming === "suggest"} onClose={() => setConfirming("")} title="Suggest a matching?">
         <p className="text-[15px]">
           Everyone who isn&apos;t pinned is placed again, and each cohort with a facilitator gets a new meeting time, including times you picked. Pinned fellows
-          stay with their facilitator. You can undo it straight after.
+          stay with their facilitator, and locked cohorts aren&apos;t touched. You can undo it straight after.
         </p>
         <div className="mt-5 flex gap-3">
           <button
@@ -572,8 +584,8 @@ export default function Planner({
 
       <Sheet open={confirming === "clear"} onClose={() => setConfirming("")} title="Clear unpinned fellows?">
         <p className="text-[15px]">
-          {unpinnedCount === 1 ? "1 fellow goes" : `${unpinnedCount} fellows go`} back to &quot;Not in a cohort&quot;. Pinned fellows, facilitators, tracks and times
-          stay. You can undo it straight after.
+          {unpinnedCount === 1 ? "1 fellow goes" : `${unpinnedCount} fellows go`} back to &quot;Not in a cohort&quot;. Pinned fellows, locked cohorts, facilitators,
+          tracks and times stay. You can undo it straight after.
         </p>
         <div className="mt-5 flex gap-3">
           <button
@@ -705,6 +717,15 @@ function FellowTile({
   );
 }
 
+function LockIcon({ locked }: { locked: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden>
+      <rect x="4" y="9" width="12" height="9" rx="2" fill={locked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6" />
+      <path d={locked ? "M7 9V6a3 3 0 0 1 6 0v3" : "M7 9V6a3 3 0 0 1 5.8-1"} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function PinIcon({ filled }: { filled: boolean }) {
   return (
     <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden>
@@ -786,7 +807,7 @@ function GroupTile({
       onClick={(e) => !(e.target as Element).closest("button, a, input, label") && onPin()}
       data-cohort
       aria-label={name}
-      className={`card grid gap-4 p-4 ${expanded ? "xl:col-span-2 md:grid-cols-[1fr_280px]" : ""} ${over ? "ring-2 ring-accent" : pinned ? "ring-2 ring-accent/40" : ""}`}
+      className={`card grid gap-4 p-4 ${expanded ? "xl:col-span-2 md:grid-cols-[1fr_280px]" : ""} ${over ? "ring-2 ring-accent" : pinned ? "ring-2 ring-accent/40" : group.locked ? "border-accent/40" : ""}`}
     >
       <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -804,6 +825,16 @@ function GroupTile({
             ⠿
           </span>
           {name}
+          <button
+            type="button"
+            onClick={() => onChange({ locked: !group.locked })}
+            aria-pressed={group.locked}
+            aria-label={group.locked ? `Unlock ${name}` : `Lock ${name}`}
+            title={group.locked ? "Locked: Suggest a matching and Clear unpinned leave it alone. Click to unlock." : "Lock, so Suggest a matching and Clear unpinned leave it alone"}
+            className={`rounded-full p-0.5 ${group.locked ? "text-accent" : "text-muted/60 hover:text-accent"}`}
+          >
+            <LockIcon locked={group.locked} />
+          </button>
         </h3>
         {tracks.length > 1 && (
           <div className="flex rounded-full border border-line" role="radiogroup" aria-label={`Track for ${name}`}>
