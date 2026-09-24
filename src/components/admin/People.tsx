@@ -6,6 +6,7 @@ import Chips from "@/components/Chips";
 import { CohortCard, DocLink } from "@/components/admin/Cohorts";
 import type { Cohort } from "@/lib/data";
 import Sheet from "@/components/Sheet";
+import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { send } from "@/lib/client";
 import { ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
 
@@ -50,7 +51,9 @@ export default function People({
   candidates,
   groups,
   facilitatorList,
+  backgrounds,
 }: {
+  backgrounds: Record<string, Background>;
   requests: SignupRequest[];
   candidates: Candidate[];
   groups: CohortGroup[];
@@ -58,6 +61,7 @@ export default function People({
 }) {
   const [filter, setFilter] = useState<Filter>("everyone");
   const [layout, setLayout] = useState<"cohorts" | "list">("cohorts");
+  const [viewing, setViewing] = useState<PersonRow | null>(null);
   const [details, setDetails] = useState<CohortGroup | null>(null);
   const [editing, setEditing] = useState<PersonRow | null>(null);
   const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
@@ -118,6 +122,7 @@ export default function People({
                 .join(", ")
             }
             onStatus={setEditing}
+            onOpen={setViewing}
           />
         </div>
       )}
@@ -148,10 +153,12 @@ export default function People({
                 {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
               </div>
             </div>
-            <PeopleTable rows={shown} onStatus={setEditing} />
+            <PeopleTable rows={shown} onStatus={setEditing} onOpen={setViewing} />
           </section>
         );
       })}
+
+      {viewing && <PersonPanel key={viewing.id} name={viewing.name} background={backgrounds[viewing.id]} onClose={() => setViewing(null)} />}
 
       <Sheet open={!!details} onClose={() => setDetails(null)} title={details?.label ?? ""}>
         {details?.cohort && (
@@ -167,7 +174,17 @@ export default function People({
 }
 
 // One table of people. `cohortOf` adds a Cohort column, for the single list.
-function PeopleTable({ rows, cohortOf, onStatus }: { rows: PersonRow[]; cohortOf?: (id: string) => string; onStatus: (p: PersonRow) => void }) {
+function PeopleTable({
+  rows,
+  cohortOf,
+  onStatus,
+  onOpen,
+}: {
+  rows: PersonRow[];
+  cohortOf?: (id: string) => string;
+  onStatus: (p: PersonRow) => void;
+  onOpen: (p: PersonRow) => void;
+}) {
   return (
     <div className="card mt-2 overflow-x-auto px-4">
       <table className="w-full min-w-[980px] border-collapse text-[14px]">
@@ -191,7 +208,13 @@ function PeopleTable({ rows, cohortOf, onStatus }: { rows: PersonRow[]; cohortOf
           {rows.map((p) => (
             <tr key={p.id} className={`border-b border-line last:border-b-0 ${p.status ? "opacity-55" : ""}`}>
               <td className="py-2 pr-4">
-                <span className="font-medium">{p.name}</span>
+                {p.role === "fellow" ? (
+                  <button type="button" className="font-medium hover:text-accent hover:underline" onClick={() => onOpen(p)}>
+                    {p.name}
+                  </button>
+                ) : (
+                  <span className="font-medium">{p.name}</span>
+                )}
                 <span
                   className={`ml-2 rounded-full px-1.5 text-[11px] leading-[18px] font-medium ${
                     p.role === "facilitator" ? "bg-accent/10 text-accent" : "bg-black/[0.05] text-text-secondary"

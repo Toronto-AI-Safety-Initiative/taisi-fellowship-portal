@@ -43,6 +43,8 @@ export const F = {
     major: "fldcSUaZreov5xdbU",
     year: "fldThbTYRfzAKXlpO",
     track: "fld5GqIVIYP3C4eAw",
+    prior: "fld2xHDmirPMyPHNW",
+    ml: "fldj5pVv8teVICpLg",
   },
   facilitators: {
     name: "fldUeh2g7YsOsB2ET",

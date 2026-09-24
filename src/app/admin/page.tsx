@@ -9,7 +9,7 @@ import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getBackgrounds, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -34,7 +34,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
   let body: React.ReactNode;
   if (tab === "people") {
-    const [requests, activity, visits] = await Promise.all([getSignupRequests(), getPeopleActivity(), getVisits()]);
+    const [requests, activity, visits, backgrounds] = await Promise.all([getSignupRequests(), getPeopleActivity(), getVisits(), getBackgrounds()]);
     const cohortLabel = (id: string) => roster.cohorts.find((c) => c.id === id)?.label ?? "another cohort";
     const row = (p: (typeof roster.fellows)[number] | (typeof roster.facilitators)[number]) => {
       const fellow = p.role === "fellow" ? (p as (typeof roster.fellows)[number]) : null;
@@ -64,6 +64,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <People
         requests={requests}
         facilitatorList={roster.facilitators.map((f) => ({ id: f.id, name: f.name }))}
+        backgrounds={Object.fromEntries(backgrounds)}
         candidates={[...roster.fellows, ...roster.facilitators]
           .filter((p) => !activity.accounts.has(p.id))
           .map((p) => ({
@@ -112,7 +113,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     // Fellows who dropped out or declined stay out of the planner.
     const activeRoster = { ...roster, fellows: roster.fellows.filter((f) => !f.status) };
     const plannerFellows = activeRoster.fellows
-      .map((f) => ({ id: f.id, name: f.name, timetable: f.timetable, availability: parseTimetable(f.timetable), ...(planner.profiles.get(f.id) ?? { major: "", year: "", track: "" }) }))
+      .map((f) => ({ id: f.id, name: f.name, timetable: f.timetable, availability: parseTimetable(f.timetable), ...(planner.profiles.get(f.id) ?? { major: "", year: "", track: "", prior: "", ml: "" }) }))
       .sort((a, b) => a.name.localeCompare(b.name));
     body = (
       <Planner

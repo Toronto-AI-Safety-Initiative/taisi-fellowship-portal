@@ -267,19 +267,11 @@ export const getSettings = cache(async (): Promise<Record<SettingName, string>> 
 // facilitator's weekly slots, and the saved draft. Read fresh, since the
 // planner is where cohorts get decided.
 export async function getPlannerData() {
-  const [fellowRows, applicantRows, facilitatorRows, settingRows] = await Promise.all([
-    list(T.fellows, { fields: [F.fellows.applicant], cache: "none" }),
-    list(T.applicants, { fields: [F.applicants.major, F.applicants.year, F.applicants.track], cache: "none" }),
+  const [profiles, facilitatorRows, settingRows] = await Promise.all([
+    getBackgrounds(),
     list(T.facilitators, { fields: [F.facilitators.name, F.facilitators.preferences, F.facilitators.comments, ...F.facilitators.availability], cache: "none" }),
     list(T.settings, { fields: [F.settings.data], filter: `{Setting} = ${formulaString(PLAN_SETTING)}`, cache: "none" }),
   ]);
-  const applicants = new Map(applicantRows.map((r) => [r.id, r.fields]));
-  const profiles = new Map(
-    fellowRows.map((r) => {
-      const a = applicants.get(ids(r.fields[F.fellows.applicant])[0]) ?? {};
-      return [r.id, { major: str(a[F.applicants.major]).trim(), year: choice(a[F.applicants.year]), track: choice(a[F.applicants.track]) }];
-    }),
-  );
   // Read fresh too, so a facilitator who just filled in the form shows up.
   const facilitators = facilitatorRows
     .filter((r) => str(r.fields[F.facilitators.name]).trim())
@@ -295,6 +287,35 @@ export async function getPlannerData() {
     draft = JSON.parse(str(settingRows[0]?.fields[F.settings.data]) || "null");
   } catch {}
   return { profiles, facilitators, draft, draftRowId: settingRows[0]?.id ?? "" };
+}
+
+// Each fellow's background from their application: major, year, track,
+// and what they wrote about AI safety and ML. Keyed by fellow id; fellows
+// with no linked application are missing.
+export async function getBackgrounds() {
+  const [fellowRows, applicantRows] = await Promise.all([
+    list(T.fellows, { fields: [F.fellows.applicant], cache: "none" }),
+    list(T.applicants, { fields: [F.applicants.major, F.applicants.year, F.applicants.track, F.applicants.prior, F.applicants.ml], cache: "none" }),
+  ]);
+  const applicants = new Map(applicantRows.map((r) => [r.id, r.fields]));
+  return new Map(
+    fellowRows.flatMap((r) => {
+      const a = applicants.get(ids(r.fields[F.fellows.applicant])[0]);
+      if (!a) return [];
+      return [
+        [
+          r.id,
+          {
+            major: str(a[F.applicants.major]).trim(),
+            year: choice(a[F.applicants.year]),
+            track: choice(a[F.applicants.track]),
+            prior: str(a[F.applicants.prior]).trim(),
+            ml: str(a[F.applicants.ml]).trim(),
+          },
+        ] as const,
+      ];
+    }),
+  );
 }
 
 // Sign-ups from emails that aren't on any application, waiting for an admin

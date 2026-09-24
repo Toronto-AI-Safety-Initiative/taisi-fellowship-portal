@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
+import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { DAY_NAMES, fits, slotLabel, startTimes, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { suggestMatching } from "@/lib/matching";
 import { SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
-export type PlannerFellow = { id: string; name: string; major: string; year: string; track: string; timetable: string; availability: Availability };
+export type PlannerFellow = Background & { id: string; name: string; timetable: string; availability: Availability };
 // `preferences` and `comments` are their own words from Airtable.
 export type PlannerFacilitator = { id: string; name: string; preferences: string; comments: string; availability: Availability };
 
@@ -162,7 +163,13 @@ export default function Planner({
     setPlan(result.plan);
   }
 
-  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  // Clicking a fellow selects them (for "Move here") and shows their
+  // background on the right.
+  const [viewing, setViewing] = useState("");
+  const toggle = (id: string) => {
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    setViewing(id);
+  };
   const drop = (to: string) => (e: React.DragEvent) => {
     e.preventDefault();
     setOver("");
@@ -342,6 +349,10 @@ export default function Planner({
           </div>
         </div>
       </div>
+
+      {viewing && byId.has(viewing) && (
+        <PersonPanel key={viewing} name={byId.get(viewing)!.name} background={byId.get(viewing)} onClose={() => setViewing("")} />
+      )}
 
       <Sheet open={confirming === "submit"} onClose={() => setConfirming("")} title="Finalize cohorts?">
         <ul className="list-disc space-y-1 pl-5 text-[15px]">
