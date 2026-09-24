@@ -5,7 +5,15 @@ import { useEffect } from "react";
 // What a fellow wrote on their application about their background, shown
 // in a panel down the right of the page. Labels are the application's own
 // question wording.
-export type Background = { major: string; year: string; track: string; prior: string; ml: string };
+export type Background = {
+  major: string;
+  year: string;
+  track: string;
+  prior: string;
+  ml: string;
+  links: string;
+  resume: { name: string; url: string }[];
+};
 
 // Where it goes: "inline" takes a place in the page's layout (the People
 // tab, left of the list); "fixed" runs down the right of the window;
@@ -62,6 +70,23 @@ export default function PersonPanel({
           <p className="text-muted">No application linked.</p>
         ) : (
           <>
+            {(background.links || background.resume.length > 0) && (
+              <div>
+                <p className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">LinkedIn, site and resume</p>
+                {background.links && (
+                  <p className="mt-1 break-words whitespace-pre-line">
+                    <Linkified text={background.links} />
+                  </p>
+                )}
+                {background.resume.map((f) => (
+                  <p key={f.url} className="mt-1">
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="link font-semibold">
+                      {f.name} ↗
+                    </a>
+                  </p>
+                ))}
+              </div>
+            )}
             <Answer label="Prior engagement with AI Safety" text={background.prior} />
             <Answer label="ML experience" text={background.ml} />
           </>
@@ -78,5 +103,29 @@ function Answer({ label, text }: { label: string; text: string }) {
       <p className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">{label}</p>
       <p className={`mt-1 whitespace-pre-line ${text ? "" : "text-muted"}`}>{text || "Nothing written."}</p>
     </div>
+  );
+}
+
+// Turns web addresses in what they typed into links, with or without
+// "https://" ("linkedin.com/in/someone" works too). Emails stay as text.
+function Linkified({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\s+|[|,])/).map((part, i) => {
+        const bare = part.replace(/[.)]+$/, "");
+        const url = /^https?:\/\/\S+$/i.test(bare)
+          ? bare
+          : !bare.includes("@") && /^(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(bare) && /[a-z]{2,}(\/|$)/i.test(bare.split(".").pop() ?? "")
+            ? `https://${bare}`
+            : "";
+        return url ? (
+          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="link">
+            {part}
+          </a>
+        ) : (
+          part
+        );
+      })}
+    </>
   );
 }

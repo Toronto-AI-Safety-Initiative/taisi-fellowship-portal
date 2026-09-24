@@ -45,6 +45,8 @@ export const F = {
     track: "fld5GqIVIYP3C4eAw",
     prior: "fld2xHDmirPMyPHNW",
     ml: "fldj5pVv8teVICpLg",
+    linkedin: "fldHhOP4m884KI6hk",
+    resume: "fld6QFRBmDif2h5ss",
   },
   facilitators: {
     name: "fldUeh2g7YsOsB2ET",

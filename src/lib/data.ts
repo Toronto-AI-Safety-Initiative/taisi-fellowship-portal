@@ -295,7 +295,10 @@ export async function getPlannerData() {
 export async function getBackgrounds() {
   const [fellowRows, applicantRows] = await Promise.all([
     list(T.fellows, { fields: [F.fellows.applicant], cache: "none" }),
-    list(T.applicants, { fields: [F.applicants.major, F.applicants.year, F.applicants.track, F.applicants.prior, F.applicants.ml], cache: "none" }),
+    list(T.applicants, {
+      fields: [F.applicants.major, F.applicants.year, F.applicants.track, F.applicants.prior, F.applicants.ml, F.applicants.linkedin, F.applicants.resume],
+      cache: "none",
+    }),
   ]);
   const applicants = new Map(applicantRows.map((r) => [r.id, r.fields]));
   return new Map(
@@ -311,6 +314,12 @@ export async function getBackgrounds() {
             track: choice(a[F.applicants.track]),
             prior: str(a[F.applicants.prior]).trim(),
             ml: str(a[F.applicants.ml]).trim(),
+            // Free text: usually a LinkedIn or personal site, sometimes more.
+            links: str(a[F.applicants.linkedin]).trim(),
+            // Airtable's file links expire after a few hours; this is read fresh.
+            resume: (Array.isArray(a[F.applicants.resume]) ? (a[F.applicants.resume] as { filename?: string; url?: string }[]) : [])
+              .filter((f) => typeof f.url === "string")
+              .map((f) => ({ name: f.filename || "Resume", url: f.url! })),
           },
         ] as const,
       ];
