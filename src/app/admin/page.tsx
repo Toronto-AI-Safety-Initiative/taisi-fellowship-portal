@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import AdminCohorts from "@/components/admin/Cohorts";
 import AdminContent from "@/components/admin/Content";
 import AdminFeedback from "@/components/admin/Feedback";
 import AdminLinks from "@/components/admin/Links";
@@ -16,9 +15,8 @@ import { SETTINGS } from "@/lib/schema";
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
 const TABS = [
-  ["cohorts", "Cohorts"],
-  ["plan", "Make cohorts"],
   ["people", "People"],
+  ["plan", "Make cohorts"],
   ["feedback", "Feedback"],
   ["content", "Readings and guides"],
   ["inbox", "Inbox"],
@@ -30,22 +28,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (!viewer) redirect("/login");
   if (viewer.account.role !== "admin") redirect("/");
   const requested = (await searchParams).tab;
-  const tab = TABS.some(([key]) => key === requested) ? requested! : "cohorts";
+  const tab = TABS.some(([key]) => key === requested) ? requested! : "people";
   const roster = await getRoster();
   const unassigned = roster.fellows.filter((f) => !f.cohortIds.length && !f.status).length;
 
   let body: React.ReactNode;
-  if (tab === "cohorts") {
-    body = (
-      <AdminCohorts
-        cohorts={roster.cohorts}
-        facilitators={roster.facilitators.map((f) => ({ id: f.id, name: f.name }))}
-        fellows={[...roster.fellows]
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .map((f) => ({ id: f.id, name: f.name, email: f.email, timetable: f.timetable, cohortId: f.cohortIds[0] ?? "" }))}
-      />
-    );
-  } else if (tab === "people") {
+  if (tab === "people") {
     const [requests, activity, visits] = await Promise.all([getSignupRequests(), getPeopleActivity(), getVisits()]);
     const cohortLabel = (id: string) => roster.cohorts.find((c) => c.id === id)?.label ?? "another cohort";
     const row = (p: (typeof roster.fellows)[number] | (typeof roster.facilitators)[number]) => {
@@ -75,6 +63,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     body = (
       <People
         requests={requests}
+        facilitatorList={roster.facilitators.map((f) => ({ id: f.id, name: f.name }))}
         candidates={[...roster.fellows, ...roster.facilitators]
           .filter((p) => !activity.accounts.has(p.id))
           .map((p) => ({
@@ -86,6 +75,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         groups={[
           ...roster.cohorts.map((c) => ({
             id: c.id,
+            cohort: c,
             label: c.label,
             meeting: [c.meeting.day, c.meeting.start && c.meeting.end ? `${c.meeting.start} to ${c.meeting.end}` : ""].filter(Boolean).join(" "),
             people: members(

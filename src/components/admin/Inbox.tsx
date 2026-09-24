@@ -39,7 +39,6 @@ export default function AdminInbox({ reminders, cohorts }: { reminders: (Reminde
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_1fr]">
       <form onSubmit={post} className="card space-y-4 p-5">
-        <h2 className="text-[17px] font-semibold">New reminder</h2>
         <label className="block">
           <span className="text-[13px] font-semibold">Title</span>
           <input className="field mt-1" required value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="We need your Discord ID" />
@@ -88,9 +87,8 @@ export default function AdminInbox({ reminders, cohorts }: { reminders: (Reminde
       </form>
 
       <div>
-        <h2 className="text-[17px] font-semibold">Sent</h2>
-        {reminders.length === 0 && <p className="mt-2 text-[15px] text-muted">Nothing sent yet.</p>}
-        <ul className="mt-3 space-y-2.5">
+        {reminders.length === 0 && <p className="text-[15px] text-muted">No reminders sent yet.</p>}
+        <ul className="space-y-2.5">
           {reminders.map((r) => (
             <li key={r.id} className="card px-5 py-4">
               <div className="flex items-start justify-between gap-4">

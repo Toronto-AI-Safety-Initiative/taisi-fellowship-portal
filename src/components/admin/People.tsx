@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Chips from "@/components/Chips";
+import { CohortCard, DocLink } from "@/components/admin/Cohorts";
+import type { Cohort } from "@/lib/data";
 import Sheet from "@/components/Sheet";
 import { send } from "@/lib/client";
 import { ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
@@ -23,7 +25,8 @@ export type PersonRow = {
   attendance: Record<number, AttendanceStatus | "">;
   visited: Record<number, string>;
 };
-export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[] };
+// `cohort` is missing for the "Not in a cohort" group.
+export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[]; cohort?: Cohort };
 
 const FILTERS = ["everyone", "noAccount", "noSurvey"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -42,8 +45,19 @@ const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
 // whether they've signed up and done survey 0, attendance, and whether
 // they're still in the fellowship. Sign-ups from unknown emails wait at the
 // top.
-export default function People({ requests, candidates, groups }: { requests: SignupRequest[]; candidates: Candidate[]; groups: CohortGroup[] }) {
+export default function People({
+  requests,
+  candidates,
+  groups,
+  facilitatorList,
+}: {
+  requests: SignupRequest[];
+  candidates: Candidate[];
+  groups: CohortGroup[];
+  facilitatorList: { id: string; name: string }[];
+}) {
   const [filter, setFilter] = useState<Filter>("everyone");
+  const [details, setDetails] = useState<CohortGroup | null>(null);
   const [editing, setEditing] = useState<PersonRow | null>(null);
   const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
   const fellows = everyone.filter((p) => p.role === "fellow" && !p.status);
@@ -61,8 +75,7 @@ export default function People({ requests, candidates, groups }: { requests: Sig
 
       {requests.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-[20px] font-semibold">Sign-up requests</h2>
-          <p className="mt-1 text-[14px] text-text-secondary">
+          <p className="text-[14px] text-text-secondary">
             These emails aren&apos;t on any application. Pick who each one is and they&apos;ll get a link to set a password.
           </p>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -91,12 +104,25 @@ export default function People({ requests, candidates, groups }: { requests: Sig
         const emails = g.people.filter((p) => !p.status).map((p) => p.email).filter(Boolean);
         return (
           <section key={g.id || "none"} className="mt-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <h2 className="text-[18px] font-semibold">{g.label}</h2>
-                {g.meeting && <p className="text-[13px] text-muted">{g.meeting}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p>
+                <span className="text-[16px] font-semibold">{g.label}</span>
+                {g.meeting && <span className="ml-2 text-[13px] text-muted">{g.meeting}</span>}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+                {g.cohort && (
+                  <>
+                    <a href={`/?cohort=${g.id}`} className="font-semibold text-accent hover:underline">
+                      Cohort page
+                    </a>
+                    <DocLink key={g.cohort.sessionDoc} cohortId={g.id} cohortName={g.label} doc={g.cohort.sessionDoc} />
+                    <button type="button" className="font-semibold text-muted hover:text-accent" onClick={() => setDetails(g)}>
+                      Edit details
+                    </button>
+                  </>
+                )}
+                {emails.length > 0 && <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} emails`} />}
               </div>
-              {emails.length > 0 && <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} emails`} />}
             </div>
             <div className="card mt-2 overflow-x-auto px-4">
               <table className="w-full min-w-[980px] border-collapse text-[14px]">
@@ -177,6 +203,12 @@ export default function People({ requests, candidates, groups }: { requests: Sig
           </section>
         );
       })}
+
+      <Sheet open={!!details} onClose={() => setDetails(null)} title={details?.label ?? ""}>
+        {details?.cohort && (
+          <CohortCard key={details.id} cohort={details.cohort} facilitators={facilitatorList} count={details.people.filter((p) => p.role === "fellow").length} />
+        )}
+      </Sheet>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? editing.name : ""} subtitle={editing?.status ? `Currently: ${editing.status}` : "Currently in the fellowship"}>
         {editing && <StatusForm key={editing.id} person={editing} onDone={() => setEditing(null)} />}
