@@ -129,6 +129,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     body = <AdminLinks settings={SETTINGS.map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))} />;
   }
 
+  // Make cohorts uses the whole width of the window.
+  const width = tab === "plan" ? "max-w-[1800px]" : "max-w-[1200px]";
+
   return (
     <>
       <TopBar
@@ -144,7 +147,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         </a>
       </TopBar>
       <nav aria-label="Admin sections">
-        <div className="mx-auto flex max-w-[1200px] gap-1 overflow-x-auto px-4 pt-5 sm:px-6">
+        <div className={`mx-auto flex items-center gap-1 overflow-x-auto px-4 pt-5 sm:px-6 ${width}`}>
           {TABS.map(([key, label]) => (
             <Link
               key={key}
@@ -156,9 +159,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               {label}
             </Link>
           ))}
+          {/* A tab can put its own actions here, beside the tabs. */}
+          <div id="tab-actions" className="ml-auto flex shrink-0 items-center gap-3 pl-4" />
         </div>
       </nav>
-      <main className={`mx-auto max-w-[1200px] px-4 pt-6 sm:px-6 ${tab === "plan" ? "pb-28 lg:pb-0" : "pb-28"}`}>{body}</main>
+      <main className={`mx-auto px-4 pt-6 sm:px-6 ${width} ${tab === "plan" ? "pb-28 lg:pb-0" : "pb-28"}`}>{body}</main>
     </>
   );
 }

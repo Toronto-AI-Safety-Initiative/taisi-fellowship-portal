@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
@@ -228,6 +229,10 @@ export default function Planner({
   // On wide screens the controls stay put and the two columns ("Not in a
   // cohort" and the cohorts) fill the rest of the window, each scrolling on
   // its own.
+  // Start over and Finalize sit beside the admin tabs, in a slot the page
+  // leaves for them.
+  const [tabActions, setTabActions] = useState<Element | null>(null);
+  useEffect(() => setTabActions(document.getElementById("tab-actions")), []);
   const columnsRef = useRef<HTMLDivElement>(null);
   const [columnsHeight, setColumnsHeight] = useState(640);
   useEffect(() => {
@@ -250,7 +255,8 @@ export default function Planner({
       window.removeEventListener("resize", measure);
       window.removeEventListener("wheel", wheel);
     };
-  }, []);
+    // Measured again once Start over and Finalize have moved up beside the tabs.
+  }, [tabActions]);
   const cohortsRef = useRef<HTMLDivElement>(null);
   // The panel grows leftward out of the "Not in a cohort" list, into the
   // margin beside it, so nothing on the page moves. `room` is how wide that
@@ -383,18 +389,22 @@ export default function Planner({
           </span>
           {note && <span className="text-[13.5px] text-text-secondary">{note}</span>}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
-            {saving.state === "saving" ? "Saving…" : saving.state === "saved" ? "Draft saved" : saving.state === "error" ? `Not saved: ${saving.error}` : ""}
-          </span>
-          <button type="button" className="btn btn-danger" onClick={() => setConfirming("reset")} title="Clears your draft here. The cohorts in Airtable stay as they are.">
-            Start over
-          </button>
-          <button type="button" className="btn btn-yellow" disabled={!changed} onClick={() => setConfirming("submit")}>
-            Finalize cohorts
-          </button>
-        </div>
       </div>
+      {tabActions &&
+        createPortal(
+          <>
+            <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
+              {saving.state === "saving" ? "Saving…" : saving.state === "saved" ? "Draft saved" : saving.state === "error" ? `Not saved: ${saving.error}` : ""}
+            </span>
+            <button type="button" className="btn btn-danger px-3 py-1.5 text-[14px]" onClick={() => setConfirming("reset")} title="Clears your draft here. The cohorts in Airtable stay as they are.">
+              Start over
+            </button>
+            <button type="button" className="btn btn-yellow px-3 py-1.5 text-[14px]" disabled={!changed} onClick={() => setConfirming("submit")}>
+              Finalize cohorts
+            </button>
+          </>,
+          tabActions,
+        )}
 
       <div
         ref={columnsRef}
