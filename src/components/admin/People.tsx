@@ -57,6 +57,7 @@ export default function People({
   facilitatorList: { id: string; name: string }[];
 }) {
   const [filter, setFilter] = useState<Filter>("everyone");
+  const [layout, setLayout] = useState<"cohorts" | "list">("cohorts");
   const [details, setDetails] = useState<CohortGroup | null>(null);
   const [editing, setEditing] = useState<PersonRow | null>(null);
   const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
@@ -87,7 +88,10 @@ export default function People({
       )}
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Chips size="sm" options={["cohorts", "list"] as const} value={layout} onChange={setLayout} format={(l) => (l === "cohorts" ? "By cohort" : "One list")} />
+          <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
+        </div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-text-secondary">
           {Object.entries(MARK).map(([status, m]) => (
             <span key={status} className="flex items-center gap-1.5">
@@ -98,7 +102,27 @@ export default function People({
         </p>
       </div>
 
-      {groups.map((g) => {
+      {layout === "list" && (
+        <div className="mt-6">
+          <div className="mb-2 flex justify-end">
+            {everyone.some((p) => !p.status && p.email) && (
+              <CopyButton text={everyone.filter((p) => keep(p) && !p.status && p.email).map((p) => p.email).join(", ")} label="Copy these emails" />
+            )}
+          </div>
+          <PeopleTable
+            rows={everyone.filter(keep).sort((x, y) => Number(!!x.status) - Number(!!y.status) || x.name.localeCompare(y.name))}
+            cohortOf={(id) =>
+              groups
+                .filter((g) => g.cohort && g.people.some((p) => p.id === id))
+                .map((g) => g.label)
+                .join(", ")
+            }
+            onStatus={setEditing}
+          />
+        </div>
+      )}
+
+      {layout === "cohorts" && groups.map((g) => {
         const shown = g.people.filter(keep);
         if (!shown.length && filter !== "everyone") return null;
         const emails = g.people.filter((p) => !p.status).map((p) => p.email).filter(Boolean);
@@ -124,82 +148,7 @@ export default function People({
                 {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
               </div>
             </div>
-            <div className="card mt-2 overflow-x-auto px-4">
-              <table className="w-full min-w-[980px] border-collapse text-[14px]">
-                <thead>
-                  <tr className="border-b border-line text-left text-[12px] font-semibold tracking-[0.08em] text-muted uppercase">
-                    <th className="py-2 pr-4 font-semibold">Name</th>
-                    <th className="py-2 pr-4 font-semibold">Email</th>
-                    <th className="py-2 pr-4 font-semibold">Discord</th>
-                    <th className="py-2 pr-4 font-semibold">Account</th>
-                    <th className="py-2 pr-4 font-semibold">Survey 0</th>
-                    {WEEKS.map((w) => (
-                      <th key={w} className="w-9 py-2 text-center font-semibold">
-                        W{w}
-                      </th>
-                    ))}
-                    <th className="py-2 pl-3 text-right font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((p) => (
-                    <tr key={p.id} className={`border-b border-line last:border-b-0 ${p.status ? "opacity-55" : ""}`}>
-                      <td className="py-2 pr-4">
-                        <span className="font-medium">{p.name}</span>
-                        <span
-                          className={`ml-2 rounded-full px-1.5 text-[11px] leading-[18px] font-medium ${
-                            p.role === "facilitator" ? "bg-accent/10 text-accent" : "bg-black/[0.05] text-text-secondary"
-                          }`}
-                        >
-                          {p.role === "facilitator" ? "Facilitator" : "Fellow"}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-4">{p.email ? <Copyable text={p.email} /> : <span className="text-muted">None</span>}</td>
-                      <td className="py-2 pr-4">{p.discord ? <Copyable text={p.discord} /> : <span className="text-muted">{p.role === "fellow" ? "Not yet" : ""}</span>}</td>
-                      <td className="py-2 pr-4">{p.account ? <Done title={p.account} /> : <Missing />}</td>
-                      <td className="py-2 pr-4">{p.role === "fellow" ? p.survey0 ? <Done /> : <Missing /> : null}</td>
-                      {WEEKS.map((w) => {
-                        const status = p.role === "fellow" ? p.attendance[w] : "";
-                        return (
-                          <td key={w} className="py-2 text-center">
-                            {status ? (
-                              <span
-                                title={p.visited[w] ? `Went to ${p.visited[w]}` : status}
-                                className={`inline-flex h-6 w-6 items-center justify-center rounded text-[12px] font-semibold ${MARK[status].style}`}
-                              >
-                                {MARK[status].short}
-                              </span>
-                            ) : (
-                              <span className="text-muted/50" aria-label="Not marked">
-                                ·
-                              </span>
-                            )}
-                          </td>
-                        );
-                      })}
-                      <td className="py-2 pl-3 text-right">
-                        {p.role === "fellow" && (
-                          <button
-                            type="button"
-                            onClick={() => setEditing(p)}
-                            className={`text-[13px] font-semibold ${p.status ? "text-danger" : "text-muted"} hover:text-accent`}
-                          >
-                            {p.status || "In"}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {shown.length === 0 && (
-                    <tr>
-                      <td colSpan={6 + WEEKS.length} className="py-3 text-[14px] text-muted">
-                        No one yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <PeopleTable rows={shown} onStatus={setEditing} />
           </section>
         );
       })}
@@ -213,6 +162,90 @@ export default function People({
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? editing.name : ""} subtitle={editing?.status ? `Currently: ${editing.status}` : "Currently in the fellowship"}>
         {editing && <StatusForm key={editing.id} person={editing} onDone={() => setEditing(null)} />}
       </Sheet>
+    </div>
+  );
+}
+
+// One table of people. `cohortOf` adds a Cohort column, for the single list.
+function PeopleTable({ rows, cohortOf, onStatus }: { rows: PersonRow[]; cohortOf?: (id: string) => string; onStatus: (p: PersonRow) => void }) {
+  return (
+    <div className="card mt-2 overflow-x-auto px-4">
+      <table className="w-full min-w-[980px] border-collapse text-[14px]">
+        <thead>
+          <tr className="border-b border-line text-left text-[12px] font-semibold tracking-[0.08em] text-muted uppercase">
+            <th className="py-2 pr-4 font-semibold">Name</th>
+            {cohortOf && <th className="py-2 pr-4 font-semibold">Cohort</th>}
+            <th className="py-2 pr-4 font-semibold">Email</th>
+            <th className="py-2 pr-4 font-semibold">Discord</th>
+            <th className="py-2 pr-4 font-semibold">Account</th>
+            <th className="py-2 pr-4 font-semibold">Survey 0</th>
+            {WEEKS.map((w) => (
+              <th key={w} className="w-9 py-2 text-center font-semibold">
+                W{w}
+              </th>
+            ))}
+            <th className="py-2 pl-3 text-right font-semibold">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id} className={`border-b border-line last:border-b-0 ${p.status ? "opacity-55" : ""}`}>
+              <td className="py-2 pr-4">
+                <span className="font-medium">{p.name}</span>
+                <span
+                  className={`ml-2 rounded-full px-1.5 text-[11px] leading-[18px] font-medium ${
+                    p.role === "facilitator" ? "bg-accent/10 text-accent" : "bg-black/[0.05] text-text-secondary"
+                  }`}
+                >
+                  {p.role === "facilitator" ? "Facilitator" : "Fellow"}
+                </span>
+              </td>
+              {cohortOf && <td className="py-2 pr-4 text-[13px] text-text-secondary">{cohortOf(p.id) || <span className="text-muted">None</span>}</td>}
+              <td className="py-2 pr-4">{p.email ? <Copyable text={p.email} /> : <span className="text-muted">None</span>}</td>
+              <td className="py-2 pr-4">{p.discord ? <Copyable text={p.discord} /> : <span className="text-muted">{p.role === "fellow" ? "Not yet" : ""}</span>}</td>
+              <td className="py-2 pr-4">{p.account ? <Done title={p.account} /> : <Missing />}</td>
+              <td className="py-2 pr-4">{p.role === "fellow" ? p.survey0 ? <Done /> : <Missing /> : null}</td>
+              {WEEKS.map((w) => {
+                const status = p.role === "fellow" ? p.attendance[w] : "";
+                return (
+                  <td key={w} className="py-2 text-center">
+                    {status ? (
+                      <span
+                        title={p.visited[w] ? `Went to ${p.visited[w]}` : status}
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded text-[12px] font-semibold ${MARK[status].style}`}
+                      >
+                        {MARK[status].short}
+                      </span>
+                    ) : (
+                      <span className="text-muted/50" aria-label="Not marked">
+                        ·
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+              <td className="py-2 pl-3 text-right">
+                {p.role === "fellow" && (
+                  <button
+                    type="button"
+                    onClick={() => onStatus(p)}
+                    className={`text-[13px] font-semibold ${p.status ? "text-danger" : "text-muted"} hover:text-accent`}
+                  >
+                    {p.status || "In"}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={(cohortOf ? 7 : 6) + WEEKS.length} className="py-3 text-[14px] text-muted">
+                No one yet.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }
