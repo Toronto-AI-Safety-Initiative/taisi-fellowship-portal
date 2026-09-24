@@ -580,25 +580,9 @@ function GroupTile({
             })}
           </div>
         )}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={expanded ? "Hide times" : `Times ${firstNames || "the facilitator"} ${group.facilitatorIds.length > 1 ? "are" : "is"} free`}
-          title={group.facilitatorIds.length ? (expanded ? "Hide times" : `Times ${firstNames} ${group.facilitatorIds.length > 1 ? "are all" : "is"} free`) : "Pick a facilitator first"}
-          disabled={!group.facilitatorIds.length}
-          onClick={() => setExpanded((e) => !e)}
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-line text-[15px] text-muted hover:border-accent hover:text-accent disabled:opacity-40"
-        >
-          {expanded ? "‹" : "›"}
-        </button>
       </div>
       <p className="mt-1 flex items-center gap-3 text-[13px] tabular-nums">
         <span className="text-muted">{fellows.length === 1 ? "1 fellow" : `${fellows.length} fellows`}</span>
-        {group.day !== null && group.start !== null && (
-          <span className={offList ? "text-danger" : "text-muted"} title={offList ? "Outside the facilitator's times" : undefined}>
-            {slotLabel(group.day, group.start, length)}
-          </span>
-        )}
         {green > 0 && (
           <span className="flex items-center gap-1 text-live">
             <span className="h-2 w-2 rounded-full bg-live" aria-hidden /> {green} fit
@@ -610,6 +594,24 @@ function GroupTile({
           </span>
         )}
       </p>
+
+      <button
+        type="button"
+        aria-expanded={expanded}
+        disabled={!group.facilitatorIds.length}
+        onClick={() => setExpanded((e) => !e)}
+        title={offList ? "Outside the facilitator's times" : `Times ${firstNames} ${group.facilitatorIds.length > 1 ? "are all" : "is"} free`}
+        className={`mt-2 inline-flex items-center gap-1.5 self-start rounded-full bg-amber-mist px-3 py-1 text-[13px] font-semibold text-plum-deep hover:bg-amber/40 disabled:bg-black/[0.05] disabled:font-medium disabled:text-muted ${
+          offList ? "ring-1 ring-danger" : ""
+        }`}
+      >
+        {!group.facilitatorIds.length
+          ? "Pick a facilitator first"
+          : group.day !== null && group.start !== null
+            ? slotLabel(group.day, group.start, length)
+            : "Pick a time"}
+        {group.facilitatorIds.length > 0 && <span aria-hidden>{expanded ? "‹" : "›"}</span>}
+      </button>
 
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`Facilitators for ${name}`}>
         {facilitators.map((p) => {

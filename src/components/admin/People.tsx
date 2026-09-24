@@ -121,7 +121,7 @@ export default function People({
                     </button>
                   </>
                 )}
-                {emails.length > 0 && <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} emails`} />}
+                {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
               </div>
             </div>
             <div className="card mt-2 overflow-x-auto px-4">
