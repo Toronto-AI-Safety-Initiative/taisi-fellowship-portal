@@ -45,7 +45,7 @@ export default function Planner({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [over, setOver] = useState("");
-  const [confirming, setConfirming] = useState<"" | "submit" | "reset">("");
+  const [confirming, setConfirming] = useState<"" | "submit" | "reset" | "suggest">("");
   const [removing, setRemoving] = useState<PlanGroup | null>(null);
   // A time being hovered in a cohort's list of times: lights up that
   // cohort's fellows and everyone not in a cohort for that time.
@@ -246,7 +246,7 @@ export default function Planner({
           <button
             type="button"
             className="btn btn-yellow"
-            onClick={suggest}
+            onClick={() => setConfirming("suggest")}
             title="Picks each cohort's time, then places everyone who isn't pinned, hardest to place first, into the emptiest cohort of their track they can make. Pinned fellows stay with their facilitator."
           >
             Suggest a matching
@@ -386,6 +386,28 @@ export default function Planner({
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => setRemoving(null)}>
             Keep it
+          </button>
+        </div>
+      </Sheet>
+
+      <Sheet open={confirming === "suggest"} onClose={() => setConfirming("")} title="Suggest a matching?">
+        <p className="text-[15px]">
+          Everyone who isn&apos;t pinned is placed again, and each cohort with a facilitator gets a new meeting time, including times you picked. Pinned fellows
+          stay with their facilitator. You can undo it straight after.
+        </p>
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              suggest();
+              setConfirming("");
+            }}
+          >
+            Yes, suggest
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setConfirming("")}>
+            Cancel
           </button>
         </div>
       </Sheet>
