@@ -6,19 +6,22 @@ import AdminFeedback from "@/components/admin/Feedback";
 import AdminLinks from "@/components/admin/Links";
 import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
-import { getAccounts, getContent, getFeedback, getReminders, getRoster, getSettings, getViewer, getVisits, liveContent, type Cohort, type Fellow } from "@/lib/data";
+import Planner from "@/components/admin/Planner";
+import { fromSlots, parseTimetable } from "@/lib/availability";
+import { planFromDraft, planFromRoster } from "@/lib/plan";
+import { getAccounts, getContent, getFeedback, getPlannerData, getReminders, getRoster, getSettings, getViewer, getVisits, liveContent, type Cohort, type Fellow } from "@/lib/data";
 import { ATTENDANCE_FIELDS, SETTINGS, type AttendanceStatus } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
 const TABS = [
   ["cohorts", "Cohorts"],
+  ["plan", "Make cohorts"],
   ["attendance", "Attendance"],
   ["feedback", "Feedback"],
   ["content", "Readings and guides"],
   ["inbox", "Inbox"],
   ["links", "Links"],
-  ["preview", "Preview"],
 ] as const;
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -63,21 +66,19 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         cohorts={roster.cohorts.map((c) => ({ id: c.id, name: c.label }))}
       />
     );
-  } else if (tab === "preview") {
-    const first = roster.cohorts[0]?.label;
+  } else if (tab === "plan") {
+    const planner = await getPlannerData();
+    const plannerFellows = roster.fellows
+      .map((f) => ({ id: f.id, name: f.name, timetable: f.timetable, availability: parseTimetable(f.timetable), ...(planner.profiles.get(f.id) ?? { major: "", year: "", track: "" }) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
     body = (
-      <div className="grid max-w-[760px] gap-4 sm:grid-cols-2">
-        {[
-          ["fellow", "Demo fellow", "What a fellow sees: readings, notes, the Get started checklist and the feedback forms."],
-          ["facilitator", "Demo facilitator", "What a facilitator sees: the guide, readings, attendance and the session report."],
-        ].map(([role, title, text]) => (
-          <a key={role} href={`/demo/${role}`} className="card block p-5 hover:ring-1 hover:ring-accent">
-            <p className="text-[16px] font-semibold">{title}</p>
-            <p className="mt-1 text-[14px] text-text-secondary">{text}</p>
-            {first && <p className="mt-3 text-[12.5px] text-muted">In {first}. Nothing you do in a preview is saved.</p>}
-          </a>
-        ))}
-      </div>
+      <Planner
+        fellows={plannerFellows}
+        facilitators={planner.facilitators.map((f) => ({ id: f.id, name: f.name, availability: fromSlots(f.slots) }))}
+        cohortLabels={Object.fromEntries(roster.cohorts.map((c) => [c.id, c.label]))}
+        initial={planFromDraft(planner.draft, roster)}
+        airtable={planFromRoster(roster)}
+      />
     );
   } else {
     const settings = await getSettings();
@@ -90,7 +91,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         title="Admin"
         subtitle={`${roster.fellows.length} fellows · ${roster.cohorts.length} cohorts${unassigned ? ` · ${unassigned} not in a cohort` : ""}`}
       >
-        <span className="hidden px-2 text-[13px] text-muted sm:inline">{viewer.account.email}</span>
+        <span className="hidden px-2 text-[13px] text-muted xl:inline">{viewer.account.email}</span>
+        <a href="/preview/fellow" className="btn btn-secondary px-3 py-1.5 text-[13px]">
+          Preview fellow
+        </a>
+        <a href="/preview/facilitator" className="btn btn-secondary px-3 py-1.5 text-[13px]">
+          Preview facilitator
+        </a>
       </TopBar>
       <nav aria-label="Admin sections">
         <div className="mx-auto flex max-w-[1200px] gap-1 overflow-x-auto px-4 pt-5 sm:px-6">

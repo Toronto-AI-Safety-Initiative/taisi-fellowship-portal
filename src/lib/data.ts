@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
-import { ATTENDANCE_FIELDS, F, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
+import { ATTENDANCE_FIELDS, F, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
 export type Cohort = {
   id: string;
@@ -15,6 +15,8 @@ export type Cohort = {
   location: string;
   format: string;
   sessionDoc: string;
+  // The application track it's for, as fellows chose it when applying.
+  track: string;
   meeting: Meeting;
 };
 
@@ -74,9 +76,9 @@ export const getRoster = cache(async () => {
       ...opts,
       fields: [...Object.values(F.fellows), ...Object.values(ATTENDANCE_FIELDS)],
     }),
-    list(T.facilitators, { ...opts, fields: Object.values(F.facilitators) }),
+    list(T.facilitators, { ...opts, fields: [F.facilitators.name, F.facilitators.email, F.facilitators.cohorts] }),
     list(T.cohorts, { ...opts, fields: Object.values(F.cohorts) }),
-    list(T.applicants, { ...opts, fields: Object.values(F.applicants) }),
+    list(T.applicants, { ...opts, fields: [F.applicants.schoolEmail, F.applicants.primaryEmail] }),
   ]);
   // Both emails on each fellow's application, so either one works at sign-up.
   const applicationEmails = new Map(
@@ -129,6 +131,7 @@ export const getRoster = cache(async () => {
       location: str(r.fields[F.cohorts.location]).trim(),
       format: choice(r.fields[F.cohorts.format]),
       sessionDoc: str(r.fields[F.cohorts.sessionDoc]),
+      track: choice(r.fields[F.cohorts.track]),
       meeting: {
         day: choice(r.fields[F.cohorts.meetingDay]),
         start: str(r.fields[F.cohorts.startTime]).trim(),
@@ -249,6 +252,39 @@ export const getSettings = cache(async (): Promise<Record<SettingName, string>> 
   const found = new Map(rows.map((r) => [str(r.fields[F.settings.name]).trim(), str(r.fields[F.settings.url]).trim()]));
   return Object.fromEntries(SETTINGS.map((s) => [s.name, found.get(s.name) ?? ""])) as Record<SettingName, string>;
 });
+
+// What the cohort planner needs beyond the roster: each fellow's major, year
+// and track from their application, their applicant record id, each
+// facilitator's weekly slots, and the saved draft. Read fresh, since the
+// planner is where cohorts get decided.
+export async function getPlannerData() {
+  const [fellowRows, applicantRows, facilitatorRows, settingRows] = await Promise.all([
+    list(T.fellows, { fields: [F.fellows.applicant], cache: "none" }),
+    list(T.applicants, { fields: [F.applicants.major, F.applicants.year, F.applicants.track], cache: "none" }),
+    list(T.facilitators, { fields: [F.facilitators.name, ...F.facilitators.availability], cache: "none" }),
+    list(T.settings, { fields: [F.settings.data], filter: `{Setting} = ${formulaString(PLAN_SETTING)}`, cache: "none" }),
+  ]);
+  const applicants = new Map(applicantRows.map((r) => [r.id, r.fields]));
+  const profiles = new Map(
+    fellowRows.map((r) => {
+      const a = applicants.get(ids(r.fields[F.fellows.applicant])[0]) ?? {};
+      return [r.id, { major: str(a[F.applicants.major]).trim(), year: choice(a[F.applicants.year]), track: choice(a[F.applicants.track]) }];
+    }),
+  );
+  // Read fresh too, so a facilitator who just filled in the form shows up.
+  const facilitators = facilitatorRows
+    .filter((r) => str(r.fields[F.facilitators.name]).trim())
+    .map((r) => ({
+      id: r.id,
+      name: str(r.fields[F.facilitators.name]).trim(),
+      slots: F.facilitators.availability.map((field) => (Array.isArray(r.fields[field]) ? r.fields[field].map(choice) : [])),
+    }));
+  let draft: unknown = null;
+  try {
+    draft = JSON.parse(str(settingRows[0]?.fields[F.settings.data]) || "null");
+  } catch {}
+  return { profiles, facilitators, draft, draftRowId: settingRows[0]?.id ?? "" };
+}
 
 // Someone's own logs are read fresh: only they write them, and they expect
 // to see what they just saved. Keyed by the person's record id, fellow or
@@ -514,7 +550,7 @@ async function adminViewer(account: Account): Promise<Viewer> {
 
 // Previews: an admin (or anyone on a local dev server with PORTAL_DEMO=1)
 // can see the portal as a stand-in fellow or facilitator in the first
-// cohort. See src/app/demo.
+// cohort. See src/app/preview.
 export const PREVIEW_COOKIE = "taisi_portal_preview";
 export const localDemo = () => process.env.NODE_ENV === "development" && process.env.PORTAL_DEMO === "1";
 
@@ -545,7 +581,7 @@ async function previewViewer(role: "fellow" | "facilitator"): Promise<Viewer> {
   const cohorts = roster.cohorts.slice(0, 1);
   const person: Person | Fellow =
     role === "fellow"
-      ? { ...standIn(`${DEMO_FELLOW_PREFIX}fellow`, "Demo fellow"), cohortIds: cohorts.map((c) => c.id) }
-      : { id: `${DEMO_FELLOW_PREFIX}facilitator`, role: "facilitator", name: "Demo facilitator", emails: [], cohortIds: cohorts.map((c) => c.id) };
+      ? { ...standIn(`${DEMO_FELLOW_PREFIX}fellow`, "Preview fellow"), cohortIds: cohorts.map((c) => c.id) }
+      : { id: `${DEMO_FELLOW_PREFIX}facilitator`, role: "facilitator", name: "Preview facilitator", emails: [], cohortIds: cohorts.map((c) => c.id) };
   return { account: { ...PREVIEW_ACCOUNT, role, personId: person.id }, person, cohorts, preview: true };
 }

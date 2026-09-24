@@ -120,7 +120,7 @@ const TABLES = [
   {
     name: "Portal Settings",
     description: "Links behind the portal's buttons. Edited from the admin view. A feedback link left empty uses the portal's built-in form.",
-    fields: [text("Setting"), { name: "URL", type: "url" }],
+    fields: [text("Setting"), { name: "URL", type: "url" }, long("Data")],
   },
   {
     name: "Memos",

@@ -34,7 +34,7 @@ Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
 
 `src/lib/auth.ts`. Passwords are scrypt-hashed. Sessions and emailed links are HMAC-signed with `SESSION_SECRET` (no server-side session store). A session carries a fingerprint of the password hash, so a reset signs out other devices. A setup link carries the fingerprint at the time it was sent, so it works once. Setup is email only: an existing account gets a reset link; a @taisi.ca address gets an admin setup link; an email on the roster (a facilitator's `Email`, or a fellow's `Email` or either email on their linked application) gets a setup link for that person; anything else is told to use the email they applied with.
 
-**Previews:** the admin Preview tab links to `/demo/fellow` and `/demo/facilitator`, which show the portal as a stand-in "Demo fellow" or "Demo facilitator" in the first cohort; `/demo/exit` goes back. Nothing done in a preview is saved: `withViewer` answers every write with success without touching Airtable. On a local dev server with `PORTAL_DEMO=1` in `.env.local`, these work without signing in, and `/demo/admin` opens the admin view.
+**Previews:** the admin top bar's Preview buttons link to `/preview/fellow` and `/preview/facilitator`, which show the portal as a stand-in "Preview fellow" or "Preview facilitator" in the first cohort; `/preview/exit` goes back. Nothing done in a preview is saved: `withViewer` answers every write with success without touching Airtable. On a local dev server with `PORTAL_DEMO=1` in `.env.local`, these work without signing in, and `/preview/admin` opens the admin view.
 
 ## Caching
 

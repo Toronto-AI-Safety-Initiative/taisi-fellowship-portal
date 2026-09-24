@@ -38,11 +38,25 @@ export const F = {
   applicants: {
     schoolEmail: "fld8Q9YmTp9eBuFBC",
     primaryEmail: "fldPaxhWwdGDDExLP",
+    major: "fldcSUaZreov5xdbU",
+    year: "fldThbTYRfzAKXlpO",
+    track: "fld5GqIVIYP3C4eAw",
   },
   facilitators: {
     name: "fldUeh2g7YsOsB2ET",
     email: "fldVPxR0opNXnVaZm",
     cohorts: "fldidYQxE4RPFsoTB",
+    // The half-hour slots they're free, one multiple-select per weekday,
+    // Monday first.
+    availability: [
+      "fldeLJj5HbbIXRzGR",
+      "fldFcFosiToDxrqVc",
+      "fldQDyAjvLitnbz6l",
+      "fldydYBi5vhAmatWI",
+      "fldIsLn6QPw3UXXRV",
+      "fldb7kc5qir4BAfVx",
+      "fldrkIUu6AF2ZeW9G",
+    ],
   },
   cohorts: {
     name: "fldAPqSOYb08MbO72",
@@ -57,6 +71,7 @@ export const F = {
     endTime: "fldUk3pYHGLJlZwPO",
     firstMeeting: "fldksNt4c15GXnCxT",
     lastMeeting: "fldaowZzwdqWbJAi1",
+    track: "fldysV3F3fsXly6QG",
   },
   weeks: {
     name: "fldNgjDLRdEVbQKND",
@@ -173,6 +188,7 @@ export const F = {
   settings: {
     name: "fldhCuHGMq4rhkBnp",
     url: "fld4g5NOFGYP8yKi3",
+    data: "fldT5btUSkp8NJ86w",
   },
 } as const;
 
@@ -217,6 +233,9 @@ export const SETTINGS = [
   { name: "Shared doc", help: "A doc for everyone in the fellowship. Shown as a button to fellows and facilitators when set." },
 ] as const;
 export type SettingName = (typeof SETTINGS)[number]["name"];
+
+// The Portal Settings row that holds the cohort planner's autosaved draft.
+export const PLAN_SETTING = "Cohort plan";
 
 // Staff sign in as admins.
 export const isStaffEmail = (email: string) => email.toLowerCase().endsWith("@taisi.ca");

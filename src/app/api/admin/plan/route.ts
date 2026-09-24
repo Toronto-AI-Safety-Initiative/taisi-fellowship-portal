@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { withViewer } from "@/lib/api";
+import { create, expire, update, upsert, type Fields } from "@/lib/airtable";
+import { getRoster } from "@/lib/data";
+import { planFromDraft, toHHMM } from "@/lib/plan";
+import { F, PLAN_SETTING, T, WEEKDAYS } from "@/lib/schema";
+
+const saveDraft = (data: string) => upsert(T.settings, F.settings.name, [{ [F.settings.name]: PLAN_SETTING, [F.settings.data]: data }]);
+
+// Autosaves the cohort planner's draft. `plan: null` throws it away, so the
+// planner starts again from what's in Airtable.
+export const PUT = withViewer(
+  async (_viewer, body) => {
+    if (body.plan === null) {
+      await saveDraft("");
+      return NextResponse.json({ ok: true });
+    }
+    const plan = planFromDraft(body.plan, await getRoster());
+    await saveDraft(JSON.stringify(plan));
+    return NextResponse.json({ ok: true });
+  },
+  { role: "admin" },
+);
+
+// Submits the plan: creates the new cohorts, sets each cohort's facilitators
+// and meeting time, and moves fellows into their cohorts. Fellows left
+// outside every cohort are taken out of theirs. Only what changed is written.
+export const POST = withViewer(
+  async (_viewer, body) => {
+    const roster = await getRoster();
+    const plan = planFromDraft(body.plan, roster);
+    const time = (day: number | null, start: number | null): Fields =>
+      day === null || start === null
+        ? {}
+        : { [F.cohorts.meetingDay]: WEEKDAYS[day], [F.cohorts.startTime]: toHHMM(start), [F.cohorts.endTime]: toHHMM(start + plan.length) };
+
+    const fresh = plan.groups.filter((g) => !g.cohortId && (g.fellowIds.length || g.facilitatorIds.length));
+    const created = await create(
+      T.cohorts,
+      fresh.map((g) => ({
+        [F.cohorts.facilitators]: g.facilitatorIds,
+        [F.cohorts.currentWeek]: "Week 1",
+        [F.cohorts.track]: g.track || null,
+        ...time(g.day, g.start),
+      })),
+      { typecast: true },
+    );
+    fresh.forEach((g, i) => (g.cohortId = created[i].id));
+
+    const cohortUpdates = plan.groups.flatMap((g) => {
+      const c = roster.cohorts.find((x) => x.id === g.cohortId);
+      if (!c) return [];
+      const fields: Fields = { ...time(g.day, g.start) };
+      if ([...g.facilitatorIds].sort().join() !== [...c.facilitatorIds].sort().join()) fields[F.cohorts.facilitators] = g.facilitatorIds;
+      const same =
+        fields[F.cohorts.meetingDay] === c.meeting.day && fields[F.cohorts.startTime] === c.meeting.start && fields[F.cohorts.endTime] === c.meeting.end;
+      if (same) [F.cohorts.meetingDay, F.cohorts.startTime, F.cohorts.endTime].forEach((k) => delete fields[k]);
+      if (g.track !== c.track) fields[F.cohorts.track] = g.track || null;
+      return Object.keys(fields).length ? [{ id: c.id, fields }] : [];
+    });
+    await update(T.cohorts, cohortUpdates, { typecast: true });
+
+    const target = new Map<string, string>();
+    for (const g of plan.groups) for (const id of g.fellowIds) if (g.cohortId) target.set(id, g.cohortId);
+    const moves = roster.fellows
+      .filter((f) => (target.get(f.id) ?? "") !== (f.cohortIds[0] ?? ""))
+      .map((f) => ({ id: f.id, fields: { [F.fellows.cohort]: target.has(f.id) ? [target.get(f.id)!] : [] } }));
+    await update(T.fellows, moves);
+
+    await saveDraft("");
+    expire("roster");
+    return NextResponse.json({ created: created.length, cohortsChanged: cohortUpdates.length, fellowsMoved: moves.length });
+  },
+  { role: "admin" },
+);

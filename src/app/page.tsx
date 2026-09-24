@@ -120,7 +120,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       >
         {cohort && <NextMeeting meeting={cohort.meeting} location={cohort.location} />}
         {viewer.preview && (
-          <a href="/demo/exit" className="btn btn-secondary px-3 py-1.5 text-[13px]">
+          <a href="/preview/exit" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             Exit preview
           </a>
         )}

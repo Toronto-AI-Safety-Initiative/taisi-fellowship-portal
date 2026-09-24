@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { PREVIEW_COOKIE, isAdminSignedIn, localDemo } from "@/lib/data";
 
-// /demo/fellow and /demo/facilitator: a signed-in admin sees the portal as a
-// stand-in fellow or facilitator, from the admin Preview tab. /demo/exit
+// /preview/fellow and /preview/facilitator: a signed-in admin sees the portal as a
+// stand-in fellow or facilitator, from the admin top bar. /preview/exit
 // goes back. On a local dev server with PORTAL_DEMO=1 these work without
-// signing in, and /demo/admin opens the admin view.
+// signing in, and /preview/admin opens the admin view.
 export async function GET(request: Request, { params }: { params: Promise<{ role: string }> }) {
   const { role } = await params;
   const allowed = localDemo() || (await isAdminSignedIn());
