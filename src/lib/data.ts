@@ -286,6 +286,42 @@ export async function getPlannerData() {
   return { profiles, facilitators, draft, draftRowId: settingRows[0]?.id ?? "" };
 }
 
+// Sign-ups from emails that aren't on any application, waiting for an admin
+// to say who they are. Read fresh for the admin People tab.
+export async function getSignupRequests() {
+  const rows = await list(T.signupRequests, {
+    fields: [F.signupRequests.email, F.signupRequests.name, F.signupRequests.status],
+    filter: `{Status} = 'Waiting'`,
+    cache: "none",
+  });
+  return rows
+    .map((r) => ({ id: r.id, email: str(r.fields[F.signupRequests.email]), name: str(r.fields[F.signupRequests.name]), created: r.createdTime }))
+    .sort((a, b) => a.created.localeCompare(b.created));
+}
+
+// Who has an account and when they last signed in, and every reading
+// marked read, for the admin People tab.
+export async function getPeopleActivity() {
+  const [accountRows, logRows] = await Promise.all([
+    list(T.accounts, { fields: [F.accounts.email, F.accounts.fellow, F.accounts.facilitator, F.accounts.lastSignIn], cache: "none" }),
+    list(T.readingLogs, { fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.done], cache: "none" }),
+  ]);
+  const accounts = new Map<string, { email: string; lastSignIn: string }>();
+  for (const r of accountRows) {
+    const person = ids(r.fields[F.accounts.fellow])[0] ?? ids(r.fields[F.accounts.facilitator])[0];
+    if (person) accounts.set(person, { email: str(r.fields[F.accounts.email]), lastSignIn: str(r.fields[F.accounts.lastSignIn]) });
+  }
+  const read = new Map<string, Set<string>>();
+  for (const r of logRows) {
+    const fellow = ids(r.fields[F.readingLogs.fellow])[0];
+    const reading = ids(r.fields[F.readingLogs.reading])[0];
+    if (!fellow || !reading || r.fields[F.readingLogs.done] !== true) continue;
+    if (!read.has(fellow)) read.set(fellow, new Set());
+    read.get(fellow)!.add(reading);
+  }
+  return { accounts, read };
+}
+
 // Someone's own logs are read fresh: only they write them, and they expect
 // to see what they just saved. Keyed by the person's record id, fellow or
 // facilitator.

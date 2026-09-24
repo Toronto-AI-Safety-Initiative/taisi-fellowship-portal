@@ -6,10 +6,11 @@ import AdminFeedback from "@/components/admin/Feedback";
 import AdminLinks from "@/components/admin/Links";
 import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
+import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getContent, getFeedback, getPlannerData, getReminders, getRoster, getSettings, getViewer, getVisits, liveContent, type Cohort, type Fellow } from "@/lib/data";
+import { getAccounts, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent, type Cohort, type Fellow } from "@/lib/data";
 import { ATTENDANCE_FIELDS, SETTINGS, type AttendanceStatus } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -17,6 +18,7 @@ export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 const TABS = [
   ["cohorts", "Cohorts"],
   ["plan", "Make cohorts"],
+  ["people", "People"],
   ["attendance", "Attendance"],
   ["feedback", "Feedback"],
   ["content", "Readings and guides"],
@@ -42,6 +44,45 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         fellows={[...roster.fellows]
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((f) => ({ id: f.id, name: f.name, email: f.email, timetable: f.timetable, cohortId: f.cohortIds[0] ?? "" }))}
+      />
+    );
+  } else if (tab === "people") {
+    const [requests, activity, content] = await Promise.all([getSignupRequests(), getPeopleActivity(), getContent()]);
+    const cohortOf = (ids: string[]) => ids.map((id) => roster.cohorts.find((c) => c.id === id)?.label).filter(Boolean).join(", ");
+    // Week 1's core readings (all of them if none are core), as fellows see them.
+    const week1 = liveContent(content, false).readings.filter((r, _, all) => r.week === 1 && !all.some((p) => p.partOf === r.id));
+    const core = week1.some((r) => r.section === "Core") ? week1.filter((r) => r.section === "Core") : week1;
+    body = (
+      <People
+        requests={requests}
+        candidates={[...roster.fellows, ...roster.facilitators]
+          .filter((p) => !activity.accounts.has(p.id))
+          .map((p) => ({ id: p.id, role: p.role as "fellow" | "facilitator", name: p.name, detail: cohortOf(p.cohortIds) || p.emails[0] || "" }))}
+        fellows={[...roster.fellows]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((f) => {
+            const account = activity.accounts.get(f.id);
+            const read = activity.read.get(f.id);
+            const current = roster.cohorts.find((c) => c.id === f.cohortIds[0])?.currentWeek ?? 0;
+            return {
+              id: f.id,
+              name: f.name,
+              cohort: cohortOf(f.cohortIds),
+              account: account?.email ?? "",
+              lastSignIn: account?.lastSignIn ?? "",
+              survey0: f.survey0Done,
+              discord: !!f.discord,
+              week1: { done: core.filter((r) => read?.has(r.id)).length, total: core.length },
+              // Sessions already held: the weeks before the cohort's current one.
+              feedbackMissing: Object.keys(ATTENDANCE_FIELDS)
+                .map(Number)
+                .filter((w) => w < current && !f.feedbackWeeks.includes(w)),
+            };
+          })}
+        facilitators={roster.facilitators.map((f) => {
+          const account = activity.accounts.get(f.id);
+          return { id: f.id, name: f.name, cohort: cohortOf(f.cohortIds), account: account?.email ?? "", lastSignIn: account?.lastSignIn ?? "" };
+        })}
       />
     );
   } else if (tab === "attendance") {

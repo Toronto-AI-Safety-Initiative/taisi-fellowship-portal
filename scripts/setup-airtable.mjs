@@ -123,6 +123,12 @@ const TABLES = [
     fields: [text("Setting"), { name: "URL", type: "url" }, long("Data")],
   },
   {
+    name: "Sign-up Requests",
+    description:
+      "Someone who tried to sign up with an email that isn't on any application or facilitator record. An admin links them to the right person from the portal's People tab, which emails them a setup link.",
+    fields: [text("Email"), text("Name"), select("Status", ["Waiting", "Linked", "Dismissed"]), link("Fellow", "Fellows"), link("Facilitator", "Facilitators")],
+  },
+  {
     name: "Memos",
     description: "A facilitator's note to their cohort for one week, shown above that week's readings. Written from the facilitator's Readings tab.",
     fields: [text("Name"), key, link("Cohort", "Cohorts"), num("Week"), long("Memo"), link("Facilitator", "Facilitators")],

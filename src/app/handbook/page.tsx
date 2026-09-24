@@ -3,6 +3,7 @@ import path from "node:path";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Markdown from "@/components/Markdown";
+import PreviewFrame from "@/components/PreviewFrame";
 import TopBar from "@/components/TopBar";
 import { getViewer } from "@/lib/data";
 
@@ -18,6 +19,7 @@ export default async function Handbook() {
 
   return (
     <>
+      {viewer.preview && <PreviewFrame />}
       <TopBar title="Facilitation handbook" subtitle={viewer.person.name} />
       <main className="mx-auto max-w-[760px] px-4 pt-8 pb-28 sm:px-6 sm:pt-10">
         <Link href="/" className="text-[14px] font-semibold text-accent hover:underline">

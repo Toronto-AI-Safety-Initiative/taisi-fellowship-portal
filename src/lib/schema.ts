@@ -21,6 +21,7 @@ export const T = {
   survey0: "tblua1IDn0MAQKTzf",
   memos: "tblLy7abJE0lO4lAa",
   applicants: "tbla2aXFFH1UzLLFK",
+  signupRequests: "tblpF9opbgpNvXGoN",
 } as const;
 
 export const F = {
@@ -184,6 +185,13 @@ export const F = {
     career: "fldPQUPmNdhq9CeAR",
     date: "fldJjIjDcJ3NccQy3",
     fellow: "fldgzQwP7cG64FZqU",
+  },
+  signupRequests: {
+    email: "fldo379y9ZWo9lZO5",
+    name: "fldn16tNJcymSOZRy",
+    status: "fldmDGnDIzimIDEmN",
+    fellow: "fldKAc4khfQSFYAcn",
+    facilitator: "fldlg2gr1471oWZPe",
   },
   settings: {
     name: "fldhCuHGMq4rhkBnp",

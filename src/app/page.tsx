@@ -11,6 +11,7 @@ import NotesPanel from "@/components/NotesPanel";
 import Onboarding from "@/components/Onboarding";
 import PortalLayout from "@/components/PortalLayout";
 import Readings from "@/components/Readings";
+import PreviewFrame from "@/components/PreviewFrame";
 import TopBar from "@/components/TopBar";
 import WeekMenu from "@/components/WeekMenu";
 import {
@@ -104,6 +105,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
 
   return (
     <>
+      {viewer.preview && <PreviewFrame />}
       <TopBar
         title={cohort?.label ?? "TAISI Fellowship"}
         subtitle={
