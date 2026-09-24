@@ -70,7 +70,7 @@ export default function Planner({
   }, [pinned]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [suggested, setSuggested] = useState<{ before: Plan; placed: number } | null>(null);
+  const [suggested, setSuggested] = useState<{ before: Plan; placed: number; total: number } | null>(null);
   const saving = useAutosave(plan, (p) => send("PUT", "/api/admin/plan", { plan: p }), 600);
   // Warn before leaving with a change that hasn't reached the server.
   useEffect(() => {
@@ -122,7 +122,11 @@ export default function Planner({
       return {
         ...p,
         pool: to === POOL ? [...strip(p.pool), ...ids] : strip(p.pool),
-        groups: p.groups.map((g) => ({ ...g, fellowIds: g.key === to ? [...strip(g.fellowIds), ...ids] : strip(g.fellowIds) })),
+        groups: p.groups.map((g) => ({
+          ...g,
+          fellowIds: g.key === to ? [...strip(g.fellowIds), ...ids] : strip(g.fellowIds),
+          pinnedIds: g.key === to ? g.pinnedIds : strip(g.pinnedIds),
+        })),
       };
     });
     setSelected([]);
@@ -135,7 +139,7 @@ export default function Planner({
     const key = `new-${Date.now().toString(36)}`;
     setPlan((p) => ({
       ...p,
-      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [] }],
+      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [] }],
     }));
   }
   function removeCohort(g: PlanGroup) {
@@ -147,9 +151,14 @@ export default function Planner({
     }));
     setRemoving(null);
   }
+  const togglePin = (key: string, id: string) =>
+    setPlan((p) => ({
+      ...p,
+      groups: p.groups.map((g) => (g.key === key ? { ...g, pinnedIds: g.pinnedIds.includes(id) ? g.pinnedIds.filter((x) => x !== id) : [...g.pinnedIds, id] } : g)),
+    }));
   function suggest() {
     const result = suggestMatching(plan, fellows, facilitators, maxSize);
-    setSuggested({ before: plan, placed: result.placed });
+    setSuggested({ before: plan, placed: result.placed, total: result.total });
     setPlan(result.plan);
   }
 
@@ -218,9 +227,6 @@ export default function Planner({
   return (
     <div onKeyDown={(e) => e.key === "Escape" && setSelected([])}>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[15px] text-text-secondary">Your draft saves as you go. Airtable, fellows and facilitators see nothing until you finalize.</p>
-        </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
             {saving.state === "saving" ? "Saving…" : saving.state === "saved" ? "Draft saved" : saving.state === "error" ? `Not saved: ${saving.error}` : ""}
@@ -239,20 +245,22 @@ export default function Planner({
         </p>
       )}
 
-      <div className="mt-5">
+      <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-3">
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
-      </div>
-
-      <div className="card mt-5 flex flex-wrap items-end gap-x-6 gap-y-3 p-4">
         <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-secondary" onClick={suggest} disabled={!plan.pool.length}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={suggest}
+            title="Picks each cohort's time, then places everyone who isn't pinned, hardest to place first, into the emptiest cohort of their track they can make. Pinned fellows stay with their facilitator."
+          >
             Suggest a matching
           </button>
           {suggested && (
             <>
               <span className="text-[13.5px] text-text-secondary">
-                Placed {suggested.placed} of {suggested.before.pool.length}.{plan.pool.length ? ` ${plan.pool.length} didn't fit any cohort's time and track.` : ""}
+                Placed {suggested.placed} of {suggested.total}.{plan.pool.length ? ` ${plan.pool.length} didn't fit any cohort's time and track.` : ""}
               </span>
               <button
                 type="button"
@@ -267,9 +275,6 @@ export default function Planner({
             </>
           )}
         </div>
-        <p className="w-full text-[12.5px] text-muted">
-          Picks a time for each cohort that has a facilitator but no time, then places everyone not in a cohort, hardest to place first, into the emptiest cohort of their track they can make. Nobody already in a cohort is moved.
-        </p>
       </div>
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_1fr]">
@@ -320,6 +325,7 @@ export default function Planner({
                 onChange={(change) => setGroup(g.key, change)}
                 onRemove={() => setRemoving(g)}
                 unplaced={plan.pool.map((id) => byId.get(id)!).filter(Boolean)}
+                onPinFellow={(id) => togglePin(g.key, id)}
                 onHover={(s) => setHover(s ? { ...s, key: g.key } : null)}
                 onPoint={(on) => setHoverGroup((k) => (on ? g.key : k === g.key ? "" : k))}
                 pinned={pinned === g.key}
@@ -414,15 +420,20 @@ function FellowTile({
   otherTrack = false,
   selected,
   onToggle,
+  pinned = false,
+  onPin,
 }: {
   fellow: PlannerFellow;
   fit: Fit;
   otherTrack?: boolean;
   selected: boolean;
   onToggle: () => void;
+  pinned?: boolean;
+  onPin?: () => void;
 }) {
   const year = yearTag(fellow.year);
   return (
+    <div className="group relative">
     <button
       type="button"
       draggable
@@ -430,7 +441,7 @@ function FellowTile({
       onClick={onToggle}
       aria-pressed={selected}
       title={fellow.timetable || "No availability given"}
-      className={`block w-full cursor-grab rounded-[10px] border px-2.5 py-1.5 text-left active:cursor-grabbing ${fit ? FIT_STYLE[fit] : "border-line bg-card"} ${
+      className={`block w-full cursor-grab rounded-[10px] border px-2.5 py-1.5 text-left active:cursor-grabbing ${onPin ? "pr-7" : ""} ${fit ? FIT_STYLE[fit] : "border-line bg-card"} ${
         selected ? "ring-2 ring-accent" : ""
       }`}
     >
@@ -450,6 +461,27 @@ function FellowTile({
       )}
       {fit === "none" && <span className="block text-[12px] text-muted">No availability given</span>}
     </button>
+    {onPin && (
+      <button
+        type="button"
+        onClick={onPin}
+        aria-pressed={pinned}
+        aria-label={pinned ? `Unpin ${fellow.name}` : `Pin ${fellow.name} to this facilitator`}
+        title={pinned ? "Pinned to this facilitator. Click to unpin." : "Pin to this facilitator"}
+        className={`absolute top-1.5 right-1.5 rounded-full p-0.5 ${pinned ? "text-accent" : "text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-accent"}`}
+      >
+        <PinIcon filled={pinned} />
+      </button>
+    )}
+    </div>
+  );
+}
+
+function PinIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden>
+      <path d="M7 2h6l-1 5 3 3v1H5v-1l3-3zM10 11v7" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -474,6 +506,7 @@ function GroupTile({
   onPoint,
   pinned,
   onPin,
+  onPinFellow,
 }: {
   group: PlanGroup;
   name: string;
@@ -495,6 +528,7 @@ function GroupTile({
   onPoint: (on: boolean) => void;
   pinned: boolean;
   onPin: () => void;
+  onPinFellow: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const firstNames = group.facilitatorIds.map((id) => facilitators.find((f) => f.id === id)?.name.split(" ")[0]).filter(Boolean).join(" and ");
@@ -633,7 +667,15 @@ function GroupTile({
       <ul className="mt-3 grid min-h-16 flex-1 content-start gap-1.5 sm:grid-cols-2">
         {fellows.map((f) => (
           <li key={f.id}>
-            <FellowTile fellow={f} fit={fitIn(f)} otherTrack={!!group.track && !!f.track && f.track !== group.track} selected={selected.includes(f.id)} onToggle={() => onToggle(f.id)} />
+            <FellowTile
+              fellow={f}
+              fit={fitIn(f)}
+              otherTrack={!!group.track && !!f.track && f.track !== group.track}
+              selected={selected.includes(f.id)}
+              onToggle={() => onToggle(f.id)}
+              pinned={group.pinnedIds.includes(f.id)}
+              onPin={() => onPinFellow(f.id)}
+            />
           </li>
         ))}
         {fellows.length === 0 && <li className="text-[13px] text-muted sm:col-span-2">Drag fellows here.</li>}

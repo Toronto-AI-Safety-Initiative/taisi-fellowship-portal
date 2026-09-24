@@ -1,26 +1,29 @@
 // Suggesting a matching for the cohort planner. Only a suggestion: it fills
 // the draft, which the admin can adjust or undo before finalizing.
 //
-// 1. Every cohort with a facilitator but no time gets one. Cohorts with the
-//    fewest possible times choose first, each taking the time the most
-//    same-track fellows can make, counting a fellow less if an earlier
-//    cohort already has a time they can make.
-// 2. Fellows not yet in a cohort are placed with the fewest options first
-//    (they're the hardest to place), each into the emptiest cohort of their
-//    track whose time they can make, up to the size limit.
-// Fellows already in a cohort stay where they are.
+// Pinned fellows stay with their cohort's facilitator. Everyone else in a
+// cohort with a facilitator goes back into the pool, then:
+// 1. Each such cohort gets a time. Cohorts with the fewest possible times
+//    choose first, each taking the time the most same-track fellows can
+//    make. Its pinned fellows count far more than anyone else, and a fellow
+//    counts less if an earlier cohort already has a time they can make.
+// 2. The pool is placed with the fewest options first (they're the hardest
+//    to place), each into the emptiest cohort of their track whose time they
+//    can make, up to the size limit.
+// Cohorts without a facilitator are left as they are.
 
 import { fits, startTimes, type Availability } from "./availability";
 import type { Plan } from "./plan";
 
-type Person = { id: string; track: string; availability: Availability };
+type Fellow = { id: string; track: string; availability: Availability };
+type Facilitator = { id: string; availability: Availability };
 
+const PINNED_WEIGHT = 10;
 const sameTrack = (a: string, b: string) => !a || !b || a === b;
 
-export function suggestMatching(plan: Plan, fellows: Person[], facilitators: Omit<Person, "track">[], maxSize: number) {
+export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Facilitator[], maxSize: number) {
   const byId = new Map(fellows.map((f) => [f.id, f]));
   const facilitator = new Map(facilitators.map((f) => [f.id, f]));
-  const groups = plan.groups.map((g) => ({ ...g, fellowIds: [...g.fellowIds] }));
   const len = plan.length;
   const startsFor = (ids: string[]) => {
     const [first, ...rest] = ids.map((id) => facilitator.get(id)).filter((f) => !!f);
@@ -28,37 +31,39 @@ export function suggestMatching(plan: Plan, fellows: Person[], facilitators: Omi
     return startTimes(first.availability, len).filter((s) => rest.every((f) => fits(f.availability, s.day, s.start, len)));
   };
 
-  const pool = plan.pool.map((id) => byId.get(id)).filter((f): f is Person => !!f);
-  const claimed = new Map<string, number>();
-  const claim = (g: (typeof groups)[number]) => {
-    for (const f of [...pool, ...g.fellowIds.map((id) => byId.get(id)!)]) {
-      if (f && sameTrack(f.track, g.track) && fits(f.availability, g.day!, g.start!, len)) claimed.set(f.id, (claimed.get(f.id) ?? 0) + 1);
-    }
-  };
-  groups.filter((g) => g.day !== null && g.start !== null).forEach(claim);
+  const poolIds = [...plan.pool];
+  const groups = plan.groups.map((g) => {
+    if (!g.facilitatorIds.length) return { ...g, fellowIds: [...g.fellowIds] };
+    poolIds.push(...g.fellowIds.filter((id) => !g.pinnedIds.includes(id)));
+    return { ...g, fellowIds: [...g.pinnedIds], day: null as number | null, start: null as number | null };
+  });
+  const pool = poolIds.map((id) => byId.get(id)).filter((f): f is Fellow => !!f);
 
-  const untimed = groups
-    .filter((g) => g.facilitatorIds.length && (g.day === null || g.start === null))
+  const claimed = new Map<string, number>();
+  const withFacilitator = groups
+    .filter((g) => g.facilitatorIds.length)
     .map((g) => ({ g, starts: startsFor(g.facilitatorIds) }))
     .sort((a, b) => a.starts.length - b.starts.length);
-  for (const { g, starts } of untimed) {
-    const candidates = [...pool, ...g.fellowIds.map((id) => byId.get(id)!)].filter((f) => f && sameTrack(f.track, g.track));
+  for (const { g, starts } of withFacilitator) {
+    const pinned = g.fellowIds.map((id) => byId.get(id)).filter((f): f is Fellow => !!f);
+    const candidates = pool.filter((f) => sameTrack(f.track, g.track));
     let best: { day: number; start: number } | null = null;
     let bestScore = 0;
     for (const s of starts) {
-      const score = candidates.reduce((sum, f) => sum + (fits(f.availability, s.day, s.start, len) ? 1 / (1 + (claimed.get(f.id) ?? 0)) : 0), 0);
+      const can = (f: Fellow) => fits(f.availability, s.day, s.start, len);
+      const score =
+        pinned.filter(can).length * PINNED_WEIGHT + candidates.reduce((sum, f) => sum + (can(f) ? 1 / (1 + (claimed.get(f.id) ?? 0)) : 0), 0);
       if (score > bestScore) [best, bestScore] = [s, score];
     }
-    if (best) {
-      g.day = best.day;
-      g.start = best.start;
-      claim(g);
-    }
+    if (!best) continue;
+    g.day = best.day;
+    g.start = best.start;
+    for (const f of candidates) if (fits(f.availability, best.day, best.start, len)) claimed.set(f.id, (claimed.get(f.id) ?? 0) + 1);
   }
 
-  const timed = groups.filter((g) => g.day !== null && g.start !== null);
-  const options = (f: Person) => timed.filter((g) => sameTrack(f.track, g.track) && fits(f.availability, g.day!, g.start!, len));
-  const left: string[] = [];
+  const timed = groups.filter((g) => g.facilitatorIds.length && g.day !== null && g.start !== null);
+  const options = (f: Fellow) => timed.filter((g) => sameTrack(f.track, g.track) && fits(f.availability, g.day!, g.start!, len));
+  const left: string[] = poolIds.filter((id) => !byId.has(id));
   for (const f of [...pool].sort((a, b) => options(a).length - options(b).length)) {
     const open = options(f).filter((g) => g.fellowIds.length < maxSize);
     if (!open.length) {
@@ -67,5 +72,5 @@ export function suggestMatching(plan: Plan, fellows: Person[], facilitators: Omi
     }
     open.sort((a, b) => a.fellowIds.length - b.fellowIds.length)[0].fellowIds.push(f.id);
   }
-  return { plan: { ...plan, groups, pool: left }, placed: pool.length - left.length };
+  return { plan: { ...plan, groups, pool: left }, placed: pool.length - (left.length - poolIds.filter((id) => !byId.has(id)).length), total: pool.length };
 }

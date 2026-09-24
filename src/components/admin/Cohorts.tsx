@@ -4,49 +4,25 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Cohort } from "@/lib/data";
 import Chips from "@/components/Chips";
-import Sheet from "@/components/Sheet";
 import { send } from "@/lib/client";
 import { WEEKDAYS, WEEK_NUMBERS } from "@/lib/schema";
 
 type FellowRow = { id: string; name: string; email: string; timetable: string; cohortId: string };
 type Person = { id: string; name: string };
 
-// A tile per cohort with everyone in it, and the details of each cohort
-// below. Moving someone asks for confirmation first: it changes which
-// cohort's page, doc and attendance list they belong to.
+// The cohorts as they are in Airtable: a tile per cohort with everyone in
+// it, and each cohort's details below. Who goes where is decided on the
+// Make cohorts tab, not here.
 export default function AdminCohorts({ cohorts, facilitators, fellows }: { cohorts: Cohort[]; facilitators: Person[]; fellows: FellowRow[] }) {
-  const router = useRouter();
-  const [assigned, setAssigned] = useState<Record<string, string>>(() => Object.fromEntries(fellows.map((f) => [f.id, f.cohortId])));
-  const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [moving, setMoving] = useState<FellowRow | null>(null);
-  const [newName, setNewName] = useState("");
-
-  const label = (id: string) => (id ? cohorts.find((c) => c.id === id)?.label ?? "Unknown cohort" : "Not in a cohort");
+  const assigned: Record<string, string> = Object.fromEntries(fellows.map((f) => [f.id, f.cohortId]));
   const q = query.trim().toLowerCase();
   const matches = (f: FellowRow) => !q || f.name.toLowerCase().includes(q) || f.email.toLowerCase().includes(q);
   const groups = [
-    ...(fellows.some((f) => !assigned[f.id]) ? [{ id: "", label: "Not in a cohort", facilitators: [] as string[], doc: "" }] : []),
-    ...cohorts.map((c) => ({ id: c.id, label: c.label, facilitators: c.facilitatorNames, doc: c.sessionDoc })),
+    ...(fellows.some((f) => !assigned[f.id]) ? [{ id: "", label: "Not in a cohort", facilitators: [] as string[], doc: "", meeting: "" }] : []),
+    ...cohorts.map((c) => ({ id: c.id, label: c.label, facilitators: c.facilitatorNames, doc: c.sessionDoc, meeting: meetingLine(c) })),
   ].map((g) => ({ ...g, members: fellows.filter((f) => assigned[f.id] === g.id) }));
   const unplaced = groups.find((g) => !g.id)?.members.length ?? 0;
-
-  async function move(fellow: FellowRow, cohortId: string) {
-    setError("");
-    const result = await send("PATCH", "/api/admin/fellows", { fellow: fellow.id, cohort: cohortId || null });
-    if (!result.ok) return setError(`${fellow.name}: ${result.error}`);
-    setAssigned((a) => ({ ...a, [fellow.id]: cohortId }));
-    setMoving(null);
-    router.refresh();
-  }
-
-  async function addCohort(e: React.FormEvent) {
-    e.preventDefault();
-    const result = await send("POST", "/api/admin/cohorts", { name: newName });
-    if (!result.ok) return setError(result.error);
-    setNewName("");
-    router.refresh();
-  }
 
   return (
     <div>
@@ -59,11 +35,6 @@ export default function AdminCohorts({ cohorts, facilitators, fellows }: { cohor
         </div>
         <input type="search" className="field max-w-[280px]" placeholder="Find someone" aria-label="Find a fellow" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      {error && (
-        <p className="mt-3 text-sm text-danger" role="alert">
-          {error}
-        </p>
-      )}
 
       <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {groups.map((g) => {
@@ -75,6 +46,7 @@ export default function AdminCohorts({ cohorts, facilitators, fellows }: { cohor
                 <span className="text-[13px] text-muted tabular-nums">{g.members.length}</span>
               </div>
               {g.facilitators.length > 0 && <p className="px-1 text-[12.5px] text-muted">with {g.facilitators.join(" and ")}</p>}
+              {g.meeting && <p className="px-1 text-[12.5px] text-muted">{g.meeting}</p>}
               {g.id && (
                 <div className="mt-3 space-y-2 px-1">
                   <a href={`/?cohort=${g.id}`} className="text-[13px] font-semibold text-accent hover:underline">
@@ -85,13 +57,8 @@ export default function AdminCohorts({ cohorts, facilitators, fellows }: { cohor
               )}
               <ul className="mt-3 flex-1 space-y-0.5">
                 {shown.map((f) => (
-                  <li key={f.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-paper">
-                    <span className="min-w-0 truncate text-[14px]" title={f.email}>
-                      {f.name}
-                    </span>
-                    <button type="button" className="shrink-0 text-[12.5px] font-semibold text-muted hover:text-accent" onClick={() => setMoving(f)}>
-                      Move
-                    </button>
+                  <li key={f.id} className="truncate rounded-lg px-2 py-1 text-[14px]" title={f.email}>
+                    {f.name}
                   </li>
                 ))}
                 {shown.length === 0 && <li className="px-2 py-1.5 text-[13px] text-muted">{q ? "No one matches." : "No one yet."}</li>}
@@ -101,34 +68,16 @@ export default function AdminCohorts({ cohorts, facilitators, fellows }: { cohor
         })}
       </div>
 
-      <form onSubmit={addCohort} className="mt-5 flex max-w-[480px] gap-2">
-        <input className="field" placeholder="New cohort name" aria-label="New cohort name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-        <button type="submit" className="btn btn-secondary shrink-0" disabled={!newName.trim()}>
-          Add cohort
-        </button>
-      </form>
-
-      <h2 className="mt-12 text-[22px] font-semibold">Cohort details</h2>
+      <details className="mt-12">
+        <summary className="cursor-pointer text-[18px] font-semibold">Edit cohort details</summary>
       <p className="mt-1 mb-4 text-[15px] text-text-secondary">Meeting times here drive the &quot;next meeting&quot; shown at the top of fellows&apos; and facilitators&apos; pages.</p>
       <div className="grid gap-5 lg:grid-cols-2">
         {cohorts.map((c) => (
           <CohortCard key={c.id} cohort={c} facilitators={facilitators} count={fellows.filter((f) => assigned[f.id] === c.id).length} />
         ))}
       </div>
+      </details>
 
-      <Sheet open={!!moving} onClose={() => setMoving(null)} title={moving ? `Move ${moving.name}` : ""} subtitle={moving ? `Currently in ${label(assigned[moving.id])}.` : ""}>
-        {moving && (
-          <MoveFellow
-            key={moving.id}
-            fellow={moving}
-            current={assigned[moving.id]}
-            cohorts={cohorts}
-            label={label}
-            onMove={(id) => move(moving, id)}
-            onCancel={() => setMoving(null)}
-          />
-        )}
-      </Sheet>
     </div>
   );
 }
@@ -201,73 +150,6 @@ function DocLink({ cohortId, cohortName, doc }: { cohortId: string; cohortName: 
   );
 }
 
-// Pick where they go, then confirm.
-function MoveFellow({
-  fellow,
-  current,
-  cohorts,
-  label,
-  onMove,
-  onCancel,
-}: {
-  fellow: FellowRow;
-  current: string;
-  cohorts: Cohort[];
-  label: (id: string) => string;
-  onMove: (cohortId: string) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [target, setTarget] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const options = ["", ...cohorts.map((c) => c.id)].filter((id) => id !== current);
-
-  if (target === null) {
-    return (
-      <div className="space-y-5">
-        {fellow.timetable && (
-          <div>
-            <p className="text-[13px] font-semibold">Availability</p>
-            <pre className="mt-1 rounded-lg bg-paper px-3 py-2 font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-text-secondary">{fellow.timetable}</pre>
-          </div>
-        )}
-        <Chips label="Move to" options={options} value="" onChange={setTarget} format={label} />
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <p className="text-[15px] leading-relaxed">
-        Move <strong>{fellow.name}</strong> from <strong>{label(current)}</strong> to <strong>{label(target)}</strong>?
-      </p>
-      <p className="mt-2 text-[14px] text-text-secondary">
-        {target
-          ? "From their next visit they'll see the new cohort's meeting time and doc, and appear on its facilitator's attendance list. Attendance already taken stays on their record."
-          : "They won't see a cohort, meeting time or doc until they're placed again. Attendance already taken stays on their record."}
-      </p>
-      <div className="mt-5 flex gap-3">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await onMove(target);
-            setBusy(false);
-          }}
-        >
-          {busy ? "Moving…" : "Yes, move them"}
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={() => setTarget(null)}>
-          Back
-        </button>
-        <button type="button" className="ml-auto text-[13px] font-semibold text-muted hover:text-accent" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function CohortCard({ cohort, facilitators, count }: { cohort: Cohort; facilitators: Person[]; count: number }) {
   const router = useRouter();
@@ -370,6 +252,13 @@ function CohortCard({ cohort, facilitators, count }: { cohort: Cohort; facilitat
       </div>
     </form>
   );
+}
+
+// "Wednesday 2:00 to 3:30pm", as far as it's set.
+function meetingLine(c: Cohort) {
+  const { day, start, end } = c.meeting;
+  if (!day) return "";
+  return [day, start && end ? `${start} to ${end}` : start].filter(Boolean).join(" ");
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {

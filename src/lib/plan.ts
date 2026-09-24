@@ -5,7 +5,8 @@
 // `cohortId` is "" for a cohort that doesn't exist in Airtable yet. `number`
 // names it ("3 - AISF - Annie") and is stored as its Group name. `track` is
 // the application track it's for. `day` is 0 for Monday; `start` is minutes
-// after midnight.
+// after midnight. `pinnedIds` are fellows pinned to this cohort's
+// facilitator, whom "Suggest a matching" leaves in place.
 export type PlanGroup = {
   key: string;
   cohortId: string;
@@ -15,6 +16,7 @@ export type PlanGroup = {
   day: number | null;
   start: number | null;
   fellowIds: string[];
+  pinnedIds: string[];
 };
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
 // in a cohort. `removed` is existing cohorts to delete from Airtable.
@@ -57,7 +59,10 @@ export function reconcile(
       day: Number.isInteger(g.day) && g.day! >= 0 && g.day! <= 6 ? g.day! : null,
       start: Number.isInteger(g.start) && g.start! >= 0 && g.start! < 24 * 60 ? g.start! : null,
       fellowIds: take(g.fellowIds),
+      pinnedIds: [],
     });
+    const added = groups.at(-1)!;
+    added.pinnedIds = (Array.isArray(g.pinnedIds) ? g.pinnedIds : []).filter((id): id is string => added.fellowIds.includes(id as string));
   }
   const removed = (Array.isArray(v.removed) ? v.removed : []).filter((id): id is string => typeof id === "string" && cohortIds.has(id) && !groups.some((g) => g.cohortId === id));
   // Cohorts added in Airtable since the draft was saved.
@@ -98,6 +103,7 @@ export function planFromRoster(roster: RosterLike): Plan {
         day: day >= 0 ? day : null,
         start: toMinutes(c.meeting.start),
         fellowIds: roster.fellows.filter((f) => f.cohortIds[0] === c.id).map((f) => f.id),
+        pinnedIds: [],
       };
     })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
