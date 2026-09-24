@@ -386,7 +386,7 @@ export default function Planner({
       <div
         ref={columnsRef}
         style={{ "--columns-h": `${columnsHeight}px` } as React.CSSProperties}
-        className="mt-6 grid items-start gap-5 lg:h-[var(--columns-h)] lg:grid-cols-[320px_minmax(0,1fr)]"
+        className="mt-6 grid items-start gap-5 lg:h-[var(--columns-h)] lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
       >
         <section
           {...dropTarget(POOL)}
@@ -516,7 +516,7 @@ export default function Planner({
             : "It isn't in Airtable yet, so nothing else changes."}
         </p>
         <div className="mt-5 flex gap-3">
-          <button type="button" className="btn btn-primary" onClick={() => removing && removeCohort(removing)}>
+          <button type="button" className="btn btn-danger" onClick={() => removing && removeCohort(removing)}>
             Yes, delete it
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => setRemoving(null)}>
