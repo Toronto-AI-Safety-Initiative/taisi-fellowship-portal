@@ -131,6 +131,25 @@ select.field {
   background: var(--color-accent);
   color: #ffffff;
 }
+/* On light grounds: the cohort planner's main actions. */
+.btn-yellow {
+  background: var(--color-amber);
+  border-color: var(--color-amber);
+  color: var(--color-plum-deep);
+}
+.btn-yellow:hover:not(:disabled) {
+  background: var(--color-amber-deep);
+  border-color: var(--color-amber-deep);
+}
+.btn-danger {
+  background: transparent;
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  color: #ffffff;
+}
 /* On purple grounds. */
 .btn-amber {
   background: var(--color-amber);

@@ -233,32 +233,19 @@ export default function Planner({
 
   return (
     <div onKeyDown={(e) => e.key === "Escape" && setSelected([])}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
-            {saving.state === "saving" ? "Saving…" : saving.state === "saved" ? "Draft saved" : saving.state === "error" ? `Not saved: ${saving.error}` : ""}
-          </span>
-          <button type="button" className="btn btn-secondary" onClick={() => setConfirming("reset")}>
-            Start over
-          </button>
-          <button type="button" className="btn btn-primary" disabled={!changed} onClick={() => setConfirming("submit")}>
-            Finalize cohorts
-          </button>
-        </div>
-      </div>
       {error && (
         <p className="mt-3 text-sm text-danger" role="alert">
           {error}
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-3">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
         <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-yellow"
             onClick={suggest}
             title="Picks each cohort's time, then places everyone who isn't pinned, hardest to place first, into the emptiest cohort of their track they can make. Pinned fellows stay with their facilitator."
           >
@@ -281,6 +268,17 @@ export default function Planner({
               </button>
             </>
           )}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
+            {saving.state === "saving" ? "Saving…" : saving.state === "saved" ? "Draft saved" : saving.state === "error" ? `Not saved: ${saving.error}` : ""}
+          </span>
+          <button type="button" className="btn btn-danger" onClick={() => setConfirming("reset")} title="Clears your draft here. The cohorts in Airtable stay as they are.">
+            Start over
+          </button>
+          <button type="button" className="btn btn-yellow" disabled={!changed} onClick={() => setConfirming("submit")}>
+            Finalize cohorts
+          </button>
         </div>
       </div>
 
@@ -393,7 +391,9 @@ export default function Planner({
       </Sheet>
 
       <Sheet open={confirming === "reset"} onClose={() => setConfirming("")} title="Start over?">
-        <p className="text-[15px]">This throws away your draft and goes back to the cohorts as they are in Airtable.</p>
+        <p className="text-[15px]">
+          This throws away your draft in Make cohorts and starts again from the cohorts as they are in Airtable. The current cohorts themselves don&apos;t change.
+        </p>
         <div className="mt-5 flex gap-3">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={reset}>
             Yes, start over
