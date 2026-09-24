@@ -4,6 +4,10 @@ import { Resend } from "resend";
 const FROM = process.env.EMAIL_FROM || "TAISI Fellowship <fellowship@taisi.ca>";
 const REPLY_TO = process.env.EMAIL_REPLY_TO || "julian@taisi.ca";
 
+// Thrown when a live site has no email set up, so the person is told the
+// link wasn't sent rather than told to check their inbox.
+export class EmailNotConfigured extends Error {}
+
 const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -25,6 +29,7 @@ export async function sendSetupEmail({
   const first = name.trim().split(/\s+/)[0];
 
   if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") throw new EmailNotConfigured("RESEND_API_KEY is not set");
     // Local development without email set up: the link goes to the log.
     console.log(`[email to ${to}] ${subject}\n${link}`);
     return;

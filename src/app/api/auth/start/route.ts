@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { fail, readJson } from "@/lib/api";
 import { looksLikeEmail, maskEmail, normalizeEmail, tooMany } from "@/lib/auth";
 import { everyone, sendSetupLink } from "@/lib/accounts";
+import { EmailNotConfigured } from "@/lib/email";
 import { isStaffEmail } from "@/lib/schema";
 
 // Setting up or resetting a password. The email decides everything:
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "sent", reset: false });
   } catch (err) {
     console.error(err);
+    if (err instanceof EmailNotConfigured) return fail(503, "Sign-up emails aren't working yet. Email julian@taisi.ca and we'll set you up.");
     return fail(500, "Something went wrong on our end. Try again in a minute.");
   }
 }
