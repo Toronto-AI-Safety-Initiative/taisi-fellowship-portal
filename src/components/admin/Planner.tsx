@@ -42,7 +42,53 @@ export default function Planner({
   initial: Plan;
   airtable: Plan;
 }) {
-  const [plan, setPlan] = useState(initial);
+  // Every change to the draft goes through setPlan, which keeps a history
+  // for Undo and Redo (and Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z).
+  const [plan, setPlanNow] = useState(initial);
+  const planRef = useRef(initial);
+  const [past, setPast] = useState<Plan[]>([]);
+  const [future, setFuture] = useState<Plan[]>([]);
+  const setPlan = (next: Plan | ((p: Plan) => Plan)) => {
+    const prev = planRef.current;
+    const value = typeof next === "function" ? next(prev) : next;
+    if (value === prev) return;
+    planRef.current = value;
+    setPast((list) => [...list.slice(-99), prev]);
+    setFuture([]);
+    setPlanNow(value);
+  };
+  const undo = () => {
+    const prev = past.at(-1);
+    if (!prev) return;
+    setPast((list) => list.slice(0, -1));
+    setFuture((list) => [planRef.current, ...list]);
+    planRef.current = prev;
+    setPlanNow(prev);
+    setNote("");
+  };
+  const redo = () => {
+    const next = future[0];
+    if (!next) return;
+    setFuture((list) => list.slice(1));
+    setPast((list) => [...list, planRef.current]);
+    planRef.current = next;
+    setPlanNow(next);
+    setNote("");
+  };
+  const undoRef = useRef({ undo, redo });
+  undoRef.current = { undo, redo };
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || (e.target as Element).closest?.("input, textarea")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) undoRef.current.undo();
+      else if ((k === "z" && e.shiftKey) || k === "y") undoRef.current.redo();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
   const [query, setQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -73,10 +119,8 @@ export default function Planner({
   }, [pinned]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // The draft as it was before the last "Suggest a matching" or "Clear
-  // unpinned", for Undo. Undo goes back to exactly that, so moves made since
-  // are undone too.
-  const [undo, setUndo] = useState<{ before: Plan; note: string } | null>(null);
+  // What the last "Suggest a matching" or "Clear unpinned" did.
+  const [note, setNote] = useState("");
   const saving = useAutosave(plan, (p) => send("PUT", "/api/admin/plan", { plan: p }), 600);
   // Warn before leaving with a change that hasn't reached the server.
   useEffect(() => {
@@ -164,7 +208,7 @@ export default function Planner({
   // Everyone in a cohort who isn't pinned goes back to "Not in a cohort".
   const unpinnedCount = plan.groups.reduce((n, g) => n + g.fellowIds.filter((id) => !g.pinnedIds.includes(id)).length, 0);
   function clearUnpinned() {
-    setUndo({ before: plan, note: `Cleared ${unpinnedCount === 1 ? "1 fellow" : `${unpinnedCount} fellows`}.` });
+    setNote(`Cleared ${unpinnedCount === 1 ? "1 fellow" : `${unpinnedCount} fellows`}.`);
     setPlan((p) => ({
       ...p,
       pool: [...p.pool, ...p.groups.flatMap((g) => g.fellowIds.filter((id) => !g.pinnedIds.includes(id)))],
@@ -174,7 +218,7 @@ export default function Planner({
   function suggest() {
     const result = suggestMatching(plan, fellows, facilitators, maxSize);
     const left = result.plan.pool.length;
-    setUndo({ before: plan, note: `Placed ${result.placed} of ${result.total}.${left ? ` ${left} didn't fit any cohort's time and track.` : ""}` });
+    setNote(`Placed ${result.placed} of ${result.total}.${left ? ` ${left} didn't fit any cohort's time and track.` : ""}`);
     setPlan(result.plan);
   }
 
@@ -266,7 +310,7 @@ export default function Planner({
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setPlan(airtable);
-    setUndo(null);
+    setNote("");
     setConfirming("");
   }
 
@@ -302,22 +346,15 @@ export default function Planner({
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming("clear")} disabled={!unpinnedCount}>
             Clear unpinned
           </button>
-          {undo && (
-            <>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                title="Goes back to the draft as it was just before. Moves made since are undone too."
-                onClick={() => {
-                  setPlan(undo.before);
-                  setUndo(null);
-                }}
-              >
-                ↶ Undo
-              </button>
-              <span className="text-[13.5px] text-text-secondary">{undo.note}</span>
-            </>
-          )}
+          <span className="flex">
+            <button type="button" className="btn btn-secondary rounded-r-none px-3" onClick={undo} disabled={!past.length} title="Undo (Ctrl or Cmd + Z)">
+              ↶ Undo
+            </button>
+            <button type="button" className="btn btn-secondary -ml-px rounded-l-none px-3" onClick={redo} disabled={!future.length} title="Redo (Shift + Ctrl or Cmd + Z)">
+              Redo ↷
+            </button>
+          </span>
+          {note && <span className="text-[13.5px] text-text-secondary">{note}</span>}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
@@ -413,6 +450,7 @@ export default function Planner({
                 onRemove={() => setRemoving(g)}
                 unplaced={plan.pool.map((id) => byId.get(id)!).filter(Boolean)}
                 onPinFellow={(id) => togglePin(g.key, id)}
+                onRemoveFellow={(id) => move([id], POOL)}
                 onHover={(s) => setHover(s ? { ...s, key: g.key } : null)}
                 onPoint={(on) => setHoverGroup((k) => (on ? g.key : k === g.key ? "" : k))}
                 pinned={pinned === g.key}
@@ -556,6 +594,7 @@ function FellowTile({
   onToggle,
   pinned = false,
   onPin,
+  onRemove,
 }: {
   fellow: PlannerFellow;
   fit: Fit;
@@ -564,6 +603,7 @@ function FellowTile({
   onToggle: (shift: boolean) => void;
   pinned?: boolean;
   onPin?: () => void;
+  onRemove?: () => void;
 }) {
   const year = yearTag(fellow.year);
   return (
@@ -575,7 +615,7 @@ function FellowTile({
       onClick={(e) => onToggle(e.shiftKey)}
       aria-pressed={selected}
       title={fellow.timetable || "No availability given"}
-      className={`block w-full cursor-grab rounded-[10px] border px-2.5 py-1.5 text-left active:cursor-grabbing ${onPin ? "pr-7" : ""} ${fit ? FIT_STYLE[fit] : "border-line bg-card"} ${
+      className={`block w-full cursor-grab rounded-[10px] border px-2.5 py-1.5 text-left active:cursor-grabbing ${onRemove ? "pr-12" : onPin ? "pr-7" : ""} ${fit ? FIT_STYLE[fit] : "border-line bg-card"} ${
         selected ? "ring-2 ring-accent" : ""
       }`}
     >
@@ -602,9 +642,22 @@ function FellowTile({
         aria-pressed={pinned}
         aria-label={pinned ? `Unpin ${fellow.name}` : `Pin ${fellow.name} to this facilitator`}
         title={pinned ? "Pinned to this facilitator. Click to unpin." : "Pin to this facilitator"}
-        className={`absolute top-1.5 right-1.5 rounded-full p-0.5 ${pinned ? "text-accent" : "text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-accent"}`}
+        className={`absolute top-1.5 rounded-full p-0.5 ${onRemove ? "right-6" : "right-1.5"} ${
+          pinned ? "text-accent" : "text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-accent"
+        }`}
       >
         <PinIcon filled={pinned} />
+      </button>
+    )}
+    {onRemove && (
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Take ${fellow.name} out of this cohort`}
+        title="Back to Not in a cohort"
+        className="absolute top-1 right-1.5 rounded-full px-1 text-[16px] leading-none text-muted opacity-0 group-hover:opacity-100 hover:text-danger focus:opacity-100"
+      >
+        ×
       </button>
     )}
     </div>
@@ -641,6 +694,7 @@ function GroupTile({
   pinned,
   onPin,
   onPinFellow,
+  onRemoveFellow,
 }: {
   group: PlanGroup;
   name: string;
@@ -663,6 +717,7 @@ function GroupTile({
   pinned: boolean;
   onPin: () => void;
   onPinFellow: (id: string) => void;
+  onRemoveFellow: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const firstNames = group.facilitatorIds.map((id) => facilitators.find((f) => f.id === id)?.name.split(" ")[0]).filter(Boolean).join(" and ");
@@ -825,6 +880,7 @@ function GroupTile({
               onToggle={(shift) => onToggle(f.id, shift)}
               pinned={group.pinnedIds.includes(f.id)}
               onPin={() => onPinFellow(f.id)}
+              onRemove={() => onRemoveFellow(f.id)}
             />
           </li>
         ))}
