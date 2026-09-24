@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { choice, formulaString, ids, list, num, str } from "./airtable";
+import { cohortName } from "./plan";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
 import { ATTENDANCE_FIELDS, F, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
@@ -121,17 +122,22 @@ export const getRoster = cache(async () => {
   const cohorts: Cohort[] = cohortRows.map((r) => {
     const facilitatorIds = ids(r.fields[F.cohorts.facilitators]);
     const week = /(\d+)/.exec(choice(r.fields[F.cohorts.currentWeek]));
+    const groupName = str(r.fields[F.cohorts.groupName]).trim();
+    const track = choice(r.fields[F.cohorts.track]);
+    const facilitatorNames = facilitatorIds.map((id) => facilitatorName.get(id)).filter((n): n is string => !!n);
+    // Cohorts made in the planner are numbered: "3 - AISF - Annie".
+    const planned = /^\d+$/.test(groupName) && track ? cohortName(Number(groupName), track, facilitatorNames) : "";
     return {
       id: r.id,
-      label: cleanCohortName(str(r.fields[F.cohorts.name])) || "Unnamed cohort",
-      groupName: str(r.fields[F.cohorts.groupName]).trim(),
+      label: planned || cleanCohortName(str(r.fields[F.cohorts.name])) || "Unnamed cohort",
+      groupName,
       facilitatorIds,
-      facilitatorNames: facilitatorIds.map((id) => facilitatorName.get(id)).filter((n): n is string => !!n),
+      facilitatorNames,
       currentWeek: week ? Number(week[1]) : null,
       location: str(r.fields[F.cohorts.location]).trim(),
       format: choice(r.fields[F.cohorts.format]),
       sessionDoc: str(r.fields[F.cohorts.sessionDoc]),
-      track: choice(r.fields[F.cohorts.track]),
+      track,
       meeting: {
         day: choice(r.fields[F.cohorts.meetingDay]),
         start: str(r.fields[F.cohorts.startTime]).trim(),
@@ -261,7 +267,7 @@ export async function getPlannerData() {
   const [fellowRows, applicantRows, facilitatorRows, settingRows] = await Promise.all([
     list(T.fellows, { fields: [F.fellows.applicant], cache: "none" }),
     list(T.applicants, { fields: [F.applicants.major, F.applicants.year, F.applicants.track], cache: "none" }),
-    list(T.facilitators, { fields: [F.facilitators.name, ...F.facilitators.availability], cache: "none" }),
+    list(T.facilitators, { fields: [F.facilitators.name, F.facilitators.preferences, F.facilitators.comments, ...F.facilitators.availability], cache: "none" }),
     list(T.settings, { fields: [F.settings.data], filter: `{Setting} = ${formulaString(PLAN_SETTING)}`, cache: "none" }),
   ]);
   const applicants = new Map(applicantRows.map((r) => [r.id, r.fields]));
@@ -277,6 +283,8 @@ export async function getPlannerData() {
     .map((r) => ({
       id: r.id,
       name: str(r.fields[F.facilitators.name]).trim(),
+      preferences: str(r.fields[F.facilitators.preferences]).trim(),
+      comments: str(r.fields[F.facilitators.comments]).trim(),
       slots: F.facilitators.availability.map((field) => (Array.isArray(r.fields[field]) ? r.fields[field].map(choice) : [])),
     }));
   let draft: unknown = null;

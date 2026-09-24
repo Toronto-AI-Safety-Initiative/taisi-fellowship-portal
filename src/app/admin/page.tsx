@@ -115,8 +115,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     body = (
       <Planner
         fellows={plannerFellows}
-        facilitators={planner.facilitators.map((f) => ({ id: f.id, name: f.name, availability: fromSlots(f.slots) }))}
-        cohortLabels={Object.fromEntries(roster.cohorts.map((c) => [c.id, c.label]))}
+        facilitators={planner.facilitators.map((f) => ({ id: f.id, name: f.name, preferences: f.preferences, comments: f.comments, availability: fromSlots(f.slots) }))}
+        storedNumbers={Object.fromEntries(roster.cohorts.map((c) => [c.id, c.groupName]))}
         initial={planFromDraft(planner.draft, roster)}
         airtable={planFromRoster(roster)}
       />

@@ -23,7 +23,7 @@ export const PUT = withViewer(
 );
 
 // Submits the plan: creates the new cohorts, sets each cohort's facilitators
-// and meeting time, and moves fellows into their cohorts. Fellows left
+// meeting time, track and number, and moves fellows into their cohorts. Fellows left
 // outside every cohort are taken out of theirs. Only what changed is written.
 export const POST = withViewer(
   async (_viewer, body) => {
@@ -41,6 +41,7 @@ export const POST = withViewer(
         [F.cohorts.facilitators]: g.facilitatorIds,
         [F.cohorts.currentWeek]: "Week 1",
         [F.cohorts.track]: g.track || null,
+        [F.cohorts.groupName]: g.number ? String(g.number) : "",
         ...time(g.day, g.start),
       })),
       { typecast: true },
@@ -56,6 +57,7 @@ export const POST = withViewer(
         fields[F.cohorts.meetingDay] === c.meeting.day && fields[F.cohorts.startTime] === c.meeting.start && fields[F.cohorts.endTime] === c.meeting.end;
       if (same) [F.cohorts.meetingDay, F.cohorts.startTime, F.cohorts.endTime].forEach((k) => delete fields[k]);
       if (g.track !== c.track) fields[F.cohorts.track] = g.track || null;
+      if (g.number && String(g.number) !== c.groupName) fields[F.cohorts.groupName] = String(g.number);
       return Object.keys(fields).length ? [{ id: c.id, fields }] : [];
     });
     await update(T.cohorts, cohortUpdates, { typecast: true });

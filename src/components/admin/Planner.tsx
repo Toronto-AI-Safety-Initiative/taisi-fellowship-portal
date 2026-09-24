@@ -5,13 +5,17 @@ import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
 import { describe, fits, slotLabel, startTimes, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
-import { SESSION_LENGTHS, type Plan, type PlanGroup } from "@/lib/plan";
+import { suggestMatching } from "@/lib/matching";
+import { SESSION_LENGTHS, cohortName, nextNumber, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = { id: string; name: string; major: string; year: string; track: string; timetable: string; availability: Availability };
-export type PlannerFacilitator = { id: string; name: string; availability: Availability };
+// `preferences` and `comments` are their own words from Airtable.
+export type PlannerFacilitator = { id: string; name: string; preferences: string; comments: string; availability: Availability };
 
 type Fit = "fit" | "miss" | "none" | null;
+type Start = { day: number; start: number };
 const POOL = "pool";
+const SIZES = [6, 8, 10, 12, 14, 16];
 
 const lengthLabel = (m: number) => (m % 60 ? `${Math.floor(m / 60)}.5 hr` : `${m / 60} hr`);
 const hasAvailability = (a: Availability) => a.some((d) => d.length > 0);
@@ -19,17 +23,20 @@ const hasAvailability = (a: Availability) => a.some((d) => d.length > 0);
 // Sorting fellows into cohorts. Pick a facilitator to light up who can make
 // their times, drag fellows (or click several, then "Move here") into a
 // cohort, and pick the cohort's meeting time from its facilitator's free
-// times. The draft saves as you go; nothing reaches Airtable until Finalize.
+// times, or let "Suggest a matching" fill it in. The draft saves as you go;
+// nothing reaches Airtable until Finalize.
 export default function Planner({
   fellows,
   facilitators,
-  cohortLabels,
+  storedNumbers,
   initial,
   airtable,
 }: {
   fellows: PlannerFellow[];
   facilitators: PlannerFacilitator[];
-  cohortLabels: Record<string, string>;
+  // Each existing cohort's Group name in Airtable, to tell whether its
+  // number still needs writing.
+  storedNumbers: Record<string, string>;
   initial: Plan;
   airtable: Plan;
 }) {
@@ -42,6 +49,7 @@ export default function Planner({
   const [confirming, setConfirming] = useState<"" | "submit" | "reset">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [suggested, setSuggested] = useState<{ before: Plan; placed: number } | null>(null);
   const saving = useAutosave(plan, (p) => send("PUT", "/api/admin/plan", { plan: p }), 600);
   // Warn before leaving with a change that hasn't reached the server.
   useEffect(() => {
@@ -53,9 +61,20 @@ export default function Planner({
 
   const byId = useMemo(() => new Map(fellows.map((f) => [f.id, f])), [fellows]);
   const facilitator = (id: string) => facilitators.find((f) => f.id === id);
+  const firstName = (id: string) => facilitator(id)?.name.split(" ")[0] ?? "";
+  // Tracks as fellows chose them, most common first.
+  const tracks = useMemo(() => {
+    const count = new Map<string, number>();
+    fellows.forEach((f) => f.track && count.set(f.track, (count.get(f.track) ?? 0) + 1));
+    return [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!);
+  }, [fellows]);
+  const [maxSize, setMaxSize] = useState(() => {
+    const perGroup = Math.ceil(fellows.length / Math.max(1, initial.groups.length));
+    return SIZES.find((s) => s >= perGroup) ?? SIZES.at(-1)!;
+  });
 
   // Every meeting start that works for all of a cohort's facilitators.
-  const startsFor = (ids: string[]) => {
+  const startsFor = (ids: string[]): Start[] => {
     const [first, ...rest] = ids.map(facilitator).filter((f): f is PlannerFacilitator => !!f);
     if (!first) return [];
     return startTimes(first.availability, plan.length).filter((s) => rest.every((f) => fits(f.availability, s.day, s.start, plan.length)));
@@ -92,16 +111,25 @@ export default function Planner({
       };
     });
     setSelected([]);
+    setSuggested(null);
   }
   const setGroup = (key: string, change: Partial<PlanGroup>) =>
     setPlan((p) => ({ ...p, groups: p.groups.map((g) => (g.key === key ? { ...g, ...change } : g)) }));
 
   function addCohort() {
     const key = `new-${Date.now().toString(36)}`;
-    setPlan((p) => ({ ...p, groups: [...p.groups, { key, cohortId: "", track: "", facilitatorIds: focus ? [focus] : [], day: null, start: null, fellowIds: [] }] }));
+    setPlan((p) => ({
+      ...p,
+      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: focus ? [focus] : [], day: null, start: null, fellowIds: [] }],
+    }));
   }
   function removeCohort(g: PlanGroup) {
     setPlan((p) => ({ ...p, pool: [...p.pool, ...g.fellowIds], groups: p.groups.filter((x) => x.key !== g.key) }));
+  }
+  function suggest() {
+    const result = suggestMatching(plan, fellows, facilitators, maxSize);
+    setSuggested({ before: plan, placed: result.placed });
+    setPlan(result.plan);
   }
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -120,7 +148,7 @@ export default function Planner({
     onDrop: drop(to),
   });
 
-  // What Submit would change, against Airtable as it is now.
+  // What Finalize would change, against Airtable as it is now.
   const changes = useMemo(() => {
     const was = new Map<string, string>();
     airtable.groups.forEach((g) => g.fellowIds.forEach((id) => was.set(id, g.cohortId)));
@@ -128,22 +156,20 @@ export default function Planner({
     for (const g of plan.groups) for (const id of g.fellowIds) if (!g.cohortId || was.get(id) !== g.cohortId) moved++;
     moved += plan.pool.filter((id) => was.has(id)).length;
     const created = plan.groups.filter((g) => !g.cohortId && (g.fellowIds.length || g.facilitatorIds.length)).length;
-    const retimed = plan.groups.filter((g) => {
+    const updated = plan.groups.filter((g) => {
       const a = airtable.groups.find((x) => x.cohortId === g.cohortId);
-      return a && g.start !== null && (a.day !== g.day || a.start !== g.start || plan.length !== airtable.length);
+      if (!a) return false;
+      const retimed = g.start !== null && (a.day !== g.day || a.start !== g.start || plan.length !== airtable.length);
+      return retimed || a.track !== g.track || a.facilitatorIds.join() !== g.facilitatorIds.join() || storedNumbers[g.cohortId] !== String(g.number);
     }).length;
-    const retracked = plan.groups.filter((g) => {
-      const a = airtable.groups.find((x) => x.cohortId === g.cohortId);
-      return a && a.track !== g.track;
-    }).length;
-    return { moved, created, retimed, retracked };
-  }, [plan, airtable]);
+    return { moved, created, updated };
+  }, [plan, airtable, storedNumbers]);
 
   async function submit() {
     setBusy(true);
     setError("");
     await saving.flush();
-    const result = await send<{ created: number; fellowsMoved: number }>("POST", "/api/admin/plan", { plan });
+    const result = await send("POST", "/api/admin/plan", { plan });
     if (!result.ok) {
       setBusy(false);
       return setError(result.error);
@@ -156,6 +182,7 @@ export default function Planner({
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setPlan(airtable);
+    setSuggested(null);
     setConfirming("");
   }
 
@@ -165,20 +192,17 @@ export default function Planner({
     .map((id) => byId.get(id)!)
     .filter((f) => f && matches(f) && (!onlyFits || !focus || fitPool(f) === "fit"))
     .sort((a, b) => Number(fitPool(b) === "fit") - Number(fitPool(a) === "fit") || a.name.localeCompare(b.name));
-  const changed = changes.moved + changes.created + changes.retimed + changes.retracked > 0;
-  const tracks = [...new Set([...fellows.map((f) => f.track), ...plan.groups.map((g) => g.track)].filter(Boolean))].sort();
+  const changed = changes.moved + changes.created + changes.updated > 0;
 
   return (
     <div onKeyDown={(e) => e.key === "Escape" && setSelected([])}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-[22px] font-semibold">Make cohorts</h2>
-          <p className="mt-1 text-[15px] text-text-secondary">
-            Your draft saves as you go. Fellows and facilitators see nothing until you finalize.
-          </p>
+          <p className="mt-1 text-[15px] text-text-secondary">Your draft saves as you go. Airtable, fellows and facilitators see nothing until you finalize.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[13px] text-muted" aria-live="polite">
+          <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
             {saving.state === "saving" ? "Saving…" : saving.state === "saved" ? "Draft saved" : saving.state === "error" ? `Not saved: ${saving.error}` : ""}
           </span>
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming("reset")}>
@@ -207,11 +231,40 @@ export default function Planner({
         />
       </div>
 
+      <div className="card mt-5 flex flex-wrap items-end gap-x-6 gap-y-3 p-4">
+        <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn btn-secondary" onClick={suggest} disabled={!plan.pool.length}>
+            Suggest a matching
+          </button>
+          {suggested && (
+            <>
+              <span className="text-[13.5px] text-text-secondary">
+                Placed {suggested.placed} of {suggested.before.pool.length}.{plan.pool.length ? ` ${plan.pool.length} didn't fit any cohort's time and track.` : ""}
+              </span>
+              <button
+                type="button"
+                className="text-[13px] font-semibold text-accent"
+                onClick={() => {
+                  setPlan(suggested.before);
+                  setSuggested(null);
+                }}
+              >
+                Undo
+              </button>
+            </>
+          )}
+        </div>
+        <p className="w-full text-[12.5px] text-muted">
+          Picks a time for each cohort that has a facilitator but no time, then places everyone not in a cohort, hardest to place first, into the emptiest cohort of their track they can make. Nobody already in a cohort is moved.
+        </p>
+      </div>
+
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_1fr]">
         <section
           {...dropTarget(POOL)}
           aria-label="Not in a cohort"
-          className={`card flex flex-col p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] ${over === POOL ? "ring-2 ring-accent" : ""}`}
+          className={`card flex flex-col p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""}`}
         >
           <div className="flex items-baseline justify-between gap-2 px-1">
             <h3 className="text-[16px] font-semibold">Not in a cohort</h3>
@@ -221,7 +274,7 @@ export default function Planner({
           {focus && (
             <label className="mt-2 flex items-center gap-2 px-1 text-[13px] text-text-secondary">
               <input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />
-              Only who fits {facilitator(focus)?.name.split(" ")[0]}
+              Only who fits {firstName(focus)}
             </label>
           )}
           {selected.length > 0 && plan.pool.some((id) => !selected.includes(id)) && (
@@ -241,11 +294,11 @@ export default function Planner({
 
         <div>
           <div className="grid gap-4 xl:grid-cols-2">
-            {plan.groups.map((g, i) => (
+            {plan.groups.map((g) => (
               <GroupTile
                 key={g.key}
                 group={g}
-                name={g.cohortId ? cohortLabels[g.cohortId] ?? "Cohort" : `New cohort ${plan.groups.slice(0, i + 1).filter((x) => !x.cohortId).length}`}
+                name={cohortName(g.number, g.track, g.facilitatorIds.map((id) => facilitator(id)?.name ?? ""))}
                 fellows={g.fellowIds.map((id) => byId.get(id)!).filter(Boolean)}
                 facilitators={facilitators}
                 tracks={tracks}
@@ -263,7 +316,7 @@ export default function Planner({
             ))}
           </div>
           <button type="button" className="btn btn-secondary mt-4" onClick={addCohort}>
-            Add a cohort{focus ? ` with ${facilitator(focus)?.name.split(" ")[0]}` : ""}
+            Add a cohort{focus ? ` with ${firstName(focus)}` : ""}
           </button>
         </div>
       </div>
@@ -271,13 +324,12 @@ export default function Planner({
       <Sheet open={confirming === "submit"} onClose={() => setConfirming("")} title="Finalize cohorts?">
         <ul className="list-disc space-y-1 pl-5 text-[15px]">
           {changes.created > 0 && <li>{changes.created === 1 ? "1 new cohort" : `${changes.created} new cohorts`} created</li>}
+          {changes.updated > 0 && <li>{changes.updated === 1 ? "1 cohort" : `${changes.updated} cohorts`} updated (name, track, facilitators or time)</li>}
           {changes.moved > 0 && <li>{changes.moved === 1 ? "1 fellow" : `${changes.moved} fellows`} moved to a new cohort</li>}
-          {changes.retimed > 0 && <li>{changes.retimed === 1 ? "1 cohort's" : `${changes.retimed} cohorts'`} meeting time changed</li>}
-          {changes.retracked > 0 && <li>{changes.retracked === 1 ? "1 cohort's" : `${changes.retracked} cohorts'`} track changed</li>}
         </ul>
         <p className="mt-3 text-[14px] text-text-secondary">
-          Fellows see their new cohort, meeting time and doc on their next visit, and appear on its facilitator&apos;s attendance list. Attendance already taken
-          stays on their record.
+          This writes to Airtable. Fellows see their new cohort, meeting time and doc on their next visit, and appear on its facilitator&apos;s attendance list.
+          Attendance already taken stays on their record.
         </p>
         <div className="mt-5 flex gap-3">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={submit}>
@@ -370,7 +422,7 @@ function GroupTile({
   fellows: PlannerFellow[];
   facilitators: PlannerFacilitator[];
   tracks: string[];
-  starts: { day: number; start: number }[];
+  starts: Start[];
   length: number;
   fitIn: (f: PlannerFellow) => Fit;
   selected: string[];
@@ -385,26 +437,51 @@ function GroupTile({
   const red = fellows.filter((f) => fitIn(f) === "miss").length;
   const value = group.day !== null && group.start !== null ? `${group.day}:${group.start}` : "";
   const offList = value && !starts.some((s) => `${s.day}:${s.start}` === value);
-  const fitCount = (day: number, start: number) => fellows.filter((f) => fits(f.availability, day, start, length)).length;
+  const whoFits = (s: Start) => fellows.filter((f) => fits(f.availability, s.day, s.start, length));
+  // The two times the most of this cohort can make.
+  const best = fellows.length
+    ? starts
+        .map((s) => ({ ...s, count: whoFits(s).length }))
+        .filter((s) => s.count > 0)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 2)
+    : [];
 
   return (
     <section {...dropTarget} aria-label={name} className={`card flex flex-col p-4 ${over ? "ring-2 ring-accent" : ""}`}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h3 className="text-[16px] font-semibold">{name}</h3>
-        <span className="flex items-center gap-3 text-[13px] tabular-nums">
-          {green > 0 && (
-            <span className="flex items-center gap-1 text-live">
-              <span className="h-2 w-2 rounded-full bg-live" aria-hidden /> {green} fit
-            </span>
-          )}
-          {red > 0 && (
-            <span className="flex items-center gap-1 text-danger">
-              <span className="h-2 w-2 rounded-full bg-danger" aria-hidden /> {red} don&apos;t
-            </span>
-          )}
-          <span className="text-muted">{fellows.length}</span>
-        </span>
+        {tracks.length > 1 && (
+          <div className="flex overflow-hidden rounded-full border border-line" role="radiogroup" aria-label={`Track for ${name}`}>
+            {tracks.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={group.track === t}
+                title={t}
+                onClick={() => onChange({ track: t })}
+                className={`px-2.5 py-0.5 text-[12.5px] font-semibold ${group.track === t ? "bg-accent text-white" : "text-muted hover:text-accent"}`}
+              >
+                {trackShort(t)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      <p className="mt-1 flex items-center gap-3 text-[13px] tabular-nums">
+        <span className="text-muted">{fellows.length === 1 ? "1 fellow" : `${fellows.length} fellows`}</span>
+        {green > 0 && (
+          <span className="flex items-center gap-1 text-live">
+            <span className="h-2 w-2 rounded-full bg-live" aria-hidden /> {green} fit
+          </span>
+        )}
+        {red > 0 && (
+          <span className="flex items-center gap-1 text-danger">
+            <span className="h-2 w-2 rounded-full bg-danger" aria-hidden /> {red} don&apos;t
+          </span>
+        )}
+      </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`Facilitators for ${name}`}>
         {facilitators.map((p) => {
@@ -415,6 +492,7 @@ function GroupTile({
               type="button"
               aria-pressed={on}
               onClick={() => onChange({ facilitatorIds: on ? group.facilitatorIds.filter((id) => id !== p.id) : [...group.facilitatorIds, p.id] })}
+              title={p.preferences || undefined}
               className={`border px-2 py-0.5 text-[12.5px] font-semibold ${on ? "border-accent bg-accent text-white" : "border-line text-muted hover:border-accent hover:text-accent"}`}
             >
               {p.name}
@@ -423,20 +501,22 @@ function GroupTile({
         })}
       </div>
 
-      {tracks.length > 0 && (
-        <div className="mt-3">
-          <Chips size="sm" options={["", ...tracks]} value={group.track} onChange={(track) => onChange({ track })} format={(t) => t || "No track"} />
-        </div>
-      )}
-
       {group.facilitatorIds.map((id) => {
         const p = facilitators.find((f) => f.id === id);
         if (!p) return null;
         const free = describe(p.availability);
         return (
           <div key={id} className="mt-3 rounded-[10px] bg-paper px-3 py-2 text-[12.5px] leading-relaxed text-text-secondary">
-            <p className="font-semibold text-text">{p.name} is free</p>
-            {free.length ? free.map((line) => <p key={line}>{line}</p>) : <p>No times given yet.</p>}
+            {p.preferences && (
+              <p>
+                <span className="font-semibold text-text">{p.name.split(" ")[0]}:</span> <span className="font-semibold text-accent">{p.preferences}</span>
+              </p>
+            )}
+            <details>
+              <summary className="cursor-pointer font-semibold text-text">When {p.name.split(" ")[0]} is free</summary>
+              <div className="mt-1">{free.length ? free.map((line) => <p key={line}>{line}</p>) : <p>No times given yet.</p>}</div>
+              {p.comments && <p className="mt-2 whitespace-pre-line">{p.comments}</p>}
+            </details>
           </div>
         );
       })}
@@ -455,16 +535,42 @@ function GroupTile({
           <option value="">{group.facilitatorIds.length ? (starts.length ? "Pick a meeting time" : "No times work for every facilitator") : "Pick a facilitator first"}</option>
           {offList && (
             <option value={value}>
-              {slotLabel(group.day!, group.start!, length)} · {fitCount(group.day!, group.start!)} of {fellows.length} fit (outside the facilitator&apos;s times)
+              {slotLabel(group.day!, group.start!, length)} · {whoFits({ day: group.day!, start: group.start! }).length} of {fellows.length} fit (outside the facilitator&apos;s times)
             </option>
           )}
           {starts.map((s) => (
             <option key={`${s.day}:${s.start}`} value={`${s.day}:${s.start}`}>
-              {slotLabel(s.day, s.start, length)} · {fitCount(s.day, s.start)} of {fellows.length} fit
+              {slotLabel(s.day, s.start, length)} · {whoFits(s).length} of {fellows.length} fit
             </option>
           ))}
         </select>
       </label>
+
+      {best.length > 0 && (
+        <div className="mt-2 space-y-1">
+          <p className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">Best times for this cohort</p>
+          {best.map((s) => {
+            const missing = fellows.filter((f) => !fits(f.availability, s.day, s.start, length));
+            const on = group.day === s.day && group.start === s.start;
+            return (
+              <button
+                key={`${s.day}:${s.start}`}
+                type="button"
+                onClick={() => onChange({ day: s.day, start: s.start })}
+                aria-pressed={on}
+                className={`block w-full rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] ${on ? "border-accent bg-accent/5" : "border-line hover:border-accent"}`}
+              >
+                <span className="font-semibold">{slotLabel(s.day, s.start, length)}</span>
+                <span className="text-text-secondary">
+                  {" "}
+                  · {s.count} of {fellows.length} can make it
+                </span>
+                {missing.length > 0 && <span className="block text-[12px] text-danger">Can&apos;t: {missing.map((f) => f.name).join(", ")}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {selected.length > 0 && !selected.every((id) => group.fellowIds.includes(id)) && (
         <button type="button" className="mt-3 text-left text-[13px] font-semibold text-accent" onClick={onMoveHere}>
@@ -474,7 +580,7 @@ function GroupTile({
       <ul className="mt-3 grid min-h-16 flex-1 content-start gap-1.5 sm:grid-cols-2">
         {fellows.map((f) => (
           <li key={f.id}>
-            <FellowTile fellow={f} fit={fitIn(f)} otherTrack={!!group.track && f.track !== group.track} selected={selected.includes(f.id)} onToggle={() => onToggle(f.id)} />
+            <FellowTile fellow={f} fit={fitIn(f)} otherTrack={!!group.track && !!f.track && f.track !== group.track} selected={selected.includes(f.id)} onToggle={() => onToggle(f.id)} />
           </li>
         ))}
         {fellows.length === 0 && <li className="text-[13px] text-muted sm:col-span-2">Drag fellows here.</li>}

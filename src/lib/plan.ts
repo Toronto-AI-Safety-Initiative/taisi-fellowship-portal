@@ -1,13 +1,15 @@
 // The cohort planner's draft: which fellows go in which cohort, who
 // facilitates it and when it meets. Autosaved while an admin works on it and
-// written to Airtable only when they press Submit.
+// written to Airtable only when they press Finalize.
 
-// `cohortId` is "" for a cohort that doesn't exist in Airtable yet. `day` is
-// 0 for Monday; `start` is minutes after midnight.
-// `track` is the application track it's for.
+// `cohortId` is "" for a cohort that doesn't exist in Airtable yet. `number`
+// names it ("3 - AISF - Annie") and is stored as its Group name. `track` is
+// the application track it's for. `day` is 0 for Monday; `start` is minutes
+// after midnight.
 export type PlanGroup = {
   key: string;
   cohortId: string;
+  number: number | null;
   track: string;
   facilitatorIds: string[];
   day: number | null;
@@ -49,6 +51,7 @@ export function reconcile(
     groups.push({
       key: typeof g.key === "string" && g.key ? g.key : cohortId || `new-${groups.length}`,
       cohortId,
+      number: Number.isInteger(g.number) && g.number! > 0 && g.number! < 1000 ? g.number! : null,
       track: typeof g.track === "string" ? g.track.slice(0, 100) : "",
       facilitatorIds: (Array.isArray(g.facilitatorIds) ? g.facilitatorIds : []).filter((id) => typeof id === "string" && isFacilitator(id)),
       day: Number.isInteger(g.day) && g.day! >= 0 && g.day! <= 6 ? g.day! : null,
@@ -66,14 +69,14 @@ export function reconcile(
   }
   pool.push(...take(fallback.pool));
   const length = SESSION_LENGTHS.includes(v.length as number) ? (v.length as number) : fallback.length;
-  return { length, groups, pool };
+  return { length, groups: numbered(groups), pool };
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 type RosterLike = {
   fellows: { id: string; cohortIds: string[] }[];
-  cohorts: { id: string; track: string; facilitatorIds: string[]; meeting: { day: string; start: string; end: string } }[];
+  cohorts: { id: string; groupName: string; track: string; facilitatorIds: string[]; meeting: { day: string; start: string; end: string } }[];
 };
 
 // The plan as things stand in Airtable, the starting point with no draft.
@@ -81,18 +84,19 @@ export function planFromRoster(roster: RosterLike): Plan {
   const lengths = roster.cohorts.map((c) => (toMinutes(c.meeting.end) ?? 0) - (toMinutes(c.meeting.start) ?? 0)).filter((l) => SESSION_LENGTHS.includes(l));
   return {
     length: lengths[0] ?? 120,
-    groups: roster.cohorts.map((c) => {
+    groups: numbered(roster.cohorts.map((c) => {
       const day = DAY_NAMES.indexOf(c.meeting.day);
       return {
         key: c.id,
         cohortId: c.id,
+        number: /^\d+$/.test(c.groupName) ? Number(c.groupName) : null,
         track: c.track,
         facilitatorIds: c.facilitatorIds,
         day: day >= 0 ? day : null,
         start: toMinutes(c.meeting.start),
         fellowIds: roster.fellows.filter((f) => f.cohortIds[0] === c.id).map((f) => f.id),
       };
-    }),
+    })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
   };
 }
@@ -109,3 +113,28 @@ export function planFromDraft(draft: unknown, roster: RosterLike) {
     new Set(roster.cohorts.map((c) => c.id)),
   );
 }
+
+// The smallest number no other cohort is using.
+export const nextNumber = (groups: { number: number | null }[]) => {
+  let n = 1;
+  while (groups.some((g) => g.number === n)) n++;
+  return n;
+};
+
+// Gives every cohort without a number the smallest free one.
+function numbered(groups: PlanGroup[]) {
+  const out: PlanGroup[] = [];
+  for (const g of groups) out.push(g.number !== null && !out.some((x) => x.number === g.number) ? g : { ...g, number: null });
+  for (const g of out) if (g.number === null) g.number = nextNumber(out);
+  return out;
+}
+
+// "3 - AISF - Annie & Leo": number, track and facilitators' first names.
+export function cohortName(number: number | null, track: string, facilitatorNames: string[]) {
+  return [number ?? "", trackShort(track), facilitatorNames.map((n) => n.split(" ")[0]).join(" & ")].filter(Boolean).join(" - ");
+}
+
+// Short names for the application tracks, as spelled in Airtable. A track
+// not listed here shows in full.
+const TRACK_SHORT: Record<string, string> = { "AI Safety Fundamentals": "AISF", "AI Governance and Safety": "AI Governance" };
+export const trackShort = (track: string) => TRACK_SHORT[track] ?? track;
