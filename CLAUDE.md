@@ -3,7 +3,6 @@
 Portal for the F26 intro fellowship, at fellowship.taisi.ca. Three kinds of account:
 
 - **Fellows** read the week's readings, mark them done, rate them and log time (⋯ menu), and keep private notes per week in the right-hand panel. New fellows get a collapsible "Get started" checklist: survey 0, Discord ID, week 1 readings.
-- **Readings** can have `Parts` (one "Title | link" per line), shown as an expandable list, e.g. the videos in a playlist.
 - **Facilitators** see the week's facilitator guide (and can keep their own edited copy), readings (which they can rate too), take attendance, and send a session report. Pinning the guide or the readings keeps it beside whichever tab is open (`?pin=`).
 - **Admins** (anyone with a verified @taisi.ca email) get `/admin`: cohort tiles with everyone in them (moving someone asks to confirm), link or create each cohort's doc, open any cohort's page, edit cohort details and meeting times, view attendance and all feedback, edit weeks, readings and guides, send inbox reminders, and set the links behind the portal's buttons.
 
@@ -21,7 +20,7 @@ Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
 
 - **All Airtable access uses table and field IDs** from `src/lib/schema.ts`, so renaming a column in Airtable is safe. Deleting one is not: the request fails with `UNKNOWN_FIELD_NAME`.
 - **Roster:** `Fellows` (with a `Cohort` link, and `Email` or a linked `Applicant` for email matching) and `Facilitators` (`Cohorts`, `Email`). `Cohorts` has `Cohort Name` (the formula shown in the top bar, trailing dashes trimmed), `Current Week` (the week the portal opens on), `Meeting day` / `Start time` / `End time` / `First meeting time` / `Last meeting time` (for "next meeting"), `Meeting location`, and `Session Doc` (linked at the top of the page; falls back to the Shared doc link).
-- **Content:** `Weeks` (Number 0 to 6, Title, Published, Goals shown as "About this week", Facilitator guide, all Markdown rich text; the old Reflection prompts field is no longer shown) and `Readings` (linked to a Week, Section, Order, Time, Note). Fellows only see Published weeks; facilitators see all. The general facilitation guide is `content/handbook.md`.
+- **Content:** `Weeks` (Number 0 to 6, Title, Published, Goals shown as "About this week", Facilitator guide, all Markdown rich text; the old Reflection prompts field is no longer shown) and `Readings` (linked to a Week, Section, Order, Time, Note, and optional `Parts`: one "Title | link" per line, shown as an expandable list, e.g. the videos in a playlist). Fellows only see Published weeks; facilitators see all. The general facilitation guide is `content/handbook.md`.
 - **Accounts:** `Portal Accounts`, one row per person who has set a password (Role Fellow, Facilitator or Admin; admins aren't linked to a person). Deleting a row lets that person set up again.
 - **Onboarding:** survey 0 answers go to the `survey 0` table with a `Fellow` link (that link is how the checklist knows it's done); the Discord ID goes to `Discord userid` on `Fellows`.
 - **Personal guides:** a facilitator's edited copy of a week's guide is stored in `Notes.Personal guide` (per facilitator per week); empty means they see the original from `Weeks`.
