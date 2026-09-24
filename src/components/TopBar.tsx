@@ -4,15 +4,31 @@ import TaisiMark from "./TaisiMark";
 
 // The one bar across the top of every signed-in page: which cohort you're
 // in on the left, and everything you act on (next meeting, inbox, forms,
-// sign out) on the right.
-export default function TopBar({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
+// sign out) on the right. `track` and `role` sit beside the title.
+export default function TopBar({
+  title,
+  subtitle,
+  track,
+  role,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  track?: string;
+  role?: string;
+  children?: React.ReactNode;
+}) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <TaisiMark detail="compact" className="h-7 w-7 shrink-0" />
           <span className="min-w-0">
-            <span className="block truncate text-[16px] leading-tight font-semibold">{title}</span>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="truncate text-[16px] leading-tight font-semibold">{title}</span>
+              {track && <span className="shrink-0 rounded-full bg-accent/10 px-2 text-[12px] leading-[20px] font-semibold text-accent">{track}</span>}
+              {role && <span className="shrink-0 text-[13px] text-muted">{role}</span>}
+            </span>
             {subtitle && <span className="block truncate text-[12.5px] text-muted">{subtitle}</span>}
           </span>
         </Link>

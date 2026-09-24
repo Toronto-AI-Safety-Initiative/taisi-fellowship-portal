@@ -13,6 +13,7 @@ import PortalLayout from "@/components/PortalLayout";
 import Readings from "@/components/Readings";
 import PreviewFrame from "@/components/PreviewFrame";
 import TopBar from "@/components/TopBar";
+import { trackShort } from "@/lib/plan";
 import WeekMenu from "@/components/WeekMenu";
 import {
   DEMO_FELLOWS,
@@ -103,11 +104,19 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     ? [[], { notes: "", guide: "" }]
     : await Promise.all([getReadingLogs(viewer.person.id), getNote(viewer.person.id, week)]);
 
+  // "Priya's dashboard". Previews and admins looking at a cohort's page
+  // don't have a person of their own, so theirs is named for the cohort's
+  // facilitator.
+  const owner = viewer.preview || isAdmin ? cohort?.facilitatorNames[0] ?? "" : viewer.person.name;
+  const dashboardName = owner ? `${owner.split(" ")[0]}'s dashboard` : "Your dashboard";
+
   return (
     <>
       {viewer.preview && <PreviewFrame />}
       <TopBar
-        title={cohort?.label ?? "TAISI Fellowship"}
+        title={dashboardName}
+        track={cohort?.track ? trackShort(cohort.track) : undefined}
+        role={isAdmin ? "admin" : isFellow ? "fellow" : "facilitator"}
         subtitle={
           viewer.preview
             ? `Preview as a ${isFellow ? "fellow" : "facilitator"}. Nothing here is saved.`

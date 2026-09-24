@@ -132,7 +132,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <TopBar
-        title="Admin"
+        title="admin"
         subtitle={`${roster.fellows.length} fellows · ${roster.cohorts.length} cohorts${unassigned ? ` · ${unassigned} not in a cohort` : ""}`}
       >
         <span className="hidden px-2 text-[13px] text-muted xl:inline">{viewer.account.email}</span>
