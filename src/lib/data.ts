@@ -393,6 +393,20 @@ export async function getFeedback() {
 
 // `preview` is set when an admin is looking through a stand-in fellow's or
 // facilitator's eyes. Nothing done in a preview is saved.
+export const memoKey = (cohortId: string, week: number) => `${cohortId}:${week}`;
+
+// The facilitator's memo to their cohort for a week, and who wrote it.
+export async function getMemo(cohortId: string, week: number) {
+  const rows = await list(T.memos, {
+    fields: [F.memos.memo, F.memos.facilitator],
+    filter: `{Key} = ${formulaString(memoKey(cohortId, week))}`,
+    cache: { revalidate: 60, tags: ["memos"] },
+  });
+  const { facilitators } = await getRoster();
+  const authorId = ids(rows[0]?.fields[F.memos.facilitator])[0];
+  return { text: str(rows[0]?.fields[F.memos.memo]).trim(), author: facilitators.find((f) => f.id === authorId)?.name ?? "" };
+}
+
 // What fellows said about their facilitator, for the facilitator's Feedback
 // tab. Only those two answers and the week: no names or other answers.
 export async function getFacilitatorFeedback(cohortId: string) {

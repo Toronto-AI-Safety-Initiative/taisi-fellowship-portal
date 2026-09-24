@@ -19,6 +19,7 @@ export const T = {
   anonymousFeedback: "tblz2HPlq0Vdg06AP",
   settings: "tbldKNFUlQq5GyxdW",
   survey0: "tblua1IDn0MAQKTzf",
+  memos: "tblLy7abJE0lO4lAa",
   applicants: "tbla2aXFFH1UzLLFK",
 } as const;
 
@@ -150,6 +151,14 @@ export const F = {
   anonymousFeedback: {
     name: "fldqv1wtRLfwKT716",
     notes: "fldNI8iwRJvpH1sEk",
+  },
+  memos: {
+    name: "fldQnxAXGG7Zh0kJm",
+    key: "fldxp7dN9W3J07uX4",
+    cohort: "fldy8x6tnNQEwAiQ7",
+    week: "fldY0fbgnq4KRSOTi",
+    memo: "fldOPQbkNWX56zt5F",
+    facilitator: "fldyT8keBpXj3G3rQ",
   },
   survey0: {
     name: "fldDLjjaBc3i4AV9P",

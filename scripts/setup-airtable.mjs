@@ -121,6 +121,11 @@ const TABLES = [
     fields: [text("Setting"), { name: "URL", type: "url" }],
   },
   {
+    name: "Memos",
+    description: "A facilitator's note to their cohort for one week, shown above that week's readings. Written from the facilitator's Readings tab.",
+    fields: [text("Name"), key, link("Cohort", "Cohorts"), num("Week"), long("Memo"), link("Facilitator", "Facilitators")],
+  },
+  {
     name: "Cohort Visits",
     description:
       "A fellow who sat in on another cohort's session. Their own Week N attendance reads \"Attended different cohort\"; this row says which cohort.",

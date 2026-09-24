@@ -16,28 +16,117 @@ export default function Readings({ readings, logs, editable }: { readings: Readi
     else sections.push({ name: r.section, items: [r] });
   }
   const byReading = new Map(logs.map((l) => [l.readingId, l]));
+  const [reader, setReader] = useState<Reading | null>(null);
 
   if (!readings.length) return <p className="text-[15px] text-muted">No readings have been posted for this week yet.</p>;
 
+  // The list stays mounted while the reader is open, so nothing typed or
+  // ticked on it is lost.
   return (
-    <div className="space-y-8">
+    <>
+    {reader && <ReaderPane key={reader.id} reading={reader} onClose={() => setReader(null)} />}
+    <div className={`space-y-8 ${reader ? "hidden" : ""}`}>
       {sections.map((s) => (
         <section key={s.name}>
-          <h3 className="mb-2.5 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">{s.name}</h3>
+          <h3 className="mb-2.5 flex items-baseline gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
+            {s.name}
+            {sectionTime(s.items) && <span className="tracking-normal normal-case">· {sectionTime(s.items)}</span>}
+          </h3>
           <ul className="space-y-2">
             {s.items.map((r) => (
-              <ReadingItem key={r.id} reading={r} log={byReading.get(r.id)} editable={editable} />
+              <ReadingItem key={r.id} reading={r} log={byReading.get(r.id)} editable={editable} onOpenHere={() => setReader(r)} />
             ))}
           </ul>
         </section>
       ))}
     </div>
+    </>
   );
+}
+
+// Beta: the reading's own page, shown inside the portal so notes can sit
+// beside it. Sites that refuse to be shown inside another page get a link to
+// open it in a new tab instead.
+function ReaderPane({ reading, onClose }: { reading: Reading; onClose: () => void }) {
+  const [src, setSrc] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    let live = true;
+    send<{ src: string | null }>("GET", `/api/frameable?reading=${reading.id}`).then((r) => live && setSrc(r.ok ? r.data.src : null));
+    return () => {
+      live = false;
+    };
+  }, [reading.id]);
+
+  return (
+    <section className="card flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+        <p className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
+          <span className="rounded-full bg-amber-mist px-2 py-0.5 text-[10.5px] font-semibold tracking-wide text-plum-deep uppercase">Beta</span>
+          <span className="truncate">{reading.title}</span>
+        </p>
+        <div className="flex items-center gap-3 text-[13px] font-semibold">
+          <a href={reading.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-accent">
+            Open in new tab ↗
+          </a>
+          <button type="button" onClick={onClose} className="btn btn-secondary px-3 py-1 text-[13px]">
+            Back to readings
+          </button>
+        </div>
+      </div>
+      {src === undefined ? (
+        <p className="p-6 text-[14px] text-muted">Loading…</p>
+      ) : src ? (
+        <iframe
+          src={src}
+          title={reading.title}
+          className="w-full flex-1 bg-white"
+          referrerPolicy="no-referrer"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+          allow="fullscreen; encrypted-media; picture-in-picture"
+        />
+      ) : (
+        <div className="p-6">
+          <p className="text-[15px]">This site doesn&apos;t allow being opened inside the portal.</p>
+          <a href={reading.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-4 px-3 py-1.5 text-[13px]">
+            Open in new tab ↗
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Reading times are free text ("13 min", "35-40 min", "1.5-2 hr"), so a
+// section's total is worked out from whatever each one says. Readings with
+// no time, or one that can't be read, are left out of the total.
+function minutes(time: string): [number, number] | null {
+  const m = /(\d+(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i.exec(time);
+  if (!m) return null;
+  const scale = /^h/i.test(m[3]) ? 60 : 1;
+  const low = Number(m[1]) * scale;
+  return [low, m[2] ? Number(m[2]) * scale : low];
+}
+
+function duration(total: number) {
+  const n = Math.round(total);
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return h ? `${h} hr${m ? ` ${m} min` : ""}` : `${m} min`;
+}
+
+function sectionTime(items: Reading[]) {
+  const times = items.map((r) => minutes(r.time)).filter((t): t is [number, number] => !!t);
+  if (!times.length) return "";
+  const low = times.reduce((a, t) => a + t[0], 0);
+  const high = times.reduce((a, t) => a + t[1], 0);
+  return low === high ? duration(low) : `${duration(low)} to ${duration(high)}`;
 }
 
 type Draft = { rating: number | null; minutes: number | null; done: boolean };
 
-function ReadingItem({ reading, log, editable }: { reading: Reading; log?: ReadingLog; editable: boolean }) {
+function ReadingItem({ reading, log, editable, onOpenHere }: { reading: Reading; log?: ReadingLog; editable: boolean; onOpenHere: () => void }) {
   const [draft, setDraft] = useState<Draft>({ rating: log?.rating ?? null, minutes: log?.minutes ?? null, done: log?.done ?? false });
   const { state, error } = useAutosave(draft, (d) => send("PUT", "/api/logs", { reading: reading.id, ...d }), 400);
   // Lets the "Get started" checklist keep its reading count current.
@@ -61,6 +150,12 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
           {!!draft.minutes && <span>took you {draft.minutes} min</span>}
+          {reading.url && (
+            <button type="button" onClick={onOpenHere} className="flex items-center gap-1 font-semibold text-muted hover:text-accent">
+              Open here
+              <span className="rounded-full bg-amber-mist px-1.5 py-px text-[10px] font-semibold text-plum-deep uppercase">Beta</span>
+            </button>
+          )}
           {editable && <Stars value={draft.rating} onChange={(rating) => setDraft((d) => ({ ...d, rating }))} label={reading.title} />}
           {editable && <SaveNote state={state} error={error} />}
         </div>
@@ -73,7 +168,7 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
       </div>
 
       {reading.time && (
-        <span className="mt-0.5 shrink-0 rounded-full bg-accent px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-white tabular-nums">
+        <span className="mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
           {reading.time}
         </span>
       )}

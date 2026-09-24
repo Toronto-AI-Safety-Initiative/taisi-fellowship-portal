@@ -5,6 +5,7 @@ import FeedbackButtons from "@/components/FeedbackForms";
 import FacilitatorGuide, { PinLink } from "@/components/FacilitatorGuide";
 import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
+import { MemoBox, MemoEditor } from "@/components/Memo";
 import NextMeeting from "@/components/NextMeeting";
 import NotesPanel from "@/components/NotesPanel";
 import Onboarding from "@/components/Onboarding";
@@ -17,6 +18,7 @@ import {
   getContent,
   getFacilitatorFeedback,
   getInbox,
+  getMemo,
   getNote,
   getReadingLogs,
   getReportWeeks,
@@ -93,6 +95,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       : false;
   const doc = cohort?.sessionDoc || settings["Shared doc"];
 
+  const memo = cohort ? await getMemo(cohort.id, week) : { text: "", author: "" };
   const [logs, note] = isAdmin
     ? [[], { notes: "", guide: "" }]
     : await Promise.all([getReadingLogs(viewer.person.id), getNote(viewer.person.id, week)]);
@@ -192,6 +195,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <>
             <WeekHeading week={weekInfo} />
             <Goals week={weekInfo} />
+            <MemoBox text={memo.text} author={memo.author} />
             <Readings key={week} readings={readings} logs={logs} editable />
           </>
         ) : (
@@ -200,6 +204,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             readings={readings}
             logs={logs}
             personalGuide={note.guide}
+            memo={memo.text}
             editable={!isAdmin}
             cohort={cohort}
             members={members}
@@ -246,7 +251,7 @@ function WeekHeading({ week, note }: { week: Week; note?: string }) {
 function Goals({ week }: { week: Week }) {
   if (!week.goals.trim()) return null;
   return (
-    <div className="mb-6 px-1 text-text-secondary">
+    <div className="mb-6 px-1 text-text">
       <Markdown>{week.goals}</Markdown>
     </div>
   );
@@ -257,6 +262,7 @@ async function FacilitatorWeek({
   readings,
   logs,
   personalGuide,
+  memo,
   editable,
   cohort,
   members,
@@ -270,6 +276,7 @@ async function FacilitatorWeek({
   readings: Reading[];
   logs: ReadingLog[];
   personalGuide: string;
+  memo: string;
   editable: boolean;
   cohort: Cohort | null;
   members: Fellow[];
@@ -300,6 +307,11 @@ async function FacilitatorWeek({
             <PinLink {...pinFor("readings")} />
           </div>
           <Goals week={week} />
+          {cohort && editable ? (
+            <MemoEditor key={`${cohort.id}:${week.number}`} cohortId={cohort.id} week={week.number} initial={memo} />
+          ) : (
+            <MemoBox text={memo} author="" />
+          )}
           <Readings key={week.number} readings={readings} logs={logs} editable={editable} />
         </section>
       );
