@@ -34,7 +34,20 @@ export type Fellow = Person & {
 
 export type Account = { id: string; email: string; role: Role; personId: string; hash: string; dismissed: string[] };
 
-export type Week = { id: string; number: number; title: string; published: boolean; goals: string; prompts: string; guide: string };
+export type Week = {
+  id: string;
+  number: number;
+  title: string;
+  published: boolean;
+  goals: string;
+  prompts: string;
+  guide: string;
+  // What fellows and facilitators see: a copy of the week and its readings
+  // taken when an admin last pressed Publish. The fields above are the draft.
+  live: LiveWeek | null;
+  publishedAt: string;
+};
+export type LiveWeek = { title: string; goals: string; guide: string; readings: Reading[] };
 // `partOf` is the reading this one belongs to (e.g. one video in a series),
 // or "" for a reading of its own.
 export type Reading = { id: string; week: number; title: string; url: string; section: string; time: string; note: string; partOf: string };
@@ -169,6 +182,8 @@ export const getContent = cache(async () => {
       goals: str(r.fields[F.weeks.goals]),
       prompts: str(r.fields[F.weeks.prompts]),
       guide: str(r.fields[F.weeks.guide]),
+      live: parseLive(str(r.fields[F.weeks.live])),
+      publishedAt: str(r.fields[F.weeks.publishedAt]),
     });
   }
   const readings = readingRows
@@ -188,8 +203,46 @@ export const getContent = cache(async () => {
     .filter(({ reading }) => reading.week >= 0 && reading.title)
     .sort((a, b) => a.order - b.order)
     .map(({ reading }) => reading);
-  return { weeks: weeks.sort((a, b) => a.number - b.number), readings };
+  return { weeks: weeks.sort((a, b) => a.number - b.number), readings: sortReadings(readings) };
 });
+
+function parseLive(text: string): LiveWeek | null {
+  if (!text) return null;
+  try {
+    const v = JSON.parse(text);
+    return v && Array.isArray(v.readings) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+// Core, Recommended and Extra come first in that order; any other section
+// follows in the order it first appears. Within a section, the set order.
+const SECTION_ORDER = ["Core", "Recommended", "Extra"];
+export function sortReadings(readings: Reading[]) {
+  const firstSeen = new Map<string, number>();
+  readings.forEach((r, i) => firstSeen.has(r.section) || firstSeen.set(r.section, i));
+  const rank = (s: string) => (SECTION_ORDER.includes(s) ? SECTION_ORDER.indexOf(s) : SECTION_ORDER.length + (firstSeen.get(s) ?? 0));
+  return readings.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r.section) - rank(b.r.section) || a.i - b.i).map(({ r }) => r);
+}
+
+// The weeks and readings as fellows and facilitators see them: each week's
+// published copy. Facilitators also get weeks that haven't been published
+// yet, from the draft, so they can prepare; `draft` marks those.
+export function liveContent(content: Awaited<ReturnType<typeof getContent>>, includeUnpublished: boolean) {
+  const weeks: (Week & { draft: boolean })[] = [];
+  const readings: Reading[] = [];
+  for (const w of content.weeks) {
+    if (w.live) {
+      weeks.push({ ...w, title: w.live.title, goals: w.live.goals, guide: w.live.guide, draft: false });
+      readings.push(...w.live.readings.map((r) => ({ ...r, week: w.number })));
+    } else if (includeUnpublished) {
+      weeks.push({ ...w, draft: true });
+      readings.push(...content.readings.filter((r) => r.week === w.number));
+    }
+  }
+  return { weeks, readings };
+}
 
 export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {
   const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url], cache: { revalidate: 60, tags: ["settings"] } });

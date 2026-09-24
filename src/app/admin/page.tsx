@@ -6,7 +6,7 @@ import AdminFeedback from "@/components/admin/Feedback";
 import AdminLinks from "@/components/admin/Links";
 import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
-import { getAccounts, getContent, getFeedback, getReminders, getRoster, getSettings, getViewer, getVisits, type Cohort, type Fellow } from "@/lib/data";
+import { getAccounts, getContent, getFeedback, getReminders, getRoster, getSettings, getViewer, getVisits, liveContent, type Cohort, type Fellow } from "@/lib/data";
 import { ATTENDANCE_FIELDS, SETTINGS, type AttendanceStatus } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -49,7 +49,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <AdminFeedback
         {...feedback}
         cohorts={roster.cohorts.map((c) => ({ id: c.id, name: c.label }))}
-        readings={content.readings.map((r) => ({ id: r.id, title: r.title, week: r.week }))}
+        readings={[...new Map([...liveContent(content, true).readings, ...content.readings].map((r) => [r.id, { id: r.id, title: r.title, week: r.week }])).values()]}
       />
     );
   } else if (tab === "content") {

@@ -26,6 +26,7 @@ import {
   getSettings,
   getViewer,
   getVisits,
+  liveContent,
   type Cohort,
   type Fellow,
   type Reading,
@@ -55,9 +56,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const isFellow = viewer.account.role === "fellow";
   const [content, roster, settings, inbox] = await Promise.all([getContent(), getRoster(), getSettings(), getInbox(viewer)]);
 
-  // Fellows see published weeks; facilitators see every week that exists,
-  // so they can prepare before a week goes out.
-  const visible = content.weeks.filter((w) => w.published || !isFellow);
+  // Everyone sees each week as last published. Facilitators also see weeks
+  // not yet published, from the draft, so they can prepare.
+  const live = liveContent(content, !isFellow);
+  const visible = live.weeks;
   const available = visible.map((w) => w.number);
 
   const cohort = isFellow
@@ -66,7 +68,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const current = cohort?.currentWeek ?? null;
   const week = pickWeek(params.week, available, current);
   const weekInfo = visible.find((w) => w.number === week);
-  const readings = content.readings.filter((r) => r.week === week);
+  const readings = live.readings.filter((r) => r.week === week);
   let members = cohort
     ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id)).sort((a, b) => a.name.localeCompare(b.name))
     : [];
@@ -186,7 +188,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <Onboarding
             discord={(viewer.person as Fellow).discord}
             survey0Done={(viewer.person as Fellow).survey0Done}
-            readings={week1Progress(content.readings, logs)}
+            readings={week1Progress(live.readings, logs)}
           />
         )}
         {!weekInfo ? (
@@ -272,7 +274,7 @@ async function FacilitatorWeek({
   pin,
   link,
 }: {
-  week: Week;
+  week: Week & { draft: boolean };
   readings: Reading[];
   logs: ReadingLog[];
   personalGuide: string;
@@ -367,7 +369,7 @@ async function FacilitatorWeek({
 
   return (
     <>
-      <WeekHeading week={week} note={week.published ? undefined : "Fellows can't see this week yet. Make it visible from the admin view."} />
+      <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />
       <nav className="mb-5 flex flex-wrap gap-1" aria-label="Week sections">
         {tabs.map(([key, label]) => (
           <Link

@@ -66,6 +66,8 @@ export const F = {
     goals: "fldIpdRhnwhN49o5I",
     prompts: "fldVOLM02bVnDoCfM",
     guide: "fldIypaGc5G7QzZBy",
+    live: "fldycj1X8HH2s2pjr",
+    publishedAt: "fld1g4BQeOjaV37Db",
   },
   readings: {
     title: "fldzmP5nk8RuHuI1w",

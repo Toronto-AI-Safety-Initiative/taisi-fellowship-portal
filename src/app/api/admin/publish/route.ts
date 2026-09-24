@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { fail, int, withViewer } from "@/lib/api";
+import { expire, update } from "@/lib/airtable";
+import { getContent, type LiveWeek } from "@/lib/data";
+import { F, T } from "@/lib/schema";
+
+// Publish: copy a week's draft text and readings into its Live field, which
+// is what fellows and facilitators see. Unpublish: clear it, hiding the week
+// from fellows. Nothing changes on anyone's dashboard until one of these.
+export const POST = withViewer(
+  async (_viewer, body) => {
+    const number = int(body.week, 0, 6);
+    if (number === null) return fail(400, "Unknown week.");
+    const content = await getContent();
+    const week = content.weeks.find((w) => w.number === number);
+    if (!week) return fail(404, "Save the week before publishing it.");
+
+    if (body.action === "unpublish") {
+      await update(T.weeks, [{ id: week.id, fields: { [F.weeks.live]: "", [F.weeks.published]: false } }]);
+    } else {
+      const live: LiveWeek = {
+        title: week.title,
+        goals: week.goals,
+        guide: week.guide,
+        readings: content.readings.filter((r) => r.week === number),
+      };
+      await update(T.weeks, [
+        {
+          id: week.id,
+          fields: { [F.weeks.live]: JSON.stringify(live), [F.weeks.published]: true, [F.weeks.publishedAt]: new Date().toISOString() },
+        },
+      ]);
+    }
+    expire("content");
+    return NextResponse.json({ ok: true });
+  },
+  { role: "admin" },
+);

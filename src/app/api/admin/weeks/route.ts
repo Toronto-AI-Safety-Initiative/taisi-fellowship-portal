@@ -4,15 +4,14 @@ import { create, expire, update } from "@/lib/airtable";
 import { getContent } from "@/lib/data";
 import { F, T } from "@/lib/schema";
 
-// Saves a week's title, goals, prompts and facilitator guide, creating the
-// week's row the first time.
+// Saves a week's draft title, intro and facilitator guide, creating the
+// week's row the first time. Fellows see it once an admin publishes.
 export const PUT = withViewer(
   async (_viewer, body) => {
     const number = int(body.number, 0, 6);
     if (number === null) return fail(400, "Unknown week.");
     const fields = {
       [F.weeks.title]: text(body.title, 200).trim(),
-      [F.weeks.published]: body.published === true,
       [F.weeks.goals]: text(body.goals, 50000),
       [F.weeks.guide]: text(body.guide, 100000),
     };

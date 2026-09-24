@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fail, int, withViewer } from "@/lib/api";
 import { isRecordId, upsert } from "@/lib/airtable";
-import { getContent } from "@/lib/data";
+import { getContent, liveContent } from "@/lib/data";
 import { F, T } from "@/lib/schema";
 
 // Saves a fellow's or facilitator's rating, time and done state for one
@@ -12,7 +12,9 @@ export const PUT = withViewer(async (viewer, body) => {
   if (role === "admin") return fail(403, "Admins don't log readings.");
   const readingId = body.reading;
   if (!isRecordId(readingId)) return fail(400, "Unknown reading.");
-  const reading = (await getContent()).readings.find((r) => r.id === readingId);
+  // A reading can be live, in the draft, or both.
+  const content = await getContent();
+  const reading = [...liveContent(content, true).readings, ...content.readings].find((r) => r.id === readingId);
   if (!reading) return fail(404, "That reading is no longer listed.");
 
   const rating = body.rating === null ? null : int(body.rating, 1, 5);

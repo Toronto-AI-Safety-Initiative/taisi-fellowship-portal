@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { fail, int, link, text, withViewer } from "@/lib/api";
 import { create, expire, isRecordId, remove, update } from "@/lib/airtable";
 import { getContent } from "@/lib/data";
+import { pageInfo } from "@/lib/metadata";
 import { F, T } from "@/lib/schema";
 
 function readingFields(body: Record<string, unknown>) {
@@ -20,13 +21,22 @@ function readingFields(body: Record<string, unknown>) {
   };
 }
 
-// Adds a reading to the end of a week, creating the week if it's new.
+// Looking pages up can take a few seconds each.
+export const maxDuration = 60;
+
+// Adds readings from pasted links: one per line, each looked up for its
+// title and reading time. A note and a "part of" apply when adding a single
+// link. New readings go to the end of their section. The week is created if
+// it's new. Nothing is published until an admin presses Publish.
 export const POST = withViewer(
   async (_viewer, body) => {
     const number = int(body.week, 0, 6);
     if (number === null) return fail(400, "Unknown week.");
-    const fields = readingFields(body);
-    if (typeof fields === "string") return fail(400, fields);
+    const urls = [...new Set(text(body.links, 20000).split(/\s+/).map((l) => link(l)).filter((u): u is string => !!u))];
+    if (!urls.length) return fail(400, "Paste at least one full https:// link.");
+    if (urls.length > 30) return fail(400, "Add up to 30 links at a time.");
+    const section = text(body.section, 100).trim() || "Core";
+    const single = urls.length === 1;
 
     const content = await getContent();
     let weekId = content.weeks.find((w) => w.number === number)?.id;
@@ -34,10 +44,28 @@ export const POST = withViewer(
       const [row] = await create(T.weeks, [{ [F.weeks.number]: number, [F.weeks.name]: `Week ${number}` }]);
       weekId = row.id;
     }
-    const order = content.readings.filter((r) => r.week === number).length + 1;
-    await create(T.readings, [{ ...fields, [F.readings.week]: [weekId], [F.readings.order]: order }], { typecast: true });
+    const start = content.readings.filter((r) => r.week === number).length;
+
+    // Look pages up a few at a time.
+    const infos: Awaited<ReturnType<typeof pageInfo>>[] = [];
+    for (let i = 0; i < urls.length; i += 5) infos.push(...(await Promise.all(urls.slice(i, i + 5).map(pageInfo))));
+
+    const rows = await create(
+      T.readings,
+      urls.map((url, i) => ({
+        [F.readings.title]: infos[i].title || new URL(url).hostname.replace(/^www\./, ""),
+        [F.readings.url]: url,
+        [F.readings.time]: infos[i].time,
+        [F.readings.section]: section,
+        [F.readings.note]: single ? text(body.note, 5000) : "",
+        [F.readings.partOf]: single && isRecordId(body.partOf) ? [body.partOf] : [],
+        [F.readings.week]: [weekId],
+        [F.readings.order]: start + i + 1,
+      })),
+      { typecast: true },
+    );
     expire("content");
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ added: rows.length, missing: infos.filter((x) => !x.title || !x.time).length });
   },
   { role: "admin" },
 );

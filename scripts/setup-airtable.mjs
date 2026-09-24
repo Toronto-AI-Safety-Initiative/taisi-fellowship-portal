@@ -38,7 +38,7 @@ const key = text("Key", "Set by the portal to find this row again. Do not edit."
 const TABLES = [
   {
     name: "Weeks",
-    description: "One row per week of the curriculum. The portal only shows weeks marked Published.",
+    description: "One row per week of the curriculum. Edits here are a draft; the admin view's Publish button copies the week and its readings into Live, which is what fellows see.",
     fields: [
       text("Name", 'Shown as the tab label, e.g. "Week 1".'),
       num("Number", "0 to 6. Matches the cohort's Current Week."),
@@ -47,6 +47,8 @@ const TABLES = [
       rich("Goals", "Shown above the readings. Markdown."),
       rich("Reflection prompts", "Optional prompts shown beside the reflections table. Markdown."),
       rich("Facilitator guide", "Only facilitators see this. Markdown."),
+      long("Live", "The published version fellows and facilitators see, written by the admin view's Publish button. Don't edit by hand."),
+      { name: "Published at", type: "dateTime", options: { dateFormat: { name: "iso" }, timeFormat: { name: "24hour" }, timeZone: "America/Toronto" } },
     ],
   },
   {
