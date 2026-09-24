@@ -16,6 +16,7 @@ export type PlannerFacilitator = { id: string; name: string; preferences: string
 type Fit = "fit" | "miss" | "none" | null;
 type Start = { day: number; start: number };
 const POOL = "pool";
+const COHORT_DRAG = "application/x-taisi-cohort";
 const SIZES = [6, 8, 10, 12, 14, 16];
 
 const lengthLabel = (m: number) => (m % 60 ? `${Math.floor(m / 60)}.5 hr` : `${m / 60} hr`);
@@ -43,6 +44,7 @@ export default function Planner({
 }) {
   const [plan, setPlan] = useState(initial);
   const [query, setQuery] = useState("");
+  const [trackFilter, setTrackFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [over, setOver] = useState("");
   const [confirming, setConfirming] = useState<"" | "submit" | "reset" | "suggest">("");
@@ -178,17 +180,36 @@ export default function Planner({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [viewing]);
-  const toggle = (id: string) => {
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-    // A second click on the same fellow closes their panel.
-    setViewing((v) => (v === id ? "" : id));
+  // A click selects one fellow and shows their background; clicking them
+  // again lets go. Shift-click adds or removes fellows, to move several.
+  const toggle = (id: string, shift: boolean) => {
+    if (shift) {
+      const adding = !selected.includes(id);
+      setSelected((s) => (adding ? [...s, id] : s.filter((x) => x !== id)));
+      if (adding) setViewing(id);
+      return;
+    }
+    const again = selected.length === 1 && selected[0] === id;
+    setSelected(again ? [] : [id]);
+    setViewing(again ? "" : id);
   };
   const drop = (to: string) => (e: React.DragEvent) => {
     e.preventDefault();
     setOver("");
+    const tile = e.dataTransfer.getData(COHORT_DRAG);
+    if (tile) return to !== POOL && reorder(tile, to);
     const id = e.dataTransfer.getData("text/plain");
     if (byId.has(id)) move(selected.includes(id) ? selected : [id], to);
   };
+  // Dragging a cohort tile onto another puts it in that one's place.
+  const reorder = (from: string, to: string) =>
+    setPlan((p) => {
+      const moving = p.groups.find((g) => g.key === from);
+      if (!moving || from === to) return p;
+      const rest = p.groups.filter((g) => g.key !== from);
+      const at = rest.findIndex((g) => g.key === to);
+      return { ...p, groups: [...rest.slice(0, at), moving, ...rest.slice(at)] };
+    });
   const dropTarget = (to: string) => ({
     onDragOver: (e: React.DragEvent) => {
       e.preventDefault();
@@ -237,7 +258,8 @@ export default function Planner({
   }
 
   const q = query.trim().toLowerCase();
-  const matches = (f: PlannerFellow) => !q || [f.name, f.major, f.track, f.year].some((s) => s.toLowerCase().includes(q));
+  const matches = (f: PlannerFellow) =>
+    (!q || [f.name, f.major, f.track, f.year].some((s) => s.toLowerCase().includes(q))) && (!trackFilter.length || trackFilter.includes(f.track));
   const pool = plan.pool
     .map((id) => byId.get(id)!)
     .filter((f) => f && matches(f))
@@ -307,10 +329,29 @@ export default function Planner({
         >
           <div className="flex items-baseline justify-between gap-2 px-1">
             <h3 className="text-[16px] font-semibold">Not in a cohort</h3>
-            <span className="text-[13px] text-muted tabular-nums">{plan.pool.length}</span>
+            <span className="text-[13px] text-muted tabular-nums">{pool.length === plan.pool.length ? plan.pool.length : `${pool.length} of ${plan.pool.length}`}</span>
           </div>
           <input type="search" className="field mt-2 px-3 py-1.5 text-[13.5px]" placeholder="Name, major, track or year" aria-label="Filter fellows" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {selected.length > 0 && plan.pool.some((id) => !selected.includes(id)) && (
+          {tracks.length > 1 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1" role="group" aria-label="Show only a track">
+              {tracks.map((t) => {
+                const on = trackFilter.includes(t);
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={on}
+                    title={t}
+                    onClick={() => setTrackFilter((list) => (on ? list.filter((x) => x !== t) : [...list, t]))}
+                    className={`border px-2.5 py-0.5 text-[12.5px] font-semibold ${on ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+                  >
+                    {trackShort(t)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {selected.length > 1 && plan.pool.some((id) => !selected.includes(id)) && (
             <button type="button" className="mt-2 text-left text-[13px] font-semibold text-accent" onClick={() => move(selected, POOL)}>
               Move {selected.length} selected here
             </button>
@@ -318,7 +359,7 @@ export default function Planner({
           <ul className="mt-2 min-h-16 space-y-1.5">
             {pool.map((f) => (
               <li key={f.id}>
-                <FellowTile fellow={f} fit={fitPool(f)} selected={selected.includes(f.id)} onToggle={() => toggle(f.id)} />
+                <FellowTile fellow={f} fit={fitPool(f)} selected={selected.includes(f.id)} onToggle={(shift) => toggle(f.id, shift)} />
               </li>
             ))}
             {pool.length === 0 && <li className="px-1 py-2 text-[13px] text-muted">{plan.pool.length ? "No one matches." : "Everyone is in a cohort."}</li>}
@@ -483,7 +524,7 @@ function FellowTile({
   fit: Fit;
   otherTrack?: boolean;
   selected: boolean;
-  onToggle: () => void;
+  onToggle: (shift: boolean) => void;
   pinned?: boolean;
   onPin?: () => void;
 }) {
@@ -494,7 +535,7 @@ function FellowTile({
       type="button"
       draggable
       onDragStart={(e) => e.dataTransfer.setData("text/plain", fellow.id)}
-      onClick={onToggle}
+      onClick={(e) => onToggle(e.shiftKey)}
       aria-pressed={selected}
       title={fellow.timetable || "No availability given"}
       className={`block w-full cursor-grab rounded-[10px] border px-2.5 py-1.5 text-left active:cursor-grabbing ${onPin ? "pr-7" : ""} ${fit ? FIT_STYLE[fit] : "border-line bg-card"} ${
@@ -575,7 +616,7 @@ function GroupTile({
   selected: string[];
   over: boolean;
   dropTarget: React.HTMLAttributes<HTMLElement>;
-  onToggle: (id: string) => void;
+  onToggle: (id: string, shift: boolean) => void;
   onMoveHere: () => void;
   onChange: (change: Partial<PlanGroup>) => void;
   onRemove: () => void;
@@ -614,7 +655,21 @@ function GroupTile({
     >
       <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h3 className="mr-auto text-[16px] font-semibold">{name}</h3>
+        <h3 className="mr-auto flex items-center gap-1.5 text-[16px] font-semibold">
+          <span
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(COHORT_DRAG, group.key);
+              e.dataTransfer.effectAllowed = "move";
+            }}
+            title="Drag to move this cohort"
+            aria-hidden
+            className="cursor-grab px-0.5 text-[15px] leading-none text-muted/70 hover:text-accent active:cursor-grabbing"
+          >
+            ⠿
+          </span>
+          {name}
+        </h3>
         {tracks.length > 1 && (
           <div className="flex rounded-full border border-line" role="radiogroup" aria-label={`Track for ${name}`}>
             {tracks.map((t) => {
@@ -717,7 +772,7 @@ function GroupTile({
         </div>
       )}
 
-      {selected.length > 0 && !selected.every((id) => group.fellowIds.includes(id)) && (
+      {selected.length > 1 && !selected.every((id) => group.fellowIds.includes(id)) && (
         <button type="button" className="mt-3 text-left text-[13px] font-semibold text-accent" onClick={onMoveHere}>
           Move {selected.length} selected here
         </button>
@@ -730,7 +785,7 @@ function GroupTile({
               fit={fitIn(f)}
               otherTrack={!!group.track && !!f.track && f.track !== group.track}
               selected={selected.includes(f.id)}
-              onToggle={() => onToggle(f.id)}
+              onToggle={(shift) => onToggle(f.id, shift)}
               pinned={group.pinnedIds.includes(f.id)}
               onPin={() => onPinFellow(f.id)}
             />

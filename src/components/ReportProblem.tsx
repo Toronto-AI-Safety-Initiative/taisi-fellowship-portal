@@ -42,12 +42,12 @@ export default function ReportProblem() {
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
           <path d="M3 1.5v13M3 2.5h9l-2 3 2 3H3" fill="none" stroke="currentColor" strokeWidth="1.6" />
         </svg>
-        Report a problem
+        App feedback
       </button>
       <Sheet
         open={open}
         onClose={close}
-        title="Report a problem"
+        title="App feedback"
       >
         {state === "sent" ? (
           <div>

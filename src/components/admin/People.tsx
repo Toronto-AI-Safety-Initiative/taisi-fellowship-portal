@@ -104,6 +104,7 @@ export default function People({
             <div className="flex flex-wrap items-center gap-3">
               <Chips size="sm" options={["cohorts", "list"] as const} value={layout} onChange={setLayout} format={(l) => (l === "cohorts" ? "By cohort" : "One list")} />
               <div className="flex items-center gap-2" role="group" aria-label="Show only">
+                {filters.length > 0 && <span className="text-[13px] text-text-secondary tabular-nums">{everyone.filter(keep).length} shown</span>}
                 {filters.length > 0 && (
                   <button type="button" className="text-[12.5px] font-semibold text-muted hover:text-accent" onClick={() => setFilters([])}>
                     Clear
