@@ -13,7 +13,7 @@ Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
 ## Commands
 
 - `npm run dev` / `npm run build` (build is the type check; no tests)
-- `.env.local` needs `AIRTABLE_PAT` and `SESSION_SECRET` (see `.env.example`). The PAT lives at `~/.claude/taisi-secrets.env`. Without `RESEND_API_KEY`, sign-up links are printed to the dev server log instead of emailed.
+- `.env.local` needs `AIRTABLE_PAT` and `SESSION_SECRET` (see `.env.example`). The PAT lives at `~/.claude/taisi-secrets.env`. Without `SMTP_USER`/`SMTP_PASS` (a Zoho mailbox and its app password), sign-up links are printed to the dev server log instead of emailed.
 - `node scripts/setup-airtable.mjs` creates the portal's tables and fields in a base (idempotent). Use it when cloning the base for a new term, then update the IDs in `src/lib/schema.ts`.
 
 ## How it fits together
@@ -52,5 +52,5 @@ Warm paper background (`paper`) with softly rounded panels (`.card`), fields and
 
 - Code: private repo `Y0sya/taisi-fellowship-portal`. Hosting: Vercel project `taisi-fellowship-portal` in "Yosya's projects", at https://taisi-fellowship-portal.vercel.app and `fellowship.taisi.ca` (DNS at Squarespace: a CNAME for `fellowship` and a TXT for `_vercel`).
 - Until Vercel's GitHub app is connected to the repo, deploy with `npx vercel deploy --prod` from this folder (`.vercelignore` keeps the PDFs, zip and env files out of the upload).
-- Production env vars: `AIRTABLE_PAT`, `AIRTABLE_BASE_ID`, `SESSION_SECRET`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `GITHUB_REPO`. Without `RESEND_API_KEY` the live site tells people sign-up email isn't working rather than pretending it sent. "Report a problem" also needs `GITHUB_TOKEN`.
+- Production env vars: `AIRTABLE_PAT`, `AIRTABLE_BASE_ID`, `SESSION_SECRET`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `GITHUB_REPO`, and for email `SMTP_USER`/`SMTP_PASS` (Zoho; host `smtp.zoho.com`, port 465). Without them the live site tells people sign-up email isn't working rather than pretending it sent. "Report a problem" also needs `GITHUB_TOKEN`.
 - New cohorts: content (weeks, readings, guides, links) lives in Airtable and is edited from the admin view, so reusing the site means a new base (run `scripts/setup-airtable.mjs`, then update the IDs in `src/lib/schema.ts`) or clearing this one's roster and content.
