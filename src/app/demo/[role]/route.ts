@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { PREVIEW_COOKIE, isAdminSignedIn, localDemo } from "@/lib/data";
+
+// /demo/fellow and /demo/facilitator: a signed-in admin sees the portal as a
+// stand-in fellow or facilitator, from the admin Preview tab. /demo/exit
+// goes back. On a local dev server with PORTAL_DEMO=1 these work without
+// signing in, and /demo/admin opens the admin view.
+export async function GET(request: Request, { params }: { params: Promise<{ role: string }> }) {
+  const { role } = await params;
+  const allowed = localDemo() || (await isAdminSignedIn());
+  if (role === "exit") {
+    const response = NextResponse.redirect(new URL(allowed ? "/admin" : "/login", request.url));
+    response.cookies.delete(PREVIEW_COOKIE);
+    return response;
+  }
+  const roles = localDemo() ? ["fellow", "facilitator", "admin"] : ["fellow", "facilitator"];
+  if (!allowed || !roles.includes(role)) return new NextResponse("Not found", { status: 404 });
+  const response = NextResponse.redirect(new URL("/", request.url));
+  response.cookies.set(PREVIEW_COOKIE, role, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+  return response;
+}

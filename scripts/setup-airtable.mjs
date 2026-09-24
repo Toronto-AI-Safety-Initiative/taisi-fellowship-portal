@@ -1,0 +1,201 @@
+// Creates the tables and fields the portal needs in the fellowship base.
+// Safe to run more than once: anything that already exists is left alone.
+//
+//   AIRTABLE_PAT=... node scripts/setup-airtable.mjs [baseId]
+//
+// Computed fields (lookups, rollups, formulas, last-modified times) cannot be
+// created through the public Meta API, so this script only prints them at the
+// end. Add those by hand in Airtable, or ask Claude to add them over the
+// Airtable connector.
+
+const PAT = process.env.AIRTABLE_PAT;
+const BASE = process.argv[2] || process.env.AIRTABLE_BASE_ID || "app16GwTflH97nQy5";
+if (!PAT) throw new Error("Set AIRTABLE_PAT");
+
+const api = async (path, init = {}) => {
+  const res = await fetch(`https://api.airtable.com/v0/meta/bases/${BASE}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${PAT}`, "Content-Type": "application/json" },
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`${init.method || "GET"} ${path}: ${JSON.stringify(body)}`);
+  return body;
+};
+
+const text = (name, description) => ({ name, type: "singleLineText", ...(description && { description }) });
+const long = (name) => ({ name, type: "multilineText" });
+const rich = (name, description) => ({ name, type: "richText", ...(description && { description }) });
+const num = (name, description) => ({ name, type: "number", options: { precision: 0 }, ...(description && { description }) });
+const email = (name, description) => ({ name, type: "email", ...(description && { description }) });
+const check = (name, description) => ({
+  name, type: "checkbox", options: { icon: "check", color: "greenBright" }, ...(description && { description }),
+});
+const select = (name, choices) => ({ name, type: "singleSelect", options: { choices: choices.map((c) => ({ name: c })) } });
+const link = (name, tableName) => ({ name, type: "multipleRecordLinks", link: tableName });
+const key = text("Key", "Set by the portal to find this row again. Do not edit.");
+
+// Order matters: a table must exist before another links to it.
+const TABLES = [
+  {
+    name: "Weeks",
+    description: "One row per week of the curriculum. The portal only shows weeks marked Published.",
+    fields: [
+      text("Name", 'Shown as the tab label, e.g. "Week 1".'),
+      num("Number", "0 to 6. Matches the cohort's Current Week."),
+      text("Title", 'Short theme for the week, e.g. "AI progress".'),
+      check("Published", "Tick to show this week's readings to fellows."),
+      rich("Goals", "Shown above the readings. Markdown."),
+      rich("Reflection prompts", "Optional prompts shown beside the reflections table. Markdown."),
+      rich("Facilitator guide", "Only facilitators see this. Markdown."),
+    ],
+  },
+  {
+    name: "Readings",
+    description: "Readings shown in the portal, grouped by Section in Order.",
+    fields: [
+      text("Title"),
+      link("Week", "Weeks"),
+      { name: "URL", type: "url" },
+      select("Section", ["Core", "Recommended", "Extra", "Algorithmic progress", "Takeoff modelling"]),
+      text("Time", 'Estimated reading time as shown to fellows, e.g. "13 min".'),
+      rich("Note", "Optional line under the title. Markdown, so it can hold extra links."),
+      num("Order", "Sort order within the week."),
+      long("Parts", 'Optional. One per line as "Title | link", shown as a list under the reading (e.g. the videos in a playlist).'),
+    ],
+  },
+  {
+    name: "Portal Accounts",
+    description:
+      "Created by the portal when someone sets their password. Delete a row to let that person set up their account again.",
+    fields: [
+      email("Email", "The address they sign in with."),
+      select("Role", ["Fellow", "Facilitator", "Admin"]),
+      link("Fellow", "Fellows"),
+      link("Facilitator", "Facilitators"),
+      text("Password hash", "scrypt hash. Never shown anywhere."),
+      long("Dismissed reminders"),
+      { name: "Last sign-in", type: "dateTime", options: { dateFormat: { name: "iso" }, timeFormat: { name: "24hour" }, timeZone: "America/Toronto" } },
+    ],
+  },
+  {
+    name: "Reading Logs",
+    description: "A fellow's or facilitator's rating, time taken and done state for one reading. Written by the portal.",
+    fields: [
+      text("Name"),
+      key,
+      link("Fellow", "Fellows"),
+      link("Reading", "Readings"),
+      link("Facilitator", "Facilitators"),
+      { name: "Rating", type: "rating", options: { icon: "star", max: 5, color: "yellowBright" } },
+      num("Minutes", "How long the reading took them."),
+      check("Done", "They marked the reading as completed."),
+    ],
+  },
+  {
+    name: "Notes",
+    description: "Each person's private notes for a week, from the notes panel in the portal.",
+    fields: [
+      text("Name"),
+      key,
+      link("Fellow", "Fellows"),
+      link("Facilitator", "Facilitators"),
+      num("Week"),
+      long("Notes"),
+      long("Personal guide", "Facilitators only: their own edited copy of the week's facilitator guide (Markdown). Empty means they see the original."),
+    ],
+  },
+  {
+    name: "Reminders",
+    description: "Messages shown in the portal's inbox until each person marks them done. Written from the admin Inbox tab.",
+    fields: [
+      text("Title"),
+      long("Message"),
+      { name: "Link", type: "url" },
+      select("Audience", ["Everyone", "Fellows", "Facilitators"]),
+      link("Cohort", "Cohorts"),
+    ],
+  },
+  {
+    name: "Portal Settings",
+    description: "Links behind the portal's buttons. Edited from the admin view. A feedback link left empty uses the portal's built-in form.",
+    fields: [text("Setting"), { name: "URL", type: "url" }],
+  },
+  {
+    name: "Cohort Visits",
+    description:
+      "A fellow who sat in on another cohort's session. Their own Week N attendance reads \"Attended different cohort\"; this row says which cohort.",
+    fields: [text("Name"), key, link("Fellow", "Fellows"), link("Cohort", "Cohorts"), num("Week"), text("Added by")],
+  },
+];
+
+const ATTENDANCE = ["Fully present", "Left early", "Absent with warning", "Absent without warning", "Attended different cohort"];
+
+// Fields added to tables that already exist. Attendance lives on Fellows as
+// one column per week, which is what the facilitator screen writes to.
+const EXTRA_FIELDS = {
+  Fellows: [
+    email("Email", "Used to match the fellow when they set up their portal account."),
+    link("Cohort", "Cohorts"),
+    link("Applicant", "Applicants"),
+    ...[1, 2, 3, 4, 5, 6].map((n) => select(`Week ${n} attendance`, ATTENDANCE)),
+    { name: "Feedback given", type: "multipleSelects", options: { choices: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Week ${n}` })) }, description: "Weeks they sent session feedback. Only marks that they did; the feedback itself isn't linked to them." },
+  ],
+  Cohorts: [
+    select("Meeting day", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
+    text("Start time", '24-hour, e.g. "18:00".'),
+    text("End time", '24-hour, e.g. "20:00".'),
+  ],
+  "participant feedback form": [link("Cohort", "Cohorts")],
+  // Survey 0 is filled in from the fellow's onboarding checklist; the link
+  // is how the portal knows they've done it.
+  "survey 0": [link("Fellow", "Fellows")],
+};
+
+const COMPUTED = `
+Computed fields to add by hand (the Meta API cannot create these):
+  Fellows.Application primary email  rollup  Applicant -> Primary email address, ARRAYJOIN(values, ",")
+  Reading Logs.Updated            last modified time
+`;
+
+const schema = await api("/tables");
+const byName = new Map(schema.tables.map((t) => [t.name, t]));
+const resolve = (field) => {
+  if (!field.link) return field;
+  const target = byName.get(field.link);
+  if (!target) throw new Error(`Link target ${field.link} missing`);
+  const { link: _, ...rest } = field;
+  return { ...rest, options: { linkedTableId: target.id } };
+};
+
+async function ensureFields(table, fields) {
+  const have = new Set(table.fields.map((f) => f.name.toLowerCase()));
+  for (const field of fields) {
+    if (have.has(field.name.toLowerCase())) continue;
+    const created = await api(`/tables/${table.id}/fields`, { method: "POST", body: JSON.stringify(resolve(field)) });
+    table.fields.push(created);
+    console.log(`  + ${table.name}.${field.name}`);
+  }
+}
+
+for (const spec of TABLES) {
+  let table = byName.get(spec.name);
+  if (!table) {
+    // Create with the primary field alone, then add the rest, so links can
+    // point back at tables created earlier in this same run.
+    table = await api("/tables", {
+      method: "POST",
+      body: JSON.stringify({ name: spec.name, description: spec.description, fields: [spec.fields[0]] }),
+    });
+    byName.set(spec.name, table);
+    console.log(`Created table ${spec.name} (${table.id})`);
+  }
+  await ensureFields(table, spec.fields.slice(1));
+}
+
+for (const [name, fields] of Object.entries(EXTRA_FIELDS)) {
+  const table = byName.get(name);
+  if (!table) throw new Error(`Expected table ${name}`);
+  await ensureFields(table, fields);
+}
+
+console.log(COMPUTED);

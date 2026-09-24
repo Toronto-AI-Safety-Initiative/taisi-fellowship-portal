@@ -1,0 +1,464 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { cache } from "react";
+import { choice, formulaString, ids, list, num, str } from "./airtable";
+import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
+import { ATTENDANCE_FIELDS, F, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
+
+export type Cohort = {
+  id: string;
+  label: string;
+  groupName: string;
+  facilitatorIds: string[];
+  facilitatorNames: string[];
+  currentWeek: number | null;
+  location: string;
+  format: string;
+  sessionDoc: string;
+  meeting: Meeting;
+};
+
+// When a cohort meets, for "next meeting" in the top bar. Times are 24-hour
+// "HH:MM" in Toronto; dates are "YYYY-MM-DD".
+export type Meeting = { day: string; start: string; end: string; first: string; last: string };
+
+export type Person = { id: string; role: Role; name: string; emails: string[]; cohortIds: string[] };
+export type Fellow = Person & {
+  email: string;
+  discord: string;
+  survey0Done: boolean;
+  timetable: string;
+  feedbackWeeks: number[];
+  attendance: Record<number, AttendanceStatus | "">;
+};
+
+export type Account = { id: string; email: string; role: Role; personId: string; hash: string; dismissed: string[] };
+
+export type Week = { id: string; number: number; title: string; published: boolean; goals: string; prompts: string; guide: string };
+export type ReadingPart = { title: string; url: string };
+export type Reading = { id: string; week: number; title: string; url: string; section: string; time: string; note: string; parts: ReadingPart[] };
+
+// "Title | link" per line, as typed in Airtable or the admin editor.
+export const parseParts = (text: string): ReadingPart[] =>
+  text
+    .split("\n")
+    .map((line) => {
+      const i = line.lastIndexOf("|");
+      return i < 0 ? { title: line.trim(), url: "" } : { title: line.slice(0, i).trim(), url: line.slice(i + 1).trim() };
+    })
+    .filter((p) => p.title);
+
+export type ReadingLog = { readingId: string; rating: number | null; minutes: number | null; done: boolean };
+export type Visit = { id: string; fellowId: string; cohortId: string; week: number };
+export type Reminder = { id: string; title: string; message: string; link: string; audience: string; cohortId: string; created: string };
+
+const emailsOf = (...values: unknown[]) =>
+  [...new Set(values.flatMap((v) => str(v).split(",")).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+const weekNumbers = (v: unknown) =>
+  (Array.isArray(v) ? v : []).map((x) => /(\d+)/.exec(choice(x))?.[1]).filter(Boolean).map(Number);
+
+// The "Cohort Name" formula joins facilitator, program and group name with
+// dashes, and leaves a trailing dash when the group name is empty.
+const cleanCohortName = (name: string) => name.replace(/(\s*-\s*)+$/, "").replace(/^(\s*-\s*)+/, "").trim();
+
+// Everyone in the program and every cohort. Small enough to load whole, and
+// cached for a minute since organizers edit it by hand in Airtable.
+export const getRoster = cache(async () => {
+  const opts = { cache: { revalidate: 60, tags: ["roster"] } } as const;
+  const [fellowRows, facilitatorRows, cohortRows, applicantRows] = await Promise.all([
+    list(T.fellows, {
+      ...opts,
+      fields: [...Object.values(F.fellows), ...Object.values(ATTENDANCE_FIELDS)],
+    }),
+    list(T.facilitators, { ...opts, fields: Object.values(F.facilitators) }),
+    list(T.cohorts, { ...opts, fields: Object.values(F.cohorts) }),
+    list(T.applicants, { ...opts, fields: Object.values(F.applicants) }),
+  ]);
+  // Both emails on each fellow's application, so either one works at sign-up.
+  const applicationEmails = new Map(
+    applicantRows.map((r) => [r.id, [r.fields[F.applicants.schoolEmail], r.fields[F.applicants.primaryEmail]]]),
+  );
+
+  const fellows: Fellow[] = fellowRows
+    .filter((r) => str(r.fields[F.fellows.name]).trim())
+    .map((r) => ({
+      id: r.id,
+      role: "fellow",
+      name: str(r.fields[F.fellows.name]).trim(),
+      emails: emailsOf(
+        r.fields[F.fellows.email],
+        r.fields[F.fellows.primaryEmail],
+        ...ids(r.fields[F.fellows.applicant]).flatMap((id) => applicationEmails.get(id) ?? []),
+      ),
+      email: str(r.fields[F.fellows.email]).trim(),
+      discord: str(r.fields[F.fellows.discord]).trim(),
+      survey0Done: ids(r.fields[F.fellows.survey0]).length > 0,
+      timetable: str(r.fields[F.fellows.timetable]).trim(),
+      feedbackWeeks: weekNumbers(r.fields[F.fellows.feedbackGiven]),
+      cohortIds: ids(r.fields[F.fellows.cohort]),
+      attendance: Object.fromEntries(
+        Object.entries(ATTENDANCE_FIELDS).map(([week, field]) => [week, choice(r.fields[field]) as AttendanceStatus | ""]),
+      ),
+    }));
+
+  const facilitators: Person[] = facilitatorRows
+    .filter((r) => str(r.fields[F.facilitators.name]).trim())
+    .map((r) => ({
+      id: r.id,
+      role: "facilitator",
+      name: str(r.fields[F.facilitators.name]).trim(),
+      emails: emailsOf(r.fields[F.facilitators.email]),
+      cohortIds: ids(r.fields[F.facilitators.cohorts]),
+    }));
+
+  const facilitatorName = new Map(facilitators.map((f) => [f.id, f.name]));
+  const cohorts: Cohort[] = cohortRows.map((r) => {
+    const facilitatorIds = ids(r.fields[F.cohorts.facilitators]);
+    const week = /(\d+)/.exec(choice(r.fields[F.cohorts.currentWeek]));
+    return {
+      id: r.id,
+      label: cleanCohortName(str(r.fields[F.cohorts.name])) || "Unnamed cohort",
+      groupName: str(r.fields[F.cohorts.groupName]).trim(),
+      facilitatorIds,
+      facilitatorNames: facilitatorIds.map((id) => facilitatorName.get(id)).filter((n): n is string => !!n),
+      currentWeek: week ? Number(week[1]) : null,
+      location: str(r.fields[F.cohorts.location]).trim(),
+      format: choice(r.fields[F.cohorts.format]),
+      sessionDoc: str(r.fields[F.cohorts.sessionDoc]),
+      meeting: {
+        day: choice(r.fields[F.cohorts.meetingDay]),
+        start: str(r.fields[F.cohorts.startTime]).trim(),
+        end: str(r.fields[F.cohorts.endTime]).trim(),
+        first: str(r.fields[F.cohorts.firstMeeting]),
+        last: str(r.fields[F.cohorts.lastMeeting]),
+      },
+    };
+  });
+
+  return { fellows, facilitators, cohorts };
+});
+
+export const getAccounts = cache(async (): Promise<Account[]> => {
+  const rows = await list(T.accounts, {
+    fields: [F.accounts.email, F.accounts.role, F.accounts.fellow, F.accounts.facilitator, F.accounts.passwordHash, F.accounts.dismissed],
+    cache: { revalidate: 300, tags: ["accounts"] },
+  });
+  return rows.flatMap((r) => {
+    const label = choice(r.fields[F.accounts.role]);
+    const role: Role = label === "Admin" ? "admin" : label === "Facilitator" ? "facilitator" : "fellow";
+    const personId = role === "admin" ? "" : ids(r.fields[role === "fellow" ? F.accounts.fellow : F.accounts.facilitator])[0];
+    const email = str(r.fields[F.accounts.email]).trim().toLowerCase();
+    if ((role !== "admin" && !personId) || !email) return [];
+    const dismissed = str(r.fields[F.accounts.dismissed]).split(/\s+/).filter(Boolean);
+    return [{ id: r.id, email, role, personId, hash: str(r.fields[F.accounts.passwordHash]), dismissed }];
+  });
+});
+
+export const getContent = cache(async () => {
+  const opts = { cache: { revalidate: 60, tags: ["content"] } } as const;
+  const [weekRows, readingRows] = await Promise.all([
+    list(T.weeks, { ...opts, fields: Object.values(F.weeks) }),
+    list(T.readings, { ...opts, fields: Object.values(F.readings) }),
+  ]);
+  const weekNumber = new Map<string, number>();
+  const weeks: Week[] = [];
+  for (const r of weekRows) {
+    const n = num(r.fields[F.weeks.number]);
+    if (n === null) continue;
+    weekNumber.set(r.id, n);
+    weeks.push({
+      id: r.id,
+      number: n,
+      title: str(r.fields[F.weeks.title]).trim(),
+      published: r.fields[F.weeks.published] === true,
+      goals: str(r.fields[F.weeks.goals]),
+      prompts: str(r.fields[F.weeks.prompts]),
+      guide: str(r.fields[F.weeks.guide]),
+    });
+  }
+  const readings = readingRows
+    .map((r) => ({
+      reading: {
+        id: r.id,
+        week: weekNumber.get(ids(r.fields[F.readings.week])[0]) ?? -1,
+        title: str(r.fields[F.readings.title]).trim(),
+        url: str(r.fields[F.readings.url]).trim(),
+        section: choice(r.fields[F.readings.section]) || "Readings",
+        time: str(r.fields[F.readings.time]).trim(),
+        note: str(r.fields[F.readings.note]),
+        parts: parseParts(str(r.fields[F.readings.parts])),
+      },
+      order: num(r.fields[F.readings.order]) ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .filter(({ reading }) => reading.week >= 0 && reading.title)
+    .sort((a, b) => a.order - b.order)
+    .map(({ reading }) => reading);
+  return { weeks: weeks.sort((a, b) => a.number - b.number), readings };
+});
+
+export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {
+  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url], cache: { revalidate: 60, tags: ["settings"] } });
+  const found = new Map(rows.map((r) => [str(r.fields[F.settings.name]).trim(), str(r.fields[F.settings.url]).trim()]));
+  return Object.fromEntries(SETTINGS.map((s) => [s.name, found.get(s.name) ?? ""])) as Record<SettingName, string>;
+});
+
+// Someone's own logs are read fresh: only they write them, and they expect
+// to see what they just saved. Keyed by the person's record id, fellow or
+// facilitator.
+export async function getReadingLogs(personId: string): Promise<ReadingLog[]> {
+  const rows = await list(T.readingLogs, {
+    fields: [F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done],
+    filter: `LEFT({Key}, 18) = ${formulaString(`${personId}:`)}`,
+    cache: "none",
+  });
+  return rows.map((r) => ({
+    readingId: ids(r.fields[F.readingLogs.reading])[0] || "",
+    rating: num(r.fields[F.readingLogs.rating]),
+    minutes: num(r.fields[F.readingLogs.minutes]),
+    done: r.fields[F.readingLogs.done] === true,
+  }));
+}
+
+export const noteKey = (personId: string, week: number) => `${personId}:${week}`;
+
+// A person's notes for a week, and (for facilitators) their own edited copy
+// of the week's guide, if they've made one.
+export async function getNote(personId: string, week: number) {
+  const rows = await list(T.notes, {
+    fields: [F.notes.notes, F.notes.personalGuide],
+    filter: `{Key} = ${formulaString(noteKey(personId, week))}`,
+    cache: "none",
+  });
+  return {
+    notes: str(rows[0]?.fields[F.notes.notes]),
+    guide: str(rows[0]?.fields[F.notes.personalGuide]),
+  };
+}
+
+export async function getVisits(): Promise<Visit[]> {
+  const rows = await list(T.visits, {
+    fields: [F.visits.fellow, F.visits.cohort, F.visits.week],
+    cache: { revalidate: 60, tags: ["visits"] },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    fellowId: ids(r.fields[F.visits.fellow])[0] || "",
+    cohortId: ids(r.fields[F.visits.cohort])[0] || "",
+    week: num(r.fields[F.visits.week]) ?? -1,
+  }));
+}
+
+export const getReminders = cache(async (): Promise<Reminder[]> => {
+  const rows = await list(T.reminders, { fields: Object.values(F.reminders), cache: { revalidate: 60, tags: ["reminders"] } });
+  return rows
+    .map((r) => ({
+      id: r.id,
+      title: str(r.fields[F.reminders.title]).trim(),
+      message: str(r.fields[F.reminders.message]).trim(),
+      link: str(r.fields[F.reminders.link]).trim(),
+      audience: choice(r.fields[F.reminders.audience]) || "Everyone",
+      cohortId: ids(r.fields[F.reminders.cohort])[0] || "",
+      created: r.createdTime,
+    }))
+    .filter((r) => r.title)
+    .sort((a, b) => b.created.localeCompare(a.created));
+});
+
+// Reminders meant for this person that they haven't marked done.
+export async function getInbox(viewer: Viewer) {
+  if (viewer.account.role === "admin") return [];
+  const audience = viewer.account.role === "fellow" ? "Fellows" : "Facilitators";
+  const mine = new Set(viewer.cohorts.map((c) => c.id));
+  return (await getReminders()).filter(
+    (r) =>
+      (r.audience === "Everyone" || r.audience === audience) &&
+      (!r.cohortId || mine.has(r.cohortId)) &&
+      !viewer.account.dismissed.includes(r.id),
+  );
+}
+
+// Weeks this facilitator has sent a session report for, for this cohort.
+export async function getReportWeeks(cohortId: string, facilitatorName: string) {
+  const rows = await list(T.facilitatorReport, {
+    fields: [F.facilitatorReport.name, F.facilitatorReport.cohort, F.facilitatorReport.week],
+    cache: { revalidate: 60, tags: ["reports"] },
+  });
+  return rows
+    .filter((r) => ids(r.fields[F.facilitatorReport.cohort]).includes(cohortId) && str(r.fields[F.facilitatorReport.name]) === facilitatorName)
+    .flatMap((r) => weekNumbers([r.fields[F.facilitatorReport.week]]));
+}
+
+export type SessionFeedback = {
+  id: string;
+  date: string;
+  cohortId: string;
+  week: string;
+  overall: number | null;
+  facilitation: number | null;
+  food: number | null;
+  prepTime: string;
+  workedWell: string;
+  notSoWell: string;
+  suggestions: string;
+  comments: string;
+  name: string;
+};
+export type FacilitatorReport = {
+  id: string;
+  date: string;
+  name: string;
+  cohortId: string;
+  week: string;
+  overall: number | null;
+  food: number | null;
+  prepTime: string;
+  comments: string;
+  guide: string;
+  support: string;
+  anythingElse: string;
+};
+export type ReadingLogRow = ReadingLog & { fellowId: string };
+
+// Everything fellows and facilitators have sent, for the admin Feedback tab.
+// Read fresh each time, since it's only loaded when an admin opens the tab.
+export async function getFeedback() {
+  const [session, reports, anonymous, logs] = await Promise.all([
+    list(T.sessionFeedback, { fields: Object.values(F.sessionFeedback), cache: "none" }),
+    list(T.facilitatorReport, { fields: Object.values(F.facilitatorReport), cache: "none" }),
+    list(T.anonymousFeedback, { fields: [F.anonymousFeedback.notes], cache: "none" }),
+    list(T.readingLogs, {
+      fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done],
+      cache: "none",
+    }),
+  ]);
+  const f = F.sessionFeedback;
+  const g = F.facilitatorReport;
+  const newestFirst = <T extends { date: string }>(rows: T[]) => rows.sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    session: newestFirst(
+      session.map((r) => ({
+        id: r.id,
+        date: str(r.fields[f.date]) || r.createdTime,
+        cohortId: ids(r.fields[f.cohort])[0] || "",
+        week: choice(r.fields[f.week]),
+        overall: num(r.fields[f.overall]),
+        facilitation: num(r.fields[f.facilitation]),
+        food: num(r.fields[f.food]),
+        prepTime: choice(r.fields[f.prepTime]),
+        workedWell: str(r.fields[f.workedWell]),
+        notSoWell: str(r.fields[f.notSoWell]),
+        suggestions: str(r.fields[f.suggestions]),
+        comments: str(r.fields[f.comments]),
+        name: str(r.fields[f.name]),
+      })),
+    ) satisfies SessionFeedback[],
+    reports: newestFirst(
+      reports.map((r) => ({
+        id: r.id,
+        date: r.createdTime,
+        name: str(r.fields[g.name]),
+        cohortId: ids(r.fields[g.cohort])[0] || "",
+        week: choice(r.fields[g.week]),
+        overall: num(r.fields[g.overall]),
+        food: num(r.fields[g.food]),
+        prepTime: choice(r.fields[g.prepTime]),
+        comments: str(r.fields[g.comments]),
+        guide: str(r.fields[g.guide]),
+        support: str(r.fields[g.support]),
+        anythingElse: str(r.fields[g.anythingElse]),
+      })),
+    ) satisfies FacilitatorReport[],
+    anonymous: newestFirst(
+      anonymous
+        .map((r) => ({ id: r.id, date: r.createdTime, message: str(r.fields[F.anonymousFeedback.notes]).trim() }))
+        .filter((r) => r.message),
+    ),
+    logs: logs.map((r) => ({
+      fellowId: ids(r.fields[F.readingLogs.fellow])[0] || "",
+      readingId: ids(r.fields[F.readingLogs.reading])[0] || "",
+      rating: num(r.fields[F.readingLogs.rating]),
+      minutes: num(r.fields[F.readingLogs.minutes]),
+      done: r.fields[F.readingLogs.done] === true,
+    })) satisfies ReadingLogRow[],
+  };
+}
+
+// `preview` is set when an admin is looking through a stand-in fellow's or
+// facilitator's eyes. Nothing done in a preview is saved.
+export type Viewer = { account: Account; person: Person | Fellow; cohorts: Cohort[]; preview?: boolean };
+
+async function signedIn() {
+  const session = readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session) return null;
+  const account = (await getAccounts()).find((a) => a.id === session.account);
+  return account && fingerprint(account.hash) === session.fp ? account : null;
+}
+
+// The signed-in person, or null. Checked against Airtable on every request,
+// so deleting someone's account row signs them out within a few minutes.
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const preview = (await cookies()).get(PREVIEW_COOKIE)?.value;
+  const account = await signedIn();
+  if (preview && (localDemo() || account?.role === "admin")) {
+    if (preview === "admin" && localDemo()) return adminViewer({ ...PREVIEW_ACCOUNT, email: "demo@taisi.ca", role: "admin" });
+    if (preview === "fellow" || preview === "facilitator") return previewViewer(preview);
+  }
+  if (!account) return null;
+  if (account.role === "admin") return adminViewer(account);
+  const roster = await getRoster();
+  const people: Person[] = account.role === "fellow" ? roster.fellows : roster.facilitators;
+  const person = people.find((p) => p.id === account.personId);
+  if (!person) return null;
+  const cohorts = roster.cohorts.filter((c) => person.cohortIds.includes(c.id));
+  return { account, person, cohorts };
+});
+
+// Whether an admin is signed in, whatever they're previewing.
+export async function isAdminSignedIn() {
+  return (await signedIn())?.role === "admin";
+}
+
+// Admins aren't on the roster: they are anyone with a verified @taisi.ca
+// email, and they see every cohort.
+async function adminViewer(account: Account): Promise<Viewer> {
+  const { cohorts } = await getRoster();
+  return { account, person: { id: account.id, role: "admin", name: account.email, emails: [account.email], cohortIds: [] }, cohorts };
+}
+
+// Previews: an admin (or anyone on a local dev server with PORTAL_DEMO=1)
+// can see the portal as a stand-in fellow or facilitator in the first
+// cohort. See src/app/demo.
+export const PREVIEW_COOKIE = "taisi_portal_preview";
+export const localDemo = () => process.env.NODE_ENV === "development" && process.env.PORTAL_DEMO === "1";
+
+// Stand-in fellows for the facilitator preview's attendance list, shown when
+// the cohort has no real fellows yet.
+export const DEMO_FELLOW_PREFIX = "demo-";
+const standIn = (id: string, name: string): Fellow => ({
+  id,
+  role: "fellow",
+  name,
+  emails: [],
+  cohortIds: [],
+  email: "",
+  discord: "",
+  survey0Done: false,
+  timetable: "",
+  feedbackWeeks: [],
+  attendance: {},
+});
+export const DEMO_FELLOWS: Fellow[] = ["Ada Okafor", "Ben Tremblay", "Chloe Nguyen", "Dev Patel", "Emma Laurent", "Farid Haddad", "Grace Kim", "Hugo Moreau"].map(
+  (name, i) => standIn(`${DEMO_FELLOW_PREFIX}${i}`, name),
+);
+
+const PREVIEW_ACCOUNT: Account = { id: "demo", email: "demo", role: "fellow", personId: "", hash: "", dismissed: [] };
+
+async function previewViewer(role: "fellow" | "facilitator"): Promise<Viewer> {
+  const roster = await getRoster();
+  const cohorts = roster.cohorts.slice(0, 1);
+  const person: Person | Fellow =
+    role === "fellow"
+      ? { ...standIn(`${DEMO_FELLOW_PREFIX}fellow`, "Demo fellow"), cohortIds: cohorts.map((c) => c.id) }
+      : { id: `${DEMO_FELLOW_PREFIX}facilitator`, role: "facilitator", name: "Demo facilitator", emails: [], cohortIds: cohorts.map((c) => c.id) };
+  return { account: { ...PREVIEW_ACCOUNT, role, personId: person.id }, person, cohorts, preview: true };
+}

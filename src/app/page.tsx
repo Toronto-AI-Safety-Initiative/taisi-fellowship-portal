@@ -1,0 +1,356 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import Attendance from "@/components/Attendance";
+import FeedbackButtons from "@/components/FeedbackForms";
+import FacilitatorGuide, { PinLink } from "@/components/FacilitatorGuide";
+import Inbox from "@/components/Inbox";
+import Markdown from "@/components/Markdown";
+import NextMeeting from "@/components/NextMeeting";
+import NotesPanel from "@/components/NotesPanel";
+import Onboarding from "@/components/Onboarding";
+import PortalLayout from "@/components/PortalLayout";
+import Readings from "@/components/Readings";
+import TopBar from "@/components/TopBar";
+import WeekMenu from "@/components/WeekMenu";
+import {
+  DEMO_FELLOWS,
+  getContent,
+  getInbox,
+  getNote,
+  getReadingLogs,
+  getReportWeeks,
+  getRoster,
+  getSettings,
+  getViewer,
+  getVisits,
+  type Cohort,
+  type Fellow,
+  type Reading,
+  type ReadingLog,
+  type Week,
+} from "@/lib/data";
+import { ATTENDANCE_FIELDS, WEEK_NUMBERS } from "@/lib/schema";
+
+type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
+
+// Opens on the cohort's current week unless another week is picked.
+function pickWeek(requested: string | undefined, available: number[], current: number | null) {
+  const asked = requested !== undefined ? Number(requested) : NaN;
+  if (available.includes(asked)) return asked;
+  if (current !== null && available.includes(current)) return current;
+  const earlier = available.filter((n) => current === null || n <= current);
+  return earlier.at(-1) ?? available[0] ?? 0;
+}
+
+export default async function Portal({ searchParams }: { searchParams: Promise<Params> }) {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  const params = await searchParams;
+  // Admins land on /admin, and can open any cohort's page from there.
+  const isAdmin = viewer.account.role === "admin";
+  if (isAdmin && !params.cohort) redirect("/admin");
+  const isFellow = viewer.account.role === "fellow";
+  const [content, roster, settings, inbox] = await Promise.all([getContent(), getRoster(), getSettings(), getInbox(viewer)]);
+
+  // Fellows see published weeks; facilitators see every week that exists,
+  // so they can prepare before a week goes out.
+  const visible = content.weeks.filter((w) => w.published || !isFellow);
+  const available = visible.map((w) => w.number);
+
+  const cohort = isFellow
+    ? viewer.cohorts[0] ?? null
+    : viewer.cohorts.find((c) => c.id === params.cohort) ?? viewer.cohorts[0] ?? null;
+  const current = cohort?.currentWeek ?? null;
+  const week = pickWeek(params.week, available, current);
+  const weekInfo = visible.find((w) => w.number === week);
+  const readings = content.readings.filter((r) => r.week === week);
+  let members = cohort
+    ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id)).sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  // The local facilitator demo fills an empty cohort with stand-in names so
+  // the attendance screen can be tried.
+  if (!isFellow && viewer.account.id === "demo" && !members.length) members = DEMO_FELLOWS;
+
+  // Facilitators can pin the guide or the readings, which then stays beside
+  // whichever tab they open.
+  const tab = ["guide", "attendance", "readings"].includes(params.tab ?? "") ? params.tab! : "guide";
+  const pin = params.pin === "guide" || params.pin === "readings" ? params.pin : "";
+  const href = (w: number, t = tab, c = cohort?.id, p = pin) =>
+    isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p && { pin: p }) })}`;
+  const tabs = WEEK_NUMBERS.map((n) => {
+    const w = visible.find((x) => x.number === n);
+    return { number: n, title: w?.title ?? "", available: !!w, href: href(n) };
+  });
+
+  // The feedback button's check is for the cohort's current session week.
+  const sessionWeeks = Object.keys(ATTENDANCE_FIELDS).map(Number);
+  const feedbackWeek = current !== null && sessionWeeks.includes(current) ? current : sessionWeeks.includes(week) ? week : 1;
+  const sent = isFellow
+    ? (viewer.person as Fellow).feedbackWeeks.includes(feedbackWeek)
+    : cohort && !isAdmin
+      ? (await getReportWeeks(cohort.id, viewer.person.name)).includes(feedbackWeek)
+      : false;
+  const doc = cohort?.sessionDoc || settings["Shared doc"];
+
+  const [logs, note] = isAdmin
+    ? [[], { notes: "", guide: "" }]
+    : await Promise.all([getReadingLogs(viewer.person.id), getNote(viewer.person.id, week)]);
+
+  return (
+    <>
+      <TopBar
+        title={cohort?.label ?? "TAISI Fellowship"}
+        subtitle={
+          viewer.preview
+            ? `Preview as a ${isFellow ? "fellow" : "facilitator"}. Nothing here is saved.`
+            : isAdmin
+            ? "Admin view of this cohort's page"
+            : isFellow
+              ? cohort?.facilitatorNames.length
+                ? `with ${cohort.facilitatorNames.join(" and ")}`
+                : undefined
+              : "Facilitator"
+        }
+      >
+        {cohort && <NextMeeting meeting={cohort.meeting} location={cohort.location} />}
+        {viewer.preview && (
+          <a href="/demo/exit" className="btn btn-secondary px-3 py-1.5 text-[13px]">
+            Exit preview
+          </a>
+        )}
+        {isAdmin ? (
+          <Link href="/admin" className="btn btn-secondary px-3 py-1.5 text-[13px]">
+            Back to admin
+          </Link>
+        ) : (
+          <Inbox reminders={inbox} />
+        )}
+        {!isFellow && !isAdmin && (
+          <Link href="/handbook" className="px-2 py-1.5 text-[13px] font-semibold text-text-secondary hover:text-accent">
+            Handbook
+          </Link>
+        )}
+        {doc ? (
+          <a href={doc} target="_blank" rel="noopener noreferrer" className="btn btn-secondary px-3 py-1.5 text-[13px]">
+            <DocIcon />
+            {cohort?.sessionDoc ? "Cohort doc" : "Shared doc"}
+          </a>
+        ) : (
+          <span
+            className="btn btn-secondary cursor-default border-line px-3 py-1.5 text-[13px] text-muted"
+            title={isAdmin ? "Add a doc on the admin Cohorts tab" : "No cohort doc yet"}
+          >
+            <DocIcon />
+            Cohort doc
+          </span>
+        )}
+        {!isAdmin && (
+          <FeedbackButtons
+            role={isFellow ? "fellow" : "facilitator"}
+            cohortId={cohort?.id ?? null}
+            week={feedbackWeek}
+            weeks={sessionWeeks}
+            sent={sent}
+            links={{
+              session: settings["Session feedback form"],
+              anonymous: settings["Anonymous feedback form"],
+              report: settings["Facilitator session report"],
+            }}
+          />
+        )}
+      </TopBar>
+
+      {!isFellow && viewer.cohorts.length > 1 && (
+        <div className="mx-auto flex max-w-[1440px] flex-wrap gap-1.5 px-4 pt-4 sm:px-6">
+          {viewer.cohorts.map((c) => (
+            <Link
+              key={c.id}
+              href={href(week, tab, c.id)}
+              className={`rounded-full px-3 py-1 text-[13px] font-semibold ${c.id === cohort?.id ? "bg-accent text-white" : "bg-card text-text-secondary ring-1 ring-line hover:text-accent"}`}
+            >
+              {c.label}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <PortalLayout
+        weeks={<WeekMenu weeks={tabs} selected={week} current={current} />}
+        notes={isAdmin ? undefined : <NotesPanel key={week} week={week} initial={note.notes} />}
+      >
+        {isFellow && (
+          <Onboarding
+            discord={(viewer.person as Fellow).discord}
+            survey0Done={(viewer.person as Fellow).survey0Done}
+            readings={week1Progress(content.readings, logs)}
+          />
+        )}
+        {!weekInfo ? (
+          <p className="text-[15px] text-muted">Nothing has been posted yet. Check back soon.</p>
+        ) : isFellow ? (
+          <>
+            <WeekHeading week={weekInfo} />
+            <Goals week={weekInfo} />
+            <Readings key={week} readings={readings} logs={logs} editable />
+          </>
+        ) : (
+          <FacilitatorWeek
+            week={weekInfo}
+            readings={readings}
+            logs={logs}
+            personalGuide={note.guide}
+            editable={!isAdmin}
+            cohort={cohort}
+            members={members}
+            fellows={roster.fellows}
+            cohorts={roster.cohorts}
+            tab={tab}
+            pin={pin}
+            link={(t, p) => href(week, t, cohort?.id, p)}
+          />
+        )}
+      </PortalLayout>
+    </>
+  );
+}
+
+// Week 1's core readings (or all of them, if none are marked core) that the
+// fellow has marked done, for the "Get started" checklist.
+function week1Progress(readings: Reading[], logs: ReadingLog[]) {
+  const week1 = readings.filter((r) => r.week === 1);
+  const core = week1.some((r) => r.section === "Core") ? week1.filter((r) => r.section === "Core") : week1;
+  const done = new Set(logs.filter((l) => l.done).map((l) => l.readingId));
+  return { ids: core.map((r) => r.id), done: core.filter((r) => done.has(r.id)).map((r) => r.id) };
+}
+
+function DocIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 20 20" className="shrink-0" aria-hidden>
+      <path d="M5 2h7l4 4v12H5z M12 2v4h4 M8 10h6 M8 13h6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function WeekHeading({ week, note }: { week: Week; note?: string }) {
+  return (
+    <header className="mb-5">
+      <p className="text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">Week {week.number}</p>
+      {week.title && <h1 className="mt-0.5 text-[21px] leading-snug font-semibold">{week.title}</h1>}
+      {note && <p className="mt-2 text-[14px] text-muted">{note}</p>}
+    </header>
+  );
+}
+
+// The week's framing, just under the week's title.
+function Goals({ week }: { week: Week }) {
+  if (!week.goals.trim()) return null;
+  return (
+    <div className="mb-6 px-1 text-text-secondary">
+      <Markdown>{week.goals}</Markdown>
+    </div>
+  );
+}
+
+async function FacilitatorWeek({
+  week,
+  readings,
+  logs,
+  personalGuide,
+  editable,
+  cohort,
+  members,
+  fellows,
+  cohorts,
+  tab,
+  pin,
+  link,
+}: {
+  week: Week;
+  readings: Reading[];
+  logs: ReadingLog[];
+  personalGuide: string;
+  editable: boolean;
+  cohort: Cohort | null;
+  members: Fellow[];
+  fellows: Fellow[];
+  cohorts: Cohort[];
+  tab: string;
+  pin: string;
+  link: (tab: string, pin: string) => string;
+}) {
+  const tabs = [
+    ["guide", "Facilitator guide"],
+    ["readings", "Readings"],
+    ["attendance", "Attendance"],
+  ];
+  // The pin control on a panel: pins it, or unpins it if it's the pinned one.
+  const pinFor = (panel: string) => ({ href: link(tab, pin === panel ? "" : panel), pinned: pin === panel });
+  const cohortLabel = (f: Fellow) => f.cohortIds.map((id) => cohorts.find((c) => c.id === id)?.label).filter(Boolean).join(", ");
+
+  async function panel(name: string): Promise<React.ReactNode> {
+    if (name === "guide") {
+      return <FacilitatorGuide key={week.number} week={week.number} original={week.guide} personal={personalGuide} editable={editable} pin={pinFor("guide")} />;
+    }
+    if (name === "readings") {
+      return (
+        <section>
+          <div className="mb-2 flex justify-end px-1 text-[13px] font-semibold">
+            <PinLink {...pinFor("readings")} />
+          </div>
+          <Goals week={week} />
+          <Readings key={week.number} readings={readings} logs={logs} editable={editable} />
+        </section>
+      );
+    }
+    if (!cohort) return <p className="text-[15px] text-muted">You aren&apos;t linked to a cohort in Airtable yet.</p>;
+    if (!ATTENDANCE_FIELDS[week.number]) return <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>;
+    const visits = (await getVisits()).filter((v) => v.cohortId === cohort.id && v.week === week.number);
+    const visitors = visits.flatMap((v) => {
+      const f = fellows.find((x) => x.id === v.fellowId);
+      return f ? [{ id: f.id, name: f.name, home: cohortLabel(f) }] : [];
+    });
+    return (
+      <Attendance
+        key={`${cohort.id}:${week.number}`}
+        cohortId={cohort.id}
+        week={week.number}
+        members={members.map((m) => ({ id: m.id, name: m.name, status: m.attendance[week.number] ?? "" }))}
+        visitors={visitors}
+        candidates={fellows
+          .filter((f) => !f.cohortIds.includes(cohort.id))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((f) => ({ id: f.id, name: f.name, home: cohortLabel(f) }))}
+      />
+    );
+  }
+
+  const beside = pin && pin !== tab;
+
+  return (
+    <>
+      <WeekHeading week={week} note={week.published ? undefined : "Fellows can't see this week yet. Make it visible from the admin view."} />
+      <nav className="mb-5 flex flex-wrap gap-1" aria-label="Week sections">
+        {tabs.map(([key, label]) => (
+          <Link
+            key={key}
+            href={link(key, pin)}
+            scroll={false}
+            aria-current={tab === key ? "page" : undefined}
+            className={`rounded-[10px] px-3 py-1.5 text-[14px] font-semibold ${tab === key ? "bg-accent text-white" : "text-text-secondary hover:text-accent"}`}
+          >
+            {label}
+            {pin === key && tab !== key && <span className="ml-1.5 text-[11px] font-normal opacity-70">pinned</span>}
+          </Link>
+        ))}
+      </nav>
+      {beside ? (
+        <div className="grid gap-6 xl:grid-cols-2">
+          <div className="min-w-0">{await panel(pin)}</div>
+          <div className="min-w-0">{await panel(tab)}</div>
+        </div>
+      ) : (
+        await panel(tab)
+      )}
+    </>
+  );
+}

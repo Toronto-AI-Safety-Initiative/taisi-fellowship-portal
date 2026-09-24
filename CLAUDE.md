@@ -1,0 +1,50 @@
+# TAISI Fellowship Portal
+
+Portal for the F26 intro fellowship, at fellowship.taisi.ca. Three kinds of account:
+
+- **Fellows** read the week's readings, mark them done, rate them and log time (⋯ menu), and keep private notes per week in the right-hand panel. New fellows get a collapsible "Get started" checklist: survey 0, Discord ID, week 1 readings.
+- **Readings** can have `Parts` (one "Title | link" per line), shown as an expandable list, e.g. the videos in a playlist.
+- **Facilitators** see the week's facilitator guide (and can keep their own edited copy), readings (which they can rate too), take attendance, and send a session report. Pinning the guide or the readings keeps it beside whichever tab is open (`?pin=`).
+- **Admins** (anyone with a verified @taisi.ca email) get `/admin`: cohort tiles with everyone in them (moving someone asks to confirm), link or create each cohort's doc, open any cohort's page, edit cohort details and meeting times, view attendance and all feedback, edit weeks, readings and guides, send inbox reminders, and set the links behind the portal's buttons.
+
+Layout: a top bar (cohort name, next meeting with a green dot while a session is on, inbox bell, cohort doc, feedback buttons with a check once this week's is sent), weeks down the left, the page in the middle, notes on the right. Both side columns fold away (remembered per device).
+
+Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
+
+## Commands
+
+- `npm run dev` / `npm run build` (build is the type check; no tests)
+- `.env.local` needs `AIRTABLE_PAT` and `SESSION_SECRET` (see `.env.example`). The PAT lives at `~/.claude/taisi-secrets.env`. Without `RESEND_API_KEY`, sign-up links are printed to the dev server log instead of emailed.
+- `node scripts/setup-airtable.mjs` creates the portal's tables and fields in a base (idempotent). Use it when cloning the base for a new term, then update the IDs in `src/lib/schema.ts`.
+
+## How it fits together
+
+- **All Airtable access uses table and field IDs** from `src/lib/schema.ts`, so renaming a column in Airtable is safe. Deleting one is not: the request fails with `UNKNOWN_FIELD_NAME`.
+- **Roster:** `Fellows` (with a `Cohort` link, and `Email` or a linked `Applicant` for email matching) and `Facilitators` (`Cohorts`, `Email`). `Cohorts` has `Cohort Name` (the formula shown in the top bar, trailing dashes trimmed), `Current Week` (the week the portal opens on), `Meeting day` / `Start time` / `End time` / `First meeting time` / `Last meeting time` (for "next meeting"), `Meeting location`, and `Session Doc` (linked at the top of the page; falls back to the Shared doc link).
+- **Content:** `Weeks` (Number 0 to 6, Title, Published, Goals shown as "About this week", Facilitator guide, all Markdown rich text; the old Reflection prompts field is no longer shown) and `Readings` (linked to a Week, Section, Order, Time, Note). Fellows only see Published weeks; facilitators see all. The general facilitation guide is `content/handbook.md`.
+- **Accounts:** `Portal Accounts`, one row per person who has set a password (Role Fellow, Facilitator or Admin; admins aren't linked to a person). Deleting a row lets that person set up again.
+- **Onboarding:** survey 0 answers go to the `survey 0` table with a `Fellow` link (that link is how the checklist knows it's done); the Discord ID goes to `Discord userid` on `Fellows`.
+- **Personal guides:** a facilitator's edited copy of a week's guide is stored in `Notes.Personal guide` (per facilitator per week); empty means they see the original from `Weeks`.
+- **Inbox:** `Reminders` rows (audience Everyone/Fellows/Facilitators, optional cohort). Marking one done appends its id to the person's `Dismissed reminders` on `Portal Accounts`.
+- **Feedback checkmarks:** a fellow's session feedback adds the week to `Feedback given` on their `Fellows` row (the feedback row itself stays anonymous unless they tick "Include my name"). A facilitator's check comes from their row in `facilitator feedback form`.
+- **Button links:** `Portal Settings`, one row per name in `SETTINGS` (`src/lib/schema.ts`). An empty feedback link means the built-in form.
+- **Written by the portal:** `Reading Logs`, `Notes`, `Cohort Visits`, the `Week N attendance` columns on `Fellows`, and rows in `participant feedback form`, `facilitator feedback form` and `anonymous feedback`. The first three are upserted on their `Key` column.
+- **Attendance:** facilitators mark their own fellows in `Week N attendance`. Adding a fellow from another cohort writes a `Cohort Visits` row and sets that fellow's column to "Attended different cohort". Week 0 has no session and no column.
+
+## Auth
+
+`src/lib/auth.ts`. Passwords are scrypt-hashed. Sessions and emailed links are HMAC-signed with `SESSION_SECRET` (no server-side session store). A session carries a fingerprint of the password hash, so a reset signs out other devices. A setup link carries the fingerprint at the time it was sent, so it works once. Setup is email only: an existing account gets a reset link; a @taisi.ca address gets an admin setup link; an email on the roster (a facilitator's `Email`, or a fellow's `Email` or either email on their linked application) gets a setup link for that person; anything else is told to use the email they applied with.
+
+**Previews:** the admin Preview tab links to `/demo/fellow` and `/demo/facilitator`, which show the portal as a stand-in "Demo fellow" or "Demo facilitator" in the first cohort; `/demo/exit` goes back. Nothing done in a preview is saved: `withViewer` answers every write with success without touching Airtable. On a local dev server with `PORTAL_DEMO=1` in `.env.local`, these work without signing in, and `/demo/admin` opens the admin view.
+
+## Caching
+
+Reads go through the Next data cache with tags (`roster`, `accounts`, `content`, `settings`, `reminders`, `reports`, `visits`). Writes call `expire(tag)`. Roster and content are cached 60s, so edits made directly in Airtable show within a minute. A fellow's own reading logs and notes are read fresh.
+
+## Report a problem
+
+The corner button posts to `/api/report`, which opens a GitHub issue. It needs `GITHUB_REPO` (`owner/name`) and `GITHUB_TOKEN` (fine-grained, Issues read/write on that repo). Without them it tells the user to email instead.
+
+## Design rules
+
+Warm paper background (`paper`) with softly rounded panels (`.card`), fields and buttons. No dropdowns: choices are tap-to-pick buttons (`Chips`). Form labels use the Airtable field wording; don't add explanatory copy to forms without asking. Reading icons come from Google's favicon service. No em dashes in copy. Plain, direct language. Purple (`accent`) carries buttons and links; amber only on purple, as a small highlight, or for stars.

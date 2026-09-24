@@ -1,0 +1,225 @@
+// Table and field IDs in the fellowship base. IDs rather than names, so a
+// field renamed in Airtable does not break the portal. The script in
+// scripts/setup-airtable.mjs creates the portal's own tables; if the base is
+// ever rebuilt, rerun it and update the IDs here.
+
+export const T = {
+  fellows: "tblAR8AKDRJWs32Ev",
+  facilitators: "tblDJvqb45iO7EJY7",
+  cohorts: "tblL68lYXvclRfTdq",
+  weeks: "tbl10nXyEITsKNue2",
+  readings: "tbloGR5LGAbsqCC9R",
+  accounts: "tbl9sKozRzJE6Fqc8",
+  readingLogs: "tblQ7s9gI3q78YJPO",
+  notes: "tbliMkKjwdUpAsuQH",
+  reminders: "tblb7b5psbFpcr6cr",
+  visits: "tblmKIJz0x0lcOpKn",
+  sessionFeedback: "tblO6BmlyGTz5IBQU",
+  facilitatorReport: "tbl7nniLO50cVHlCz",
+  anonymousFeedback: "tblz2HPlq0Vdg06AP",
+  settings: "tbldKNFUlQq5GyxdW",
+  survey0: "tblua1IDn0MAQKTzf",
+  applicants: "tbla2aXFFH1UzLLFK",
+} as const;
+
+export const F = {
+  fellows: {
+    name: "fldUD4grXjDNHKyy7",
+    email: "fld3LHwjD5mHHHbMG",
+    cohort: "fldoMWQdbqUtbDw3S",
+    primaryEmail: "fldJkFLD5j9qmblEk",
+    applicant: "fldhP4KG5oSAaeg5e",
+    timetable: "fld4B6EoiN4YjqOaq",
+    feedbackGiven: "fldlzJHbUHKnz4Mxf",
+    discord: "fldBRr9I5FAhADSdR",
+    survey0: "fldOsRWxx0A41D9BJ",
+  },
+  applicants: {
+    schoolEmail: "fld8Q9YmTp9eBuFBC",
+    primaryEmail: "fldPaxhWwdGDDExLP",
+  },
+  facilitators: {
+    name: "fldUeh2g7YsOsB2ET",
+    email: "fldVPxR0opNXnVaZm",
+    cohorts: "fldidYQxE4RPFsoTB",
+  },
+  cohorts: {
+    name: "fldAPqSOYb08MbO72",
+    facilitators: "fldIkNql9BEBxOrC5",
+    currentWeek: "fldmAnQKZcW7vA0ib",
+    format: "fld56x7oVUfI7Q1tO",
+    sessionDoc: "fldVp6s7jR18PAapT",
+    groupName: "fldkDCgJDae4FKirJ",
+    location: "fldrpHVPGfk84obl2",
+    meetingDay: "fldUcXN3t77Op8h2V",
+    startTime: "fldKnp8H4KMSFzW8v",
+    endTime: "fldUk3pYHGLJlZwPO",
+    firstMeeting: "fldksNt4c15GXnCxT",
+    lastMeeting: "fldaowZzwdqWbJAi1",
+  },
+  weeks: {
+    name: "fldNgjDLRdEVbQKND",
+    number: "fldfyvVazJS5Cm0vZ",
+    title: "fldPrs1RGLhIC5fHW",
+    published: "fldaijsrAUfrbeBdn",
+    goals: "fldIpdRhnwhN49o5I",
+    prompts: "fldVOLM02bVnDoCfM",
+    guide: "fldIypaGc5G7QzZBy",
+  },
+  readings: {
+    title: "fldzmP5nk8RuHuI1w",
+    week: "fldDrXN37oyT2hlYe",
+    url: "fldZsjlpLq3vaWUby",
+    section: "fld20FSIbpiYGEcBk",
+    time: "fldOXnktZVsS14zgJ",
+    note: "fldA2BwmJU6UczC1L",
+    order: "fld2L3ut2wIrW6Oeo",
+    parts: "fldiesxdZS7LAheQa",
+  },
+  accounts: {
+    email: "fldvMQXCpFxrrSoKY",
+    role: "fldEZTZAyiVgZLLTm",
+    fellow: "fldLwbRPc5JjqO4Ws",
+    facilitator: "fld5GC4Xl2u9fikV3",
+    passwordHash: "fldsQRh0PWx3dWgXm",
+    lastSignIn: "fldzlP9tIPQ9uPTN8",
+    dismissed: "fld1NP1SrZlm1ecy9",
+  },
+  readingLogs: {
+    name: "fld1giHYhUe9Pg43l",
+    key: "fldSQWHNjUTPbh8DJ",
+    fellow: "fldVDp1b2m1hVCgDd",
+    reading: "fldhxkDUGMJTj5ctF",
+    facilitator: "fldq1iUpqOh2KDzBQ",
+    rating: "fldkwrjKwYP6d7zcI",
+    minutes: "fldP2qd7G8cawPxFi",
+    done: "fldqRNzZScBWKRaSx",
+  },
+  notes: {
+    name: "fldPsH4qxxfv4Bdlk",
+    key: "fldxTptYMihqQoJo4",
+    fellow: "fldimv54686YPkSu0",
+    facilitator: "fldwT4IxHaApDp5oe",
+    week: "fldxqq6qaoHFMgvwq",
+    notes: "fld0uK6WxGFLtXQYR",
+    personalGuide: "fldpenc3Aj6mXKKdh",
+  },
+  reminders: {
+    title: "fldojsc6mRzIsctHm",
+    message: "fldInDRF20jxl2pL6",
+    link: "fldqRSZ7OeZdQcDUp",
+    audience: "fldjY6zJgvTfWotpi",
+    cohort: "fld6K6mQ6Nq5HUgY4",
+  },
+  visits: {
+    name: "fldksj8b733VbIyyi",
+    key: "fldb7L5hhdV9mVIJB",
+    fellow: "fldq6W9u5p3Z9T6wp",
+    cohort: "fldwxmaq8iexLCpOf",
+    week: "fldOjGa6CgR56Y5hN",
+    addedBy: "fldnDSiYKDDwldixC",
+  },
+  sessionFeedback: {
+    date: "fldS4uisoUDJO1T6Y",
+    week: "fldxvqgxBeRokMx5n",
+    overall: "fldPkL7tF49XVQzE7",
+    facilitation: "fldC0efyiAmAfLKvf",
+    food: "fldnD59excE1dSqN1",
+    workedWell: "fldejI0wANh89jXJn",
+    notSoWell: "fldo3YZRwIb6bswo1",
+    suggestions: "fldT54LcqOrTEw3kZ",
+    comments: "fldL6pil6wZjxPK0z",
+    prepTime: "fldz8X98LBfXUv6FY",
+    name: "fldix7ghTKdFsXYtc",
+    cohort: "fldWT72Y1CurVKPgH",
+  },
+  facilitatorReport: {
+    name: "fldl6kSATinAHAF4d",
+    cohort: "fldpAmh0H6Em7Jh2j",
+    week: "fld6NiujsPbvEbVEk",
+    overall: "flduhru5qp5K3bmqT",
+    food: "fldLDDJIzdmmebBtG",
+    comments: "fldrybns3sIjySzUf",
+    support: "fldgLS1ZACv7EUijj",
+    guide: "fld9t7hDSmnRLXZl7",
+    anythingElse: "fldcm5vVUGRODZ06L",
+    prepTime: "fldi9SavkgV64wDfV",
+  },
+  anonymousFeedback: {
+    name: "fldqv1wtRLfwKT716",
+    notes: "fldNI8iwRJvpH1sEk",
+  },
+  survey0: {
+    name: "fldDLjjaBc3i4AV9P",
+    cohort: "fldNTIUhq9bzFSfWx",
+    care: "fldDqC17HQHqwgcz3",
+    career: "fldPQUPmNdhq9CeAR",
+    date: "fldJjIjDcJ3NccQy3",
+    fellow: "fldgzQwP7cG64FZqU",
+  },
+  settings: {
+    name: "fldhCuHGMq4rhkBnp",
+    url: "fld4g5NOFGYP8yKi3",
+  },
+} as const;
+
+// Attendance is one single-select column per session week on Fellows.
+export const ATTENDANCE_FIELDS: Record<number, string> = {
+  1: "fldIScsHjcHZxMUzN",
+  2: "fldqq96uGFWpUpHXI",
+  3: "fldpkBULEwIO9ZA1p",
+  4: "fldgpBonPJg7SqguP",
+  5: "fldu7pVuBdkUggeW3",
+  6: "fldHcFslXJTM74NkS",
+};
+
+// The choices on those columns, exactly as spelled in Airtable.
+export const ATTENDANCE = [
+  "Fully present",
+  "Left early",
+  "Absent with warning",
+  "Absent without warning",
+  "Attended different cohort",
+] as const;
+export type AttendanceStatus = (typeof ATTENDANCE)[number];
+export const VISITED = "Attended different cohort" satisfies AttendanceStatus;
+
+// Choices on the two feedback tables' "Preparation time" fields.
+export const FELLOW_PREP_TIMES = [
+  "Less than 30 minutes",
+  "30-60 minutes",
+  "60-90 minutes",
+  "90-120 minutes",
+  "More than 2 hrs",
+  "More than 3 hrs",
+];
+export const FACILITATOR_PREP_TIMES = ["30-60 minutes", "60-90 minutes", "90-120 minutes", "120-180 minutes", "180+ minutes"];
+
+// Links behind the portal's buttons, edited on the admin Links tab. The
+// three feedback links fall back to the built-in forms when empty.
+export const SETTINGS = [
+  { name: "Session feedback form", help: "Fellows' end-of-session feedback button. Empty uses the built-in form." },
+  { name: "Anonymous feedback form", help: "Fellows' anonymous feedback button. Empty uses the built-in form." },
+  { name: "Facilitator session report", help: "Facilitators' session report button. Empty uses the built-in form." },
+  { name: "Shared doc", help: "A doc for everyone in the fellowship. Shown as a button to fellows and facilitators when set." },
+] as const;
+export type SettingName = (typeof SETTINGS)[number]["name"];
+
+// Staff sign in as admins.
+export const isStaffEmail = (email: string) => email.toLowerCase().endsWith("@taisi.ca");
+
+// Survey 0's first question. `value` is the choice exactly as stored in
+// Airtable, so answers land on the existing choices; `label` is what fellows
+// see (the same words, without the Markdown asterisks).
+export const SURVEY0_CARE = [
+  { value: "Don't really know what AI safety is", label: "Don't really know what AI safety is" },
+  { value: "I have some understanding and it doesn’t seem that important", label: "I have some understanding and it doesn't seem that important" },
+  { value: "I have some understanding and think it is important", label: "I have some understanding and think it is important" },
+  { value: "I think it is the **most** important issue right now", label: "I think it is the most important issue right now" },
+];
+
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export const AUDIENCES = ["Everyone", "Fellows", "Facilitators"] as const;
+
+// Weeks 0 to 6. Week 0 is pre-reading with no session.
+export const WEEK_NUMBERS = [0, 1, 2, 3, 4, 5, 6];

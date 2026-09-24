@@ -1,0 +1,289 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { send } from "@/lib/client";
+import { FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES } from "@/lib/schema";
+import Chips from "./Chips";
+import Sheet from "./Sheet";
+
+type Kind = "session" | "anonymous" | "report";
+
+// The buttons in the top bar and the forms they open. Each form writes one
+// row to its table in Airtable, unless an admin has pointed the button at an
+// outside form on the Links tab, in which case it opens that. The main
+// button carries a check once this week's form has been sent.
+export type ButtonLinks = { session: string; anonymous: string; report: string };
+
+export default function FeedbackButtons({
+  role,
+  cohortId,
+  week,
+  weeks,
+  links,
+  sent,
+}: {
+  role: "fellow" | "facilitator";
+  cohortId: string | null;
+  week: number;
+  weeks: number[];
+  links: ButtonLinks;
+  sent: boolean;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState<Kind | null>(null);
+  const [justSent, setJustSent] = useState(false);
+  const close = () => setOpen(null);
+  const onSent = () => {
+    setJustSent(true);
+    router.refresh();
+  };
+  const check = sent || justSent;
+
+  const button = (kind: Kind, label: string, style: string, checked = false) => {
+    const content = (
+      <>
+        {checked && (
+          <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden>
+            <path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        )}
+        {label}
+      </>
+    );
+    const cls = `btn ${style} px-3 py-1.5 text-[13px]`;
+    const title = checked ? `Sent for week ${week}` : undefined;
+    return links[kind] ? (
+      <a href={links[kind]} target="_blank" rel="noopener noreferrer" className={cls}>
+        {content}
+      </a>
+    ) : (
+      <button type="button" className={cls} title={title} onClick={() => setOpen(kind)} disabled={kind !== "anonymous" && !cohortId}>
+        {content}
+      </button>
+    );
+  };
+
+  return (
+    <>
+      {role === "fellow" ? (
+        <>
+          {button("anonymous", "Anonymous feedback", "btn-secondary")}
+          {button("session", "Session feedback", "btn-primary", check)}
+        </>
+      ) : (
+        button("report", "Session report", "btn-primary", check)
+      )}
+
+      <Sheet open={open === "session"} onClose={close} title="Session feedback">
+        <SessionForm cohortId={cohortId} week={week} weeks={weeks} onDone={close} onSent={onSent} />
+      </Sheet>
+      <Sheet
+        open={open === "anonymous"}
+        onClose={close}
+        title="Anonymous feedback"
+      >
+        <AnonymousForm onDone={close} />
+      </Sheet>
+      <Sheet open={open === "report"} onClose={close} title="Session report">
+        <ReportForm cohortId={cohortId} week={week} weeks={weeks} onDone={close} onSent={onSent} />
+      </Sheet>
+    </>
+  );
+}
+
+function useSubmit(onDone: () => void, onSent?: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  async function submit(body: Record<string, unknown>) {
+    setBusy(true);
+    setError("");
+    const result = await send("POST", "/api/feedback", body);
+    setBusy(false);
+    if (result.ok) {
+      setDone(true);
+      onSent?.();
+    } else setError(result.error);
+  }
+  const thanks = (
+    <div>
+      <p className="text-[15px]">Thanks, that's been sent.</p>
+      <button type="button" className="btn btn-secondary mt-5" onClick={onDone}>
+        Close
+      </button>
+    </div>
+  );
+  return { busy, error, done, submit, thanks };
+}
+
+type FormProps = { cohortId: string | null; week: number; weeks: number[]; onDone: () => void; onSent: () => void };
+
+function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
+  const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent);
+  const [f, setF] = useState({
+    week,
+    overall: null as number | null,
+    facilitation: null as number | null,
+    food: null as number | null,
+    prepTime: "",
+    workedWell: "",
+    notSoWell: "",
+    suggestions: "",
+    comments: "",
+    includeName: false,
+  });
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  if (done) return thanks;
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit({ kind: "session", cohort: cohortId, ...f });
+      }}
+    >
+      <label className="flex items-start gap-2.5 rounded-xl bg-paper px-4 py-3 text-[14px]">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent" checked={f.includeName} onChange={(e) => set("includeName", e.target.checked)} />
+        <span>
+          <span className="font-semibold">Include my name</span>
+          <span className="block text-[13px] text-muted">Leave this if you'd like to stay anonymous.</span>
+        </span>
+      </label>
+      <WeekSelect value={f.week} weeks={weeks} onChange={(v) => set("week", v)} />
+      <Scale label="Overall session rating" max={10} value={f.overall} onChange={(v) => set("overall", v)} required />
+      <Scale label="Facilitation rating" max={10} value={f.facilitation} onChange={(v) => set("facilitation", v)} />
+      <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} />
+      <Select label="Preparation time" options={FELLOW_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
+      <Text label="What worked well" value={f.workedWell} onChange={(v) => set("workedWell", v)} />
+      <Text label="What was done not so well?" value={f.notSoWell} onChange={(v) => set("notSoWell", v)} />
+      <Text label="Improvement suggestions" value={f.suggestions} onChange={(v) => set("suggestions", v)} />
+      <Text label="Additional comments" value={f.comments} onChange={(v) => set("comments", v)} />
+      <Footer busy={busy} error={error} disabled={f.overall === null} />
+    </form>
+  );
+}
+
+function AnonymousForm({ onDone }: { onDone: () => void }) {
+  const { busy, error, done, submit, thanks } = useSubmit(onDone);
+  const [message, setMessage] = useState("");
+  if (done) return thanks;
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit({ kind: "anonymous", message });
+      }}
+    >
+      <Text label="Feedback" rows={6} value={message} onChange={setMessage} />
+      <Footer busy={busy} error={error} disabled={!message.trim()} />
+    </form>
+  );
+}
+
+function ReportForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
+  const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent);
+  const [f, setF] = useState({
+    week,
+    overall: null as number | null,
+    food: null as number | null,
+    prepTime: "",
+    comments: "",
+    guide: "",
+    support: "",
+    anythingElse: "",
+  });
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  if (done) return thanks;
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit({ kind: "report", cohort: cohortId, ...f });
+      }}
+    >
+      <WeekSelect value={f.week} weeks={weeks} onChange={(v) => set("week", v)} />
+      <Scale label="Overall session rating" max={10} value={f.overall} onChange={(v) => set("overall", v)} required />
+      <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} />
+      <Select label="Preparation time" options={FACILITATOR_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
+      <Text label="Comments" value={f.comments} onChange={(v) => set("comments", v)} />
+      <Text label="Activity guide" value={f.guide} onChange={(v) => set("guide", v)} />
+      <Text label="Support" value={f.support} onChange={(v) => set("support", v)} />
+      <Text label="Anything else you'd like to share?" value={f.anythingElse} onChange={(v) => set("anythingElse", v)} />
+      <Footer busy={busy} error={error} disabled={f.overall === null} />
+    </form>
+  );
+}
+
+function WeekSelect({ value, weeks, onChange }: { value: number; weeks: number[]; onChange: (v: number) => void }) {
+  return <Chips label="Week" options={weeks} value={value} onChange={onChange} format={(w) => `Week ${w}`} />;
+}
+
+function Scale({
+  label,
+  max,
+  value,
+  onChange,
+  required,
+}: {
+  label: string;
+  max: number;
+  value: number | null;
+  onChange: (v: number | null) => void;
+  required?: boolean;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-semibold">
+        {label}
+        {!required && <span className="ml-1.5 font-normal text-muted">optional</span>}
+      </legend>
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={value === n}
+            onClick={() => onChange(value === n && !required ? null : n)}
+            className={`h-9 w-9 border text-[14px] font-semibold tabular-nums ${value === n ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      
+    </fieldset>
+  );
+}
+
+function Select({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
+  return <Chips label={label} options={options} value={value} onChange={onChange} />;
+}
+
+function Text({ label, value, onChange, rows = 3 }: { label: string; value: string; onChange: (v: string) => void; rows?: number }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-semibold">{label}</span>
+      <textarea className="field mt-1.5" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+function Footer({ busy, error, disabled }: { busy: boolean; error: string; disabled: boolean }) {
+  return (
+    <div className="pt-1">
+      {error && (
+        <p className="mb-3 text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={busy || disabled}>
+        {busy ? "Sending…" : "Send"}
+      </button>
+    </div>
+  );
+}
