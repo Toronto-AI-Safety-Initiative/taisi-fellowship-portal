@@ -10,17 +10,22 @@ export type Background = { major: string; year: string; track: string; prior: st
 // Where it goes: "inline" takes a place in the page's layout (the People
 // tab, left of the list); "beside" floats just right of its positioned
 // parent without moving anything (the planner's "Not in a cohort" list);
-// "fixed" runs down the right of the window.
+// "fixed" runs down the right of the window. "attached" grows out leftward
+// from its positioned parent, as if part of it, over whatever is to the
+// left (`width` says how much room there is); with too little room it
+// covers the parent instead.
 export default function PersonPanel({
   name,
   background,
   onClose,
   placement = "fixed",
+  width,
 }: {
   name: string;
   background?: Background;
   onClose: () => void;
-  placement?: "inline" | "beside" | "fixed";
+  placement?: "inline" | "beside" | "fixed" | "attached";
+  width?: number;
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -32,8 +37,13 @@ export default function PersonPanel({
   return (
     <aside
       aria-label={name}
+      style={placement === "attached" && width ? { width } : undefined}
       className={
-        placement === "inline"
+        placement === "attached"
+          ? width
+            ? "slide-left card absolute top-[-1px] right-full bottom-[-1px] z-30 flex flex-col rounded-r-none border-r-0"
+            : "slide-left card absolute inset-0 z-30 flex flex-col"
+          : placement === "inline"
           ? "slide-left card mb-5 flex flex-col lg:sticky lg:top-20 lg:mb-0 lg:max-h-[calc(100vh-6rem)]"
           : placement === "beside"
             ? "slide-in card fixed inset-x-4 top-20 bottom-4 z-30 flex flex-col shadow-[8px_8px_24px_rgba(27,6,48,0.12)] lg:absolute lg:inset-x-auto lg:top-0 lg:bottom-auto lg:left-full lg:ml-3 lg:max-h-[calc(100vh-6rem)] lg:w-[340px]"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
@@ -166,6 +166,18 @@ export default function Planner({
   // Clicking a fellow selects them (for "Move here") and shows their
   // background on the right.
   const [viewing, setViewing] = useState("");
+  // The panel grows leftward out of the "Not in a cohort" list, into the
+  // margin beside it, so nothing on the page moves. `room` is how wide that
+  // margin is.
+  const poolRef = useRef<HTMLElement>(null);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    if (!viewing) return;
+    const measure = () => setRoom(Math.floor((poolRef.current?.getBoundingClientRect().left ?? 0) - 12));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [viewing]);
   const toggle = (id: string) => {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
     // A second click on the same fellow closes their panel.
@@ -286,9 +298,12 @@ export default function Planner({
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <section
           {...dropTarget(POOL)}
+          ref={poolRef}
           aria-label="Not in a cohort"
           data-pool
-          className={`card relative flex flex-col p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""}`}
+          className={`card relative flex flex-col p-3 lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""} ${
+            viewing && room >= 260 ? "rounded-l-none" : ""
+          }`}
         >
           <div className="flex items-baseline justify-between gap-2 px-1">
             <h3 className="text-[16px] font-semibold">Not in a cohort</h3>
@@ -309,7 +324,14 @@ export default function Planner({
             {pool.length === 0 && <li className="px-1 py-2 text-[13px] text-muted">{plan.pool.length ? "No one matches." : "Everyone is in a cohort."}</li>}
           </ul>
           {viewing && byId.has(viewing) && (
-            <PersonPanel placement="beside" key={viewing} name={byId.get(viewing)!.name} background={byId.get(viewing)} onClose={() => setViewing("")} />
+            <PersonPanel
+              placement="attached"
+              width={room >= 260 ? Math.min(360, room) : undefined}
+              key={viewing}
+              name={byId.get(viewing)!.name}
+              background={byId.get(viewing)}
+              onClose={() => setViewing("")}
+            />
           )}
         </section>
 
