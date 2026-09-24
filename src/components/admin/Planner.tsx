@@ -47,7 +47,7 @@ export default function Planner({
   const [trackFilter, setTrackFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [over, setOver] = useState("");
-  const [confirming, setConfirming] = useState<"" | "submit" | "reset" | "suggest">("");
+  const [confirming, setConfirming] = useState<"" | "submit" | "reset" | "suggest" | "clear">("");
   const [removing, setRemoving] = useState<PlanGroup | null>(null);
   // A time being hovered in a cohort's list of times: lights up that
   // cohort's fellows and everyone not in a cohort for that time.
@@ -73,7 +73,10 @@ export default function Planner({
   }, [pinned]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [suggested, setSuggested] = useState<{ before: Plan; placed: number; total: number } | null>(null);
+  // The draft as it was before the last "Suggest a matching" or "Clear
+  // unpinned", for Undo. Undo goes back to exactly that, so moves made since
+  // are undone too.
+  const [undo, setUndo] = useState<{ before: Plan; note: string } | null>(null);
   const saving = useAutosave(plan, (p) => send("PUT", "/api/admin/plan", { plan: p }), 600);
   // Warn before leaving with a change that hasn't reached the server.
   useEffect(() => {
@@ -133,7 +136,6 @@ export default function Planner({
       };
     });
     setSelected([]);
-    setSuggested(null);
   }
   const setGroup = (key: string, change: Partial<PlanGroup>) =>
     setPlan((p) => ({ ...p, groups: p.groups.map((g) => (g.key === key ? { ...g, ...change } : g)) }));
@@ -159,9 +161,20 @@ export default function Planner({
       ...p,
       groups: p.groups.map((g) => (g.key === key ? { ...g, pinnedIds: g.pinnedIds.includes(id) ? g.pinnedIds.filter((x) => x !== id) : [...g.pinnedIds, id] } : g)),
     }));
+  // Everyone in a cohort who isn't pinned goes back to "Not in a cohort".
+  const unpinnedCount = plan.groups.reduce((n, g) => n + g.fellowIds.filter((id) => !g.pinnedIds.includes(id)).length, 0);
+  function clearUnpinned() {
+    setUndo({ before: plan, note: `Cleared ${unpinnedCount === 1 ? "1 fellow" : `${unpinnedCount} fellows`}.` });
+    setPlan((p) => ({
+      ...p,
+      pool: [...p.pool, ...p.groups.flatMap((g) => g.fellowIds.filter((id) => !g.pinnedIds.includes(id)))],
+      groups: p.groups.map((g) => ({ ...g, fellowIds: g.fellowIds.filter((id) => g.pinnedIds.includes(id)) })),
+    }));
+  }
   function suggest() {
     const result = suggestMatching(plan, fellows, facilitators, maxSize);
-    setSuggested({ before: plan, placed: result.placed, total: result.total });
+    const left = result.plan.pool.length;
+    setUndo({ before: plan, note: `Placed ${result.placed} of ${result.total}.${left ? ` ${left} didn't fit any cohort's time and track.` : ""}` });
     setPlan(result.plan);
   }
 
@@ -253,7 +266,7 @@ export default function Planner({
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setPlan(airtable);
-    setSuggested(null);
+    setUndo(null);
     setConfirming("");
   }
 
@@ -286,21 +299,23 @@ export default function Planner({
           >
             Suggest a matching
           </button>
-          {suggested && (
+          <button type="button" className="btn btn-secondary" onClick={() => setConfirming("clear")} disabled={!unpinnedCount}>
+            Clear unpinned
+          </button>
+          {undo && (
             <>
-              <span className="text-[13.5px] text-text-secondary">
-                Placed {suggested.placed} of {suggested.total}.{plan.pool.length ? ` ${plan.pool.length} didn't fit any cohort's time and track.` : ""}
-              </span>
               <button
                 type="button"
-                className="text-[13px] font-semibold text-accent"
+                className="btn btn-secondary"
+                title="Goes back to the draft as it was just before. Moves made since are undone too."
                 onClick={() => {
-                  setPlan(suggested.before);
-                  setSuggested(null);
+                  setPlan(undo.before);
+                  setUndo(null);
                 }}
               >
-                Undo
+                ↶ Undo
               </button>
+              <span className="text-[13.5px] text-text-secondary">{undo.note}</span>
             </>
           )}
         </div>
@@ -469,6 +484,28 @@ export default function Planner({
             }}
           >
             Yes, suggest
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setConfirming("")}>
+            Cancel
+          </button>
+        </div>
+      </Sheet>
+
+      <Sheet open={confirming === "clear"} onClose={() => setConfirming("")} title="Clear unpinned fellows?">
+        <p className="text-[15px]">
+          {unpinnedCount === 1 ? "1 fellow goes" : `${unpinnedCount} fellows go`} back to &quot;Not in a cohort&quot;. Pinned fellows, facilitators, tracks and times
+          stay. You can undo it straight after.
+        </p>
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              clearUnpinned();
+              setConfirming("");
+            }}
+          >
+            Yes, clear them
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming("")}>
             Cancel
