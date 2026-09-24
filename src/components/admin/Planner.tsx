@@ -50,6 +50,24 @@ export default function Planner({
   // cohort's fellows and everyone not in a cohort for that time.
   const [hover, setHover] = useState<(Start & { key: string }) | null>(null);
   const [hoverGroup, setHoverGroup] = useState("");
+  // A cohort clicked to keep its greens and reds lit while you scroll the
+  // sidebar. Clicking anywhere outside the cohorts and sidebar, or Escape,
+  // lets go.
+  const [pinned, setPinned] = useState("");
+  const lit = pinned || hoverGroup;
+  useEffect(() => {
+    if (!pinned) return;
+    const away = (e: MouseEvent) => {
+      if (!(e.target as Element).closest?.("[data-cohort], [data-pool]")) setPinned("");
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setPinned("");
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [pinned]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [suggested, setSuggested] = useState<{ before: Plan; placed: number } | null>(null);
@@ -94,7 +112,7 @@ export default function Planner({
   // pointer.
   const fitPool = (f: PlannerFellow): Fit => {
     if (hover) return timeFit(f, hover);
-    const g = plan.groups.find((x) => x.key === hoverGroup);
+    const g = plan.groups.find((x) => x.key === lit);
     return g ? fitIn(g, f) : null;
   };
 
@@ -201,8 +219,7 @@ export default function Planner({
     <div onKeyDown={(e) => e.key === "Escape" && setSelected([])}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[22px] font-semibold">Make cohorts</h2>
-          <p className="mt-1 text-[15px] text-text-secondary">Your draft saves as you go. Airtable, fellows and facilitators see nothing until you finalize.</p>
+          <p className="text-[15px] text-text-secondary">Your draft saves as you go. Airtable, fellows and facilitators see nothing until you finalize.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className={`text-[13px] ${saving.state === "error" ? "text-danger" : "text-muted"}`} aria-live="polite">
@@ -259,6 +276,7 @@ export default function Planner({
         <section
           {...dropTarget(POOL)}
           aria-label="Not in a cohort"
+          data-pool
           className={`card flex flex-col p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""}`}
         >
           <div className="flex items-baseline justify-between gap-2 px-1">
@@ -304,6 +322,8 @@ export default function Planner({
                 unplaced={plan.pool.map((id) => byId.get(id)!).filter(Boolean)}
                 onHover={(s) => setHover(s ? { ...s, key: g.key } : null)}
                 onPoint={(on) => setHoverGroup((k) => (on ? g.key : k === g.key ? "" : k))}
+                pinned={pinned === g.key}
+                onPin={() => setPinned((k) => (k === g.key ? "" : g.key))}
               />
             ))}
             <button
@@ -378,14 +398,14 @@ const FIT_STYLE: Record<Exclude<Fit, null>, string> = {
 
 // Year of study as a small coloured tag: "Y1" to "Y4", "Grad", or the
 // answer itself for anything else.
-const YEAR_STYLES = ["bg-amber-mist text-plum-deep", "bg-amber text-plum-deep", "bg-plum-light text-white", "bg-plum text-white"];
+const YEAR_STYLES = ["bg-amber/10", "bg-amber/20", "bg-plum-light/10", "bg-plum-light/20"];
 function yearTag(year: string) {
   if (!year) return null;
   const n = /^(\d)(st|nd|rd|th) year/i.exec(year)?.[1];
   if (n) return { label: `Y${n}`, style: YEAR_STYLES[Math.min(Number(n), 4) - 1] };
-  if (/grad/i.test(year)) return { label: "Grad", style: "bg-live text-white" };
-  if (/not a u of t/i.test(year)) return { label: "Not UofT", style: "bg-black/[0.08] text-text" };
-  return { label: year, style: "bg-black/[0.08] text-text" };
+  if (/grad/i.test(year)) return { label: "Grad", style: "bg-live/15" };
+  if (/not a u of t/i.test(year)) return { label: "Not UofT", style: "bg-black/[0.05]" };
+  return { label: year, style: "bg-black/[0.05]" };
 }
 
 function FellowTile({
@@ -417,7 +437,7 @@ function FellowTile({
       <span className="flex items-center gap-1.5">
         <span className="min-w-0 truncate text-[13.5px] font-semibold">{fellow.name}</span>
         {year && (
-          <span title={fellow.year} className={`shrink-0 rounded-full px-1.5 text-[11px] leading-[18px] font-semibold ${year.style}`}>
+          <span title={fellow.year} className={`shrink-0 rounded-full px-1.5 text-[11px] leading-[18px] font-medium text-text-secondary ${year.style}`}>
             {year.label}
           </span>
         )}
@@ -452,6 +472,8 @@ function GroupTile({
   unplaced,
   onHover,
   onPoint,
+  pinned,
+  onPin,
 }: {
   group: PlanGroup;
   name: string;
@@ -471,6 +493,8 @@ function GroupTile({
   unplaced: PlannerFellow[];
   onHover: (s: Start | null) => void;
   onPoint: (on: boolean) => void;
+  pinned: boolean;
+  onPin: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const firstNames = group.facilitatorIds.map((id) => facilitators.find((f) => f.id === id)?.name.split(" ")[0]).filter(Boolean).join(" and ");
@@ -493,12 +517,14 @@ function GroupTile({
       {...dropTarget}
       onMouseEnter={() => onPoint(true)}
       onMouseLeave={() => onPoint(false)}
+      onClick={(e) => !(e.target as Element).closest("button, a, input, label") && onPin()}
+      data-cohort
       aria-label={name}
-      className={`card grid gap-4 p-4 ${expanded ? "xl:col-span-2 md:grid-cols-[1fr_280px]" : ""} ${over ? "ring-2 ring-accent" : ""}`}
+      className={`card grid gap-4 p-4 ${expanded ? "xl:col-span-2 md:grid-cols-[1fr_280px]" : ""} ${over ? "ring-2 ring-accent" : pinned ? "ring-2 ring-accent/40" : ""}`}
     >
       <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h3 className="text-[16px] font-semibold">{name}</h3>
+        <h3 className="mr-auto text-[16px] font-semibold">{name}</h3>
         {tracks.length > 1 && (
           <div className="flex rounded-full border border-line" role="radiogroup" aria-label={`Track for ${name}`}>
             {tracks.map((t) => {
@@ -511,18 +537,34 @@ function GroupTile({
                   aria-checked={group.track === t}
                   title={preferredBy.length ? `${t}. ${preferredBy.join(" and ")} prefer${preferredBy.length === 1 ? "s" : ""} this track.` : t}
                   onClick={() => onChange({ track: t })}
-                  className={`relative rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${group.track === t ? "bg-accent text-white" : "text-muted hover:text-accent"}`}
+                  className={`rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${group.track === t ? "bg-accent text-white" : "text-muted hover:text-accent"}`}
                 >
-                  {preferredBy.length > 0 && <span aria-hidden className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-live ring-2 ring-card" />}
+                  {preferredBy.length > 0 && <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-live/50 align-middle" />}
                   {trackShort(t)}
                 </button>
               );
             })}
           </div>
         )}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Hide times" : `Times ${firstNames || "the facilitator"} ${group.facilitatorIds.length > 1 ? "are" : "is"} free`}
+          title={group.facilitatorIds.length ? (expanded ? "Hide times" : `Times ${firstNames} ${group.facilitatorIds.length > 1 ? "are all" : "is"} free`) : "Pick a facilitator first"}
+          disabled={!group.facilitatorIds.length}
+          onClick={() => setExpanded((e) => !e)}
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-line text-[15px] text-muted hover:border-accent hover:text-accent disabled:opacity-40"
+        >
+          {expanded ? "‹" : "›"}
+        </button>
       </div>
       <p className="mt-1 flex items-center gap-3 text-[13px] tabular-nums">
         <span className="text-muted">{fellows.length === 1 ? "1 fellow" : `${fellows.length} fellows`}</span>
+        {group.day !== null && group.start !== null && (
+          <span className={offList ? "text-danger" : "text-muted"} title={offList ? "Outside the facilitator's times" : undefined}>
+            {slotLabel(group.day, group.start, length)}
+          </span>
+        )}
         {green > 0 && (
           <span className="flex items-center gap-1 text-live">
             <span className="h-2 w-2 rounded-full bg-live" aria-hidden /> {green} fit
@@ -555,21 +597,7 @@ function GroupTile({
 
 
 
-      <p className="mt-3 text-[14px]">
-        {group.day !== null && group.start !== null ? (
-          <>
-            Meets <strong>{slotLabel(group.day, group.start, length)}</strong>
-            {offList && <span className="text-danger"> (outside the facilitator&apos;s times)</span>}
-          </>
-        ) : (
-          <span className="text-muted">{group.facilitatorIds.length ? "No meeting time yet" : "Pick a facilitator, then a time"}</span>
-        )}
-      </p>
-      {group.facilitatorIds.length > 0 && (
-        <button type="button" className="mt-1 self-start text-[13px] font-semibold text-accent" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
-          {expanded ? "Hide times ‹" : `All times ${group.facilitatorIds.length > 1 ? "they're all" : `${firstNames} is`} free ›`}
-        </button>
-      )}
+
 
       {best.length > 0 && (
         <div className="mt-2 space-y-1">
