@@ -142,3 +142,14 @@ export function cohortName(number: number | null, track: string, facilitatorName
 // not listed here shows in full.
 const TRACK_SHORT: Record<string, string> = { "AI Safety Fundamentals": "AISF", "AI Governance and Safety": "AI Governance" };
 export const trackShort = (track: string) => TRACK_SHORT[track] ?? track;
+
+// Other words facilitators use for a track in "Preferred track: ..." on
+// their Airtable record.
+const TRACK_ALIASES: Record<string, string[]> = { "AI Safety Fundamentals": ["Technical"], "AI Governance and Safety": ["Governance"] };
+
+// Whether a facilitator's preferences text names this track as preferred.
+export function prefersTrack(preferences: string, track: string) {
+  const said = /preferred track:\s*([^|\n]+)/i.exec(preferences)?.[1].trim().toLowerCase();
+  if (!said) return false;
+  return [track, trackShort(track), ...(TRACK_ALIASES[track] ?? [])].some((name) => name.toLowerCase() === said);
+}

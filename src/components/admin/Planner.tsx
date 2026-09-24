@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
-import { describe, fits, slotLabel, startTimes, type Availability } from "@/lib/availability";
+import { DAY_NAMES, fits, slotLabel, startTimes, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { suggestMatching } from "@/lib/matching";
-import { SESSION_LENGTHS, cohortName, nextNumber, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
+import { SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = { id: string; name: string; major: string; year: string; track: string; timetable: string; availability: Availability };
 // `preferences` and `comments` are their own words from Airtable.
@@ -41,13 +41,15 @@ export default function Planner({
   airtable: Plan;
 }) {
   const [plan, setPlan] = useState(initial);
-  const [focus, setFocus] = useState("");
-  const [onlyFits, setOnlyFits] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [over, setOver] = useState("");
   const [confirming, setConfirming] = useState<"" | "submit" | "reset">("");
   const [removing, setRemoving] = useState<PlanGroup | null>(null);
+  // A time being hovered in a cohort's list of times: lights up that
+  // cohort's fellows and everyone not in a cohort for that time.
+  const [hover, setHover] = useState<(Start & { key: string }) | null>(null);
+  const [hoverGroup, setHoverGroup] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [suggested, setSuggested] = useState<{ before: Plan; placed: number } | null>(null);
@@ -62,7 +64,6 @@ export default function Planner({
 
   const byId = useMemo(() => new Map(fellows.map((f) => [f.id, f])), [fellows]);
   const facilitator = (id: string) => facilitators.find((f) => f.id === id);
-  const firstName = (id: string) => facilitator(id)?.name.split(" ")[0] ?? "";
   // Tracks as fellows chose them, most common first.
   const tracks = useMemo(() => {
     const count = new Map<string, number>();
@@ -80,26 +81,21 @@ export default function Planner({
     if (!first) return [];
     return startTimes(first.availability, plan.length).filter((s) => rest.every((f) => fits(f.availability, s.day, s.start, plan.length)));
   };
-  // Who can make at least one of each facilitator's times.
-  const fitsFacilitator = useMemo(() => {
-    const out = new Map<string, Set<string>>();
-    for (const fac of facilitators) {
-      const starts = startTimes(fac.availability, plan.length);
-      out.set(fac.id, new Set(fellows.filter((f) => starts.some((s) => fits(f.availability, s.day, s.start, plan.length))).map((f) => f.id)));
-    }
-    return out;
-  }, [facilitators, fellows, plan.length]);
-
+  const timeFit = (f: PlannerFellow, s: Start): Fit =>
+    !hasAvailability(f.availability) ? "none" : fits(f.availability, s.day, s.start, plan.length) ? "fit" : "miss";
   const fitIn = (g: PlanGroup, f: PlannerFellow): Fit => {
+    if (hover?.key === g.key) return timeFit(f, hover);
     if (!hasAvailability(f.availability)) return "none";
     if (g.day !== null && g.start !== null) return fits(f.availability, g.day, g.start, plan.length) ? "fit" : "miss";
     if (g.facilitatorIds.length) return startsFor(g.facilitatorIds).some((s) => fits(f.availability, s.day, s.start, plan.length)) ? "fit" : "miss";
     return null;
   };
+  // Everyone not in a cohort lights up for the time or cohort under the
+  // pointer.
   const fitPool = (f: PlannerFellow): Fit => {
-    if (!focus) return null;
-    if (!hasAvailability(f.availability)) return "none";
-    return fitsFacilitator.get(focus)?.has(f.id) ? "fit" : "miss";
+    if (hover) return timeFit(f, hover);
+    const g = plan.groups.find((x) => x.key === hoverGroup);
+    return g ? fitIn(g, f) : null;
   };
 
   function move(ids: string[], to: string) {
@@ -197,8 +193,8 @@ export default function Planner({
   const matches = (f: PlannerFellow) => !q || [f.name, f.major, f.track, f.year].some((s) => s.toLowerCase().includes(q));
   const pool = plan.pool
     .map((id) => byId.get(id)!)
-    .filter((f) => f && matches(f) && (!onlyFits || !focus || fitPool(f) === "fit"))
-    .sort((a, b) => Number(fitPool(b) === "fit") - Number(fitPool(a) === "fit") || a.name.localeCompare(b.name));
+    .filter((f) => f && matches(f))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const changed = changes.moved + changes.created + changes.updated + plan.removed.length > 0;
 
   return (
@@ -226,16 +222,8 @@ export default function Planner({
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap gap-x-8 gap-y-4">
+      <div className="mt-5">
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
-        <Chips
-          label="Light up who fits"
-          size="sm"
-          options={["", ...facilitators.map((f) => f.id)]}
-          value={focus}
-          onChange={setFocus}
-          format={(id) => (id ? `${facilitator(id)!.name} · ${fitsFacilitator.get(id)?.size ?? 0}` : "Nobody")}
-        />
       </div>
 
       <div className="card mt-5 flex flex-wrap items-end gap-x-6 gap-y-3 p-4">
@@ -278,12 +266,6 @@ export default function Planner({
             <span className="text-[13px] text-muted tabular-nums">{plan.pool.length}</span>
           </div>
           <input type="search" className="field mt-2 px-3 py-1.5 text-[13.5px]" placeholder="Name, major, track or year" aria-label="Filter fellows" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {focus && (
-            <label className="mt-2 flex items-center gap-2 px-1 text-[13px] text-text-secondary">
-              <input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />
-              Only who fits {firstName(focus)}
-            </label>
-          )}
           {selected.length > 0 && plan.pool.some((id) => !selected.includes(id)) && (
             <button type="button" className="mt-2 text-left text-[13px] font-semibold text-accent" onClick={() => move(selected, POOL)}>
               Move {selected.length} selected here
@@ -319,6 +301,9 @@ export default function Planner({
                 onMoveHere={() => move(selected, g.key)}
                 onChange={(change) => setGroup(g.key, change)}
                 onRemove={() => setRemoving(g)}
+                unplaced={plan.pool.map((id) => byId.get(id)!).filter(Boolean)}
+                onHover={(s) => setHover(s ? { ...s, key: g.key } : null)}
+                onPoint={(on) => setHoverGroup((k) => (on ? g.key : k === g.key ? "" : k))}
               />
             ))}
             <button
@@ -464,6 +449,9 @@ function GroupTile({
   onMoveHere,
   onChange,
   onRemove,
+  unplaced,
+  onHover,
+  onPoint,
 }: {
   group: PlanGroup;
   name: string;
@@ -480,7 +468,12 @@ function GroupTile({
   onMoveHere: () => void;
   onChange: (change: Partial<PlanGroup>) => void;
   onRemove: () => void;
+  unplaced: PlannerFellow[];
+  onHover: (s: Start | null) => void;
+  onPoint: (on: boolean) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const firstNames = group.facilitatorIds.map((id) => facilitators.find((f) => f.id === id)?.name.split(" ")[0]).filter(Boolean).join(" and ");
   const green = fellows.filter((f) => fitIn(f) === "fit").length;
   const red = fellows.filter((f) => fitIn(f) === "miss").length;
   const value = group.day !== null && group.start !== null ? `${group.day}:${group.start}` : "";
@@ -496,24 +489,35 @@ function GroupTile({
     : [];
 
   return (
-    <section {...dropTarget} aria-label={name} className={`card flex flex-col p-4 ${over ? "ring-2 ring-accent" : ""}`}>
+    <section
+      {...dropTarget}
+      onMouseEnter={() => onPoint(true)}
+      onMouseLeave={() => onPoint(false)}
+      aria-label={name}
+      className={`card grid gap-4 p-4 ${expanded ? "xl:col-span-2 md:grid-cols-[1fr_280px]" : ""} ${over ? "ring-2 ring-accent" : ""}`}
+    >
+      <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h3 className="text-[16px] font-semibold">{name}</h3>
         {tracks.length > 1 && (
-          <div className="flex overflow-hidden rounded-full border border-line" role="radiogroup" aria-label={`Track for ${name}`}>
-            {tracks.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={group.track === t}
-                title={t}
-                onClick={() => onChange({ track: t })}
-                className={`px-2.5 py-0.5 text-[12.5px] font-semibold ${group.track === t ? "bg-accent text-white" : "text-muted hover:text-accent"}`}
-              >
-                {trackShort(t)}
-              </button>
-            ))}
+          <div className="flex rounded-full border border-line" role="radiogroup" aria-label={`Track for ${name}`}>
+            {tracks.map((t) => {
+              const preferredBy = facilitators.filter((p) => group.facilitatorIds.includes(p.id) && prefersTrack(p.preferences, t)).map((p) => p.name.split(" ")[0]);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={group.track === t}
+                  title={preferredBy.length ? `${t}. ${preferredBy.join(" and ")} prefer${preferredBy.length === 1 ? "s" : ""} this track.` : t}
+                  onClick={() => onChange({ track: t })}
+                  className={`relative rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${group.track === t ? "bg-accent text-white" : "text-muted hover:text-accent"}`}
+                >
+                  {preferredBy.length > 0 && <span aria-hidden className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-live ring-2 ring-card" />}
+                  {trackShort(t)}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -549,50 +553,23 @@ function GroupTile({
         })}
       </div>
 
-      {group.facilitatorIds.map((id) => {
-        const p = facilitators.find((f) => f.id === id);
-        if (!p) return null;
-        const free = describe(p.availability);
-        return (
-          <div key={id} className="mt-3 rounded-[10px] bg-paper px-3 py-2 text-[12.5px] leading-relaxed text-text-secondary">
-            {p.preferences && (
-              <p>
-                <span className="font-semibold text-text">{p.name.split(" ")[0]}:</span> <span className="font-semibold text-accent">{p.preferences}</span>
-              </p>
-            )}
-            <details>
-              <summary className="cursor-pointer font-semibold text-text">When {p.name.split(" ")[0]} is free</summary>
-              <div className="mt-1">{free.length ? free.map((line) => <p key={line}>{line}</p>) : <p>No times given yet.</p>}</div>
-              {p.comments && <p className="mt-2 whitespace-pre-line">{p.comments}</p>}
-            </details>
-          </div>
-        );
-      })}
 
-      <label className="mt-3 block">
-        <span className="sr-only">Meeting time for {name}</span>
-        <select
-          className="field py-1.5 text-[14px]"
-          value={value}
-          disabled={!group.facilitatorIds.length && !value}
-          onChange={(e) => {
-            const [day, start] = e.target.value ? e.target.value.split(":").map(Number) : [null, null];
-            onChange({ day, start });
-          }}
-        >
-          <option value="">{group.facilitatorIds.length ? (starts.length ? "Pick a meeting time" : "No times work for every facilitator") : "Pick a facilitator first"}</option>
-          {offList && (
-            <option value={value}>
-              {slotLabel(group.day!, group.start!, length)} · {whoFits({ day: group.day!, start: group.start! }).length} of {fellows.length} fit (outside the facilitator&apos;s times)
-            </option>
-          )}
-          {starts.map((s) => (
-            <option key={`${s.day}:${s.start}`} value={`${s.day}:${s.start}`}>
-              {slotLabel(s.day, s.start, length)} · {whoFits(s).length} of {fellows.length} fit
-            </option>
-          ))}
-        </select>
-      </label>
+
+      <p className="mt-3 text-[14px]">
+        {group.day !== null && group.start !== null ? (
+          <>
+            Meets <strong>{slotLabel(group.day, group.start, length)}</strong>
+            {offList && <span className="text-danger"> (outside the facilitator&apos;s times)</span>}
+          </>
+        ) : (
+          <span className="text-muted">{group.facilitatorIds.length ? "No meeting time yet" : "Pick a facilitator, then a time"}</span>
+        )}
+      </p>
+      {group.facilitatorIds.length > 0 && (
+        <button type="button" className="mt-1 self-start text-[13px] font-semibold text-accent" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
+          {expanded ? "Hide times ‹" : `All times ${group.facilitatorIds.length > 1 ? "they're all" : `${firstNames} is`} free ›`}
+        </button>
+      )}
 
       {best.length > 0 && (
         <div className="mt-2 space-y-1">
@@ -636,6 +613,100 @@ function GroupTile({
       <button type="button" className="mt-3 self-start text-[12.5px] font-semibold text-muted hover:text-danger" onClick={onRemove}>
         Delete this cohort
       </button>
+      </div>
+      {expanded && (
+        <TimeList
+          starts={starts}
+          length={length}
+          fellows={fellows}
+          unplaced={unplaced}
+          current={group.day !== null && group.start !== null ? { day: group.day, start: group.start } : null}
+          onHover={onHover}
+          onPick={(s) => onChange({ day: s.day, start: s.start })}
+          onClose={() => {
+            setExpanded(false);
+            onHover(null);
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+// Every time the cohort's facilitators are all free, by day. Hovering one
+// lights up the cohort's fellows, and everyone not in a cohort, for that
+// time; clicking picks it.
+function TimeList({
+  starts,
+  length,
+  fellows,
+  unplaced,
+  current,
+  onHover,
+  onPick,
+  onClose,
+}: {
+  starts: Start[];
+  length: number;
+  fellows: PlannerFellow[];
+  unplaced: PlannerFellow[];
+  current: Start | null;
+  onHover: (s: Start | null) => void;
+  onPick: (s: Start) => void;
+  onClose: () => void;
+}) {
+  const can = (list: PlannerFellow[], s: Start) => list.filter((f) => fits(f.availability, s.day, s.start, length)).length;
+  const days = [...new Set(starts.map((s) => s.day))];
+  return (
+    <div className="slide-in min-w-0 border-t border-line pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4" onMouseLeave={() => onHover(null)}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">Times that work</p>
+        <button type="button" className="text-[13px] font-semibold text-muted hover:text-accent" onClick={onClose} aria-label="Hide times">
+          ‹ Hide
+        </button>
+      </div>
+      {starts.length === 0 && <p className="mt-2 text-[13px] text-muted">No time works for every facilitator.</p>}
+      <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1">
+        {days.map((day) => (
+          <div key={day}>
+            <p className="text-[13px] font-semibold">{DAY_NAMES[day]}</p>
+            <ul className="mt-1 space-y-0.5">
+              {starts
+                .filter((s) => s.day === day)
+                .map((s) => {
+                  const green = can(fellows, s);
+                  const on = current?.day === s.day && current.start === s.start;
+                  return (
+                    <li key={s.start}>
+                      <button
+                        type="button"
+                        title={slotLabel(s.day, s.start, length)}
+                        onMouseEnter={() => onHover(s)}
+                        onFocus={() => onHover(s)}
+                        onBlur={() => onHover(null)}
+                        onClick={() => onPick(s)}
+                        aria-pressed={on}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[13px] tabular-nums ${on ? "bg-accent text-white" : "hover:bg-paper"}`}
+                      >
+                        <span>
+                          {timeLabel(s.start)} to {timeLabel(s.start + length)}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2 text-[12px]">
+                          <span className={on ? "" : "text-live"}>{green} ✓</span>
+                          <span className={on ? "" : "text-danger"}>{fellows.length - green} ✗</span>
+                          <span className={on ? "" : "text-muted"} title="Fellows not in a cohort who can make it">
+                            +{can(unplaced, s)}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-muted">✓ and ✗ count this cohort. + counts fellows not in a cohort who can make it.</p>
+    </div>
   );
 }
