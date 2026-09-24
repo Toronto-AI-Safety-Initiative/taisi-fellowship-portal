@@ -47,3 +47,10 @@ The corner button posts to `/api/report`, which opens a GitHub issue. It needs `
 ## Design rules
 
 Warm paper background (`paper`) with softly rounded panels (`.card`), fields and buttons. No dropdowns: choices are tap-to-pick buttons (`Chips`). Form labels use the Airtable field wording; don't add explanatory copy to forms without asking. Reading icons come from Google's favicon service. No em dashes in copy. Plain, direct language. Purple (`accent`) carries buttons and links; amber only on purple, as a small highlight, or for stars.
+
+## Deployment
+
+- Code: private repo `Y0sya/taisi-fellowship-portal`. Hosting: Vercel project `taisi-fellowship-portal` in "Yosya's projects", at https://taisi-fellowship-portal.vercel.app and `fellowship.taisi.ca` (DNS at Squarespace: a CNAME for `fellowship` and a TXT for `_vercel`).
+- Until Vercel's GitHub app is connected to the repo, deploy with `npx vercel deploy --prod` from this folder (`.vercelignore` keeps the PDFs, zip and env files out of the upload).
+- Production env vars: `AIRTABLE_PAT`, `AIRTABLE_BASE_ID`, `SESSION_SECRET`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `GITHUB_REPO`. Without `RESEND_API_KEY` the live site tells people sign-up email isn't working rather than pretending it sent. "Report a problem" also needs `GITHUB_TOKEN`.
+- New cohorts: content (weeks, readings, guides, links) lives in Airtable and is edited from the admin view, so reusing the site means a new base (run `scripts/setup-airtable.mjs`, then update the IDs in `src/lib/schema.ts`) or clearing this one's roster and content.
