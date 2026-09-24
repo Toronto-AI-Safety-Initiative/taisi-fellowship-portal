@@ -125,6 +125,8 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
     week,
     overall: null as number | null,
     facilitation: null as number | null,
+    facilitatorBetter: "",
+    facilitatorWell: "",
     food: null as number | null,
     prepTime: "",
     workedWell: "",
@@ -154,6 +156,8 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
       <WeekSelect value={f.week} weeks={weeks} onChange={(v) => set("week", v)} />
       <Scale label="Overall session rating" max={10} value={f.overall} onChange={(v) => set("overall", v)} required />
       <Scale label="Facilitation rating" max={10} value={f.facilitation} onChange={(v) => set("facilitation", v)} />
+      <Text label="What could your facilitator have done better?" value={f.facilitatorBetter} onChange={(v) => set("facilitatorBetter", v)} />
+      <Text label="Is there anything your facilitator did that worked really well?" value={f.facilitatorWell} onChange={(v) => set("facilitatorWell", v)} />
       <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} />
       <Select label="Preparation time" options={FELLOW_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
       <Text label="What worked well" value={f.workedWell} onChange={(v) => set("workedWell", v)} />

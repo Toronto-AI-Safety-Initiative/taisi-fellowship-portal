@@ -74,6 +74,8 @@ export default function AdminFeedback({
                 ]}
                 extra={r.prepTime && `Prepared ${r.prepTime.toLowerCase()}`}
                 answers={[
+                  ["Facilitator could have done better", r.facilitatorBetter],
+                  ["Facilitator did really well", r.facilitatorWell],
                   ["Worked well", r.workedWell],
                   ["Didn't work so well", r.notSoWell],
                   ["Suggestions", r.suggestions],

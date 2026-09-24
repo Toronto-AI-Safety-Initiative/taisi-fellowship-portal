@@ -38,6 +38,8 @@ export const POST = withViewer(async (viewer, body) => {
           [F.sessionFeedback.week]: `Week ${week}`,
           [F.sessionFeedback.overall]: overall,
           [F.sessionFeedback.facilitation]: int(body.facilitation, 1, 10),
+          [F.sessionFeedback.facilitatorBetter]: text(body.facilitatorBetter).trim(),
+          [F.sessionFeedback.facilitatorWell]: text(body.facilitatorWell).trim(),
           [F.sessionFeedback.food]: int(body.food, 1, 5),
           [F.sessionFeedback.workedWell]: text(body.workedWell).trim(),
           [F.sessionFeedback.notSoWell]: text(body.notSoWell).trim(),
@@ -50,6 +52,7 @@ export const POST = withViewer(async (viewer, body) => {
       ],
       { typecast: true },
     );
+    expire("session-feedback");
     // Marks that they gave feedback this week, for the checkmark on the
     // button. The feedback row itself stays unlinked to them.
     const fellow = viewer.person as Fellow;

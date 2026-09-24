@@ -138,10 +138,14 @@ export const getRoster = cache(async () => {
   return { fellows, facilitators, cohorts };
 });
 
-export const getAccounts = cache(async (): Promise<Account[]> => {
+export const getAccounts = cache((fresh = false) => loadAccounts(fresh));
+
+// `fresh` skips the cache, for sign-in when the cached copy didn't match:
+// an account an organizer added or changed in Airtable works straight away.
+async function loadAccounts(fresh: boolean): Promise<Account[]> {
   const rows = await list(T.accounts, {
     fields: [F.accounts.email, F.accounts.role, F.accounts.fellow, F.accounts.facilitator, F.accounts.passwordHash, F.accounts.dismissed],
-    cache: { revalidate: 300, tags: ["accounts"] },
+    cache: fresh ? "none" : { revalidate: 300, tags: ["accounts"] },
   });
   return rows.flatMap((r) => {
     const label = choice(r.fields[F.accounts.role]);
@@ -152,7 +156,7 @@ export const getAccounts = cache(async (): Promise<Account[]> => {
     const dismissed = str(r.fields[F.accounts.dismissed]).split(/\s+/).filter(Boolean);
     return [{ id: r.id, email, role, personId, hash: str(r.fields[F.accounts.passwordHash]), dismissed }];
   });
-});
+}
 
 export const getContent = cache(async () => {
   const opts = { cache: { revalidate: 60, tags: ["content"] } } as const;
@@ -302,6 +306,8 @@ export type SessionFeedback = {
   suggestions: string;
   comments: string;
   name: string;
+  facilitatorBetter: string;
+  facilitatorWell: string;
 };
 export type FacilitatorReport = {
   id: string;
@@ -350,6 +356,8 @@ export async function getFeedback() {
         suggestions: str(r.fields[f.suggestions]),
         comments: str(r.fields[f.comments]),
         name: str(r.fields[f.name]),
+        facilitatorBetter: str(r.fields[f.facilitatorBetter]),
+        facilitatorWell: str(r.fields[f.facilitatorWell]),
       })),
     ) satisfies SessionFeedback[],
     reports: newestFirst(
@@ -385,6 +393,27 @@ export async function getFeedback() {
 
 // `preview` is set when an admin is looking through a stand-in fellow's or
 // facilitator's eyes. Nothing done in a preview is saved.
+// What fellows said about their facilitator, for the facilitator's Feedback
+// tab. Only those two answers and the week: no names or other answers.
+export async function getFacilitatorFeedback(cohortId: string) {
+  const f = F.sessionFeedback;
+  const rows = await list(T.sessionFeedback, {
+    fields: [f.cohort, f.week, f.date, f.facilitatorBetter, f.facilitatorWell],
+    cache: { revalidate: 60, tags: ["session-feedback"] },
+  });
+  return rows
+    .filter((r) => ids(r.fields[f.cohort]).includes(cohortId))
+    .map((r) => ({
+      id: r.id,
+      week: choice(r.fields[f.week]),
+      date: str(r.fields[f.date]) || r.createdTime,
+      better: str(r.fields[f.facilitatorBetter]).trim(),
+      well: str(r.fields[f.facilitatorWell]).trim(),
+    }))
+    .filter((r) => r.better || r.well)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export type Viewer = { account: Account; person: Person | Fellow; cohorts: Cohort[]; preview?: boolean };
 
 async function signedIn() {

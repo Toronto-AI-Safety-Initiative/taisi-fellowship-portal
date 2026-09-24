@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { fail, readJson } from "@/lib/api";
-import { update } from "@/lib/airtable";
+import { expire, update } from "@/lib/airtable";
 import { checkPassword, normalizeEmail, tooMany } from "@/lib/auth";
 import { getAccounts } from "@/lib/data";
 import { F, T } from "@/lib/schema";
@@ -16,8 +16,17 @@ export async function POST(request: Request) {
     if (!email || !password) return fail(400, "Enter your email and password.");
     if (tooMany(`login:${email}`, 10, 15 * 60e3)) return fail(429, "Too many attempts. Wait a few minutes and try again.");
 
-    const account = (await getAccounts()).find((a) => a.email === email);
-    if (!account || !(await checkPassword(password, account.hash))) return fail(401, WRONG);
+    const match = async (fresh: boolean) => {
+      const account = (await getAccounts(fresh)).find((a) => a.email === email);
+      return account && (await checkPassword(password, account.hash)) ? account : null;
+    };
+    let account = await match(false);
+    if (!account) {
+      account = await match(true);
+      if (!account) return fail(401, WRONG);
+      // The cache was behind Airtable; refresh it for everyone else too.
+      expire("accounts");
+    }
 
     after(() =>
       update(T.accounts, [{ id: account.id, fields: { [F.accounts.lastSignIn]: new Date().toISOString() } }]).catch(console.error),

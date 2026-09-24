@@ -15,6 +15,7 @@ import WeekMenu from "@/components/WeekMenu";
 import {
   DEMO_FELLOWS,
   getContent,
+  getFacilitatorFeedback,
   getInbox,
   getNote,
   getReadingLogs,
@@ -73,7 +74,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
 
   // Facilitators can pin the guide or the readings, which then stays beside
   // whichever tab they open.
-  const tab = ["guide", "attendance", "readings"].includes(params.tab ?? "") ? params.tab! : "guide";
+  const tab = ["guide", "attendance", "readings", "feedback"].includes(params.tab ?? "") ? params.tab! : "guide";
   const pin = params.pin === "guide" || params.pin === "readings" ? params.pin : "";
   const href = (w: number, t = tab, c = cohort?.id, p = pin) =>
     isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p && { pin: p }) })}`;
@@ -282,6 +283,7 @@ async function FacilitatorWeek({
     ["guide", "Facilitator guide"],
     ["readings", "Readings"],
     ["attendance", "Attendance"],
+    ["feedback", "Feedback"],
   ];
   // The pin control on a panel: pins it, or unpins it if it's the pinned one.
   const pinFor = (panel: string) => ({ href: link(tab, pin === panel ? "" : panel), pinned: pin === panel });
@@ -303,6 +305,31 @@ async function FacilitatorWeek({
       );
     }
     if (!cohort) return <p className="text-[15px] text-muted">You aren&apos;t linked to a cohort in Airtable yet.</p>;
+    if (name === "feedback") {
+      const rows = await getFacilitatorFeedback(cohort.id);
+      if (!rows.length) return <p className="text-[15px] text-muted">No feedback from your cohort yet.</p>;
+      return (
+        <ul className="space-y-2.5">
+          {rows.map((r) => (
+            <li key={r.id} className="card px-5 py-4">
+              <p className="text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">{r.week}</p>
+              {r.better && (
+                <div className="mt-2">
+                  <p className="text-[13px] font-semibold">What could your facilitator have done better?</p>
+                  <p className="mt-0.5 text-[14.5px] leading-relaxed whitespace-pre-wrap">{r.better}</p>
+                </div>
+              )}
+              {r.well && (
+                <div className="mt-2">
+                  <p className="text-[13px] font-semibold">Is there anything your facilitator did that worked really well?</p>
+                  <p className="mt-0.5 text-[14.5px] leading-relaxed whitespace-pre-wrap">{r.well}</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      );
+    }
     if (!ATTENDANCE_FIELDS[week.number]) return <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>;
     const visits = (await getVisits()).filter((v) => v.cohortId === cohort.id && v.week === week.number);
     const visitors = visits.flatMap((v) => {

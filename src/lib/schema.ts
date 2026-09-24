@@ -132,6 +132,8 @@ export const F = {
     prepTime: "fldz8X98LBfXUv6FY",
     name: "fldix7ghTKdFsXYtc",
     cohort: "fldWT72Y1CurVKPgH",
+    facilitatorBetter: "fldvYZxYJoDZmf4f1",
+    facilitatorWell: "fldK3gPQ1MrAbWKXq",
   },
   facilitatorReport: {
     name: "fldl6kSATinAHAF4d",

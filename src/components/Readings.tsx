@@ -59,8 +59,8 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
         ) : (
           <span className="text-[15px] leading-snug font-semibold">{reading.title}</span>
         )}
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
-          {[reading.time, !!draft.minutes && `took you ${draft.minutes} min`].filter(Boolean).join(" · ")}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+          {!!draft.minutes && <span>took you {draft.minutes} min</span>}
           {editable && <Stars value={draft.rating} onChange={(rating) => setDraft((d) => ({ ...d, rating }))} label={reading.title} />}
           {editable && <SaveNote state={state} error={error} />}
         </div>
@@ -72,6 +72,11 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
         {reading.parts.length > 0 && <Parts parts={reading.parts} />}
       </div>
 
+      {reading.time && (
+        <span className="mt-0.5 shrink-0 rounded-full bg-accent px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-white tabular-nums">
+          {reading.time}
+        </span>
+      )}
       {editable && (
         <div className="flex shrink-0 items-start gap-1">
           <button
