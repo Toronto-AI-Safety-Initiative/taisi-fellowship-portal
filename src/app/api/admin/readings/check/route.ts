@@ -55,15 +55,26 @@ export const POST = withViewer(
     }));
 
     const client = new Anthropic();
-    const response = await client.beta.messages.parse({
-      model: "claude-opus-5",
-      max_tokens: 8000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(Suggestions) },
-      system: INSTRUCTIONS,
-      messages: [{ role: "user", content: JSON.stringify(items, null, 1) }],
-    });
+    let response;
+    try {
+      response = await client.beta.messages.parse({
+        model: "claude-opus-5",
+        max_tokens: 8000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: betaZodOutputFormat(Suggestions) },
+        system: INSTRUCTIONS,
+        messages: [{ role: "user", content: JSON.stringify(items, null, 1) }],
+      });
+    } catch (err) {
+      console.error(err);
+      if (err instanceof Anthropic.APIError && /credit balance/i.test(err.message)) {
+        return fail(402, "The Anthropic account is out of credits. Add some at console.anthropic.com under Plans & Billing.");
+      }
+      if (err instanceof Anthropic.AuthenticationError) return fail(502, "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY in Vercel.");
+      if (err instanceof Anthropic.RateLimitError) return fail(429, "The AI check is busy. Try again in a minute.");
+      return fail(502, "The AI check couldn't run. Try again in a minute.");
+    }
     if (response.stop_reason === "refusal" || !response.parsed_output) {
       return fail(502, "The AI check didn't return suggestions this time. Try again.");
     }
