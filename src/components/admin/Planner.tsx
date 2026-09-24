@@ -233,12 +233,25 @@ export default function Planner({
   useEffect(() => {
     const measure = () => {
       const top = (columnsRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
-      setColumnsHeight(Math.max(420, window.innerHeight - top - 16));
+      setColumnsHeight(Math.max(420, window.innerHeight - top));
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    // Scrolling with the pointer anywhere outside the two columns (the
+    // margins, the controls) scrolls the cohorts.
+    const wheel = (e: WheelEvent) => {
+      const cohorts = cohortsRef.current;
+      const target = e.target as Element;
+      if (!cohorts || window.innerWidth < 1024 || target.closest?.("[data-pool], [data-cohorts], dialog, aside")) return;
+      cohorts.scrollBy({ top: e.deltaY });
+    };
+    window.addEventListener("wheel", wheel, { passive: true });
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("wheel", wheel);
+    };
   }, []);
+  const cohortsRef = useRef<HTMLDivElement>(null);
   // The panel grows leftward out of the "Not in a cohort" list, into the
   // margin beside it, so nothing on the page moves. `room` is how wide that
   // margin is.
@@ -393,7 +406,7 @@ export default function Planner({
           ref={poolRef}
           aria-label="Not in a cohort"
           data-pool
-          className={`card relative flex max-h-[calc(100vh-7rem)] flex-col p-3 lg:h-full lg:max-h-none ${over === POOL ? "ring-2 ring-accent" : ""} ${
+          className={`card relative flex max-h-[calc(100vh-7rem)] flex-col p-3 lg:h-full lg:max-h-none lg:rounded-b-none lg:border-b-0 ${over === POOL ? "ring-2 ring-accent" : ""} ${
             viewing && room >= 260 ? "rounded-l-none" : ""
           }`}
         >
@@ -446,7 +459,7 @@ export default function Planner({
           )}
         </section>
 
-        <div className="lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:pb-20">
+        <div ref={cohortsRef} data-cohorts className="lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:pb-20">
           <div className="grid gap-4 xl:grid-cols-2">
             {plan.groups.map((g) => (
               <GroupTile
