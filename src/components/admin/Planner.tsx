@@ -168,7 +168,8 @@ export default function Planner({
   const [viewing, setViewing] = useState("");
   const toggle = (id: string) => {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-    setViewing(id);
+    // A second click on the same fellow closes their panel.
+    setViewing((v) => (v === id ? "" : id));
   };
   const drop = (to: string) => (e: React.DragEvent) => {
     e.preventDefault();
@@ -282,7 +283,10 @@ export default function Planner({
         </div>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_1fr]">
+      <div className={`mt-6 grid items-start gap-5 ${viewing ? "lg:grid-cols-[320px_300px_minmax(0,1fr)]" : "lg:grid-cols-[320px_minmax(0,1fr)]"}`}>
+        {viewing && byId.has(viewing) && (
+          <PersonPanel inline key={viewing} name={byId.get(viewing)!.name} background={byId.get(viewing)} onClose={() => setViewing("")} />
+        )}
         <section
           {...dropTarget(POOL)}
           aria-label="Not in a cohort"
@@ -310,7 +314,7 @@ export default function Planner({
         </section>
 
         <div>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className={`grid gap-4 ${viewing ? "" : "xl:grid-cols-2"}`}>
             {plan.groups.map((g) => (
               <GroupTile
                 key={g.key}
@@ -348,9 +352,6 @@ export default function Planner({
         </div>
       </div>
 
-      {viewing && byId.has(viewing) && (
-        <PersonPanel key={viewing} name={byId.get(viewing)!.name} background={byId.get(viewing)} onClose={() => setViewing("")} />
-      )}
 
       <Sheet open={confirming === "submit"} onClose={() => setConfirming("")} title="Finalize cohorts?">
         <ul className="list-disc space-y-1 pl-5 text-[15px]">

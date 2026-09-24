@@ -29,9 +29,10 @@ export type PersonRow = {
 // `cohort` is missing for the "Not in a cohort" group.
 export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[]; cohort?: Cohort };
 
-const FILTERS = ["everyone", "noAccount", "noSurvey"] as const;
+// Filters that can be combined: each one narrows the list further.
+const FILTERS = ["noAccount", "noSurvey"] as const;
 type Filter = (typeof FILTERS)[number];
-const FILTER_LABEL: Record<Filter, string> = { everyone: "Everyone", noAccount: "No account yet", noSurvey: "No survey 0 yet" };
+const FILTER_LABEL: Record<Filter, string> = { noAccount: "No account yet", noSurvey: "No survey 0 yet" };
 const WEEKS = Object.keys(ATTENDANCE_FIELDS).map(Number);
 
 const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
@@ -59,7 +60,7 @@ export default function People({
   groups: CohortGroup[];
   facilitatorList: { id: string; name: string }[];
 }) {
-  const [filter, setFilter] = useState<Filter>("everyone");
+  const [filters, setFilters] = useState<Filter[]>([]);
   const [layout, setLayout] = useState<"cohorts" | "list">("cohorts");
   const [viewing, setViewing] = useState<PersonRow | null>(null);
   // Clicking the same name again closes the panel.
@@ -70,7 +71,8 @@ export default function People({
   const fellows = everyone.filter((p) => p.role === "fellow" && !p.status);
   const facilitators = everyone.filter((p) => p.role === "facilitator");
   const left = everyone.filter((p) => p.status).length;
-  const keep = (p: PersonRow) => (filter === "noAccount" ? !p.account : filter === "noSurvey" ? p.role === "fellow" && !p.survey0 : true);
+  const keep = (p: PersonRow) =>
+    (!filters.includes("noAccount") || !p.account) && (!filters.includes("noSurvey") || (p.role === "fellow" && !p.survey0));
 
   return (
     <div>
@@ -101,7 +103,27 @@ export default function People({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Chips size="sm" options={["cohorts", "list"] as const} value={layout} onChange={setLayout} format={(l) => (l === "cohorts" ? "By cohort" : "One list")} />
-              <Chips size="sm" options={FILTERS} value={filter} onChange={setFilter} format={(f) => FILTER_LABEL[f]} />
+              <div className="flex items-center gap-2" role="group" aria-label="Show only">
+                {filters.length > 0 && (
+                  <button type="button" className="text-[12.5px] font-semibold text-muted hover:text-accent" onClick={() => setFilters([])}>
+                    Clear
+                  </button>
+                )}
+                {FILTERS.map((f) => {
+                  const on = filters.includes(f);
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setFilters((list) => (on ? list.filter((x) => x !== f) : [...list, f]))}
+                      className={`border px-2.5 py-1 text-[12.5px] font-semibold ${on ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+                    >
+                      {FILTER_LABEL[f]}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-text-secondary">
               {Object.entries(MARK).map(([status, m]) => (
@@ -136,7 +158,7 @@ export default function People({
 
           {layout === "cohorts" && groups.map((g) => {
             const shown = g.people.filter(keep);
-            if (!shown.length && filter !== "everyone") return null;
+            if (!shown.length && filters.length) return null;
             const emails = g.people.filter((p) => !p.status).map((p) => p.email).filter(Boolean);
             return (
               <section key={g.id || "none"} className="mt-8">
