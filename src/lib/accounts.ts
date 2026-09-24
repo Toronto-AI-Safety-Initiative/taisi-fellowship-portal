@@ -5,7 +5,9 @@ import { sendSetupEmail } from "./email";
 
 export async function everyone() {
   const [roster, accounts] = await Promise.all([getRoster(), getAccounts()]);
-  const people: Person[] = [...roster.fellows, ...roster.facilitators];
+  // Facilitators first: someone who applied as a fellow and now facilitates
+  // signs up as a facilitator.
+  const people: Person[] = [...roster.facilitators, ...roster.fellows];
   return { roster, accounts, people };
 }
 
