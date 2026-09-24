@@ -97,7 +97,7 @@ export default function People({
 
       <div className={`mt-8 ${viewing ? "lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-5" : ""}`}>
         {viewing && (
-          <PersonPanel inline key={viewing.id} name={viewing.name} background={backgrounds[viewing.id]} onClose={() => setViewing(null)} />
+          <PersonPanel placement="inline" key={viewing.id} name={viewing.name} background={backgrounds[viewing.id]} onClose={() => setViewing(null)} />
         )}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">

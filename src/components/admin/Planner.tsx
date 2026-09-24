@@ -283,15 +283,12 @@ export default function Planner({
         </div>
       </div>
 
-      <div className={`mt-6 grid items-start gap-5 ${viewing ? "lg:grid-cols-[320px_300px_minmax(0,1fr)]" : "lg:grid-cols-[320px_minmax(0,1fr)]"}`}>
-        {viewing && byId.has(viewing) && (
-          <PersonPanel inline key={viewing} name={byId.get(viewing)!.name} background={byId.get(viewing)} onClose={() => setViewing("")} />
-        )}
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <section
           {...dropTarget(POOL)}
           aria-label="Not in a cohort"
           data-pool
-          className={`card flex flex-col p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""}`}
+          className={`card relative flex flex-col p-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] ${over === POOL ? "ring-2 ring-accent" : ""}`}
         >
           <div className="flex items-baseline justify-between gap-2 px-1">
             <h3 className="text-[16px] font-semibold">Not in a cohort</h3>
@@ -311,10 +308,13 @@ export default function Planner({
             ))}
             {pool.length === 0 && <li className="px-1 py-2 text-[13px] text-muted">{plan.pool.length ? "No one matches." : "Everyone is in a cohort."}</li>}
           </ul>
+          {viewing && byId.has(viewing) && (
+            <PersonPanel placement="beside" key={viewing} name={byId.get(viewing)!.name} background={byId.get(viewing)} onClose={() => setViewing("")} />
+          )}
         </section>
 
         <div>
-          <div className={`grid gap-4 ${viewing ? "" : "xl:grid-cols-2"}`}>
+          <div className="grid gap-4 xl:grid-cols-2">
             {plan.groups.map((g) => (
               <GroupTile
                 key={g.key}

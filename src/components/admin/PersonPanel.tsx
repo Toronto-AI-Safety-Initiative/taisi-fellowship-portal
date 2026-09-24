@@ -7,18 +7,20 @@ import { useEffect } from "react";
 // question wording.
 export type Background = { major: string; year: string; track: string; prior: string; ml: string };
 
-// `inline` sits in the page's layout (the People tab, to the left of the
-// list); otherwise it's fixed down the right of the window.
+// Where it goes: "inline" takes a place in the page's layout (the People
+// tab, left of the list); "beside" floats just right of its positioned
+// parent without moving anything (the planner's "Not in a cohort" list);
+// "fixed" runs down the right of the window.
 export default function PersonPanel({
   name,
   background,
   onClose,
-  inline = false,
+  placement = "fixed",
 }: {
   name: string;
   background?: Background;
   onClose: () => void;
-  inline?: boolean;
+  placement?: "inline" | "beside" | "fixed";
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -31,9 +33,11 @@ export default function PersonPanel({
     <aside
       aria-label={name}
       className={
-        inline
+        placement === "inline"
           ? "slide-left card mb-5 flex flex-col lg:sticky lg:top-20 lg:mb-0 lg:max-h-[calc(100vh-6rem)]"
-          : "slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
+          : placement === "beside"
+            ? "slide-in card fixed inset-x-4 top-20 bottom-4 z-30 flex flex-col shadow-[8px_8px_24px_rgba(27,6,48,0.12)] lg:absolute lg:inset-x-auto lg:top-0 lg:bottom-auto lg:left-full lg:ml-3 lg:max-h-[calc(100vh-6rem)] lg:w-[340px]"
+            : "slide-in fixed top-16 right-0 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-card shadow-[-8px_0_24px_rgba(27,6,48,0.08)]"
       }
     >
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
