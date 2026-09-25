@@ -5,6 +5,9 @@ import type { Reading, ReadingLog } from "@/lib/data";
 import { send, useAutosave, type SaveState } from "@/lib/client";
 import Markdown from "./Markdown";
 
+// A small tag beside a section's name, like "Required" for Core.
+const SECTION_TAGS: Record<string, string> = { Core: "Required" };
+
 // The week's readings, grouped by section in the order set in the admin
 // view. Fellows can mark each one done, rate it, and log how long it took;
 // facilitators see the list alone.
@@ -29,6 +32,9 @@ export default function Readings({ readings, logs, editable }: { readings: Readi
         <section key={s.name}>
           <h3 className="mb-2.5 flex items-baseline gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
             {s.name}
+            {SECTION_TAGS[s.name] && (
+              <span className="rounded-full bg-accent/10 px-2 text-[11px] leading-[18px] font-semibold tracking-normal text-accent normal-case">{SECTION_TAGS[s.name]}</span>
+            )}
             {sectionTime(s.items, partsOf) && <span className="tracking-normal normal-case">· {sectionTime(s.items, partsOf)}</span>}
           </h3>
           <ul className="space-y-2">
