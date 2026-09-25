@@ -317,7 +317,7 @@ export async function getBackgrounds() {
   const [fellowRows, applicantRows] = await Promise.all([
     list(T.fellows, { fields: [F.fellows.applicant], cache: "none" }),
     list(T.applicants, {
-      fields: [F.applicants.major, F.applicants.year, F.applicants.track, F.applicants.prior, F.applicants.ml, F.applicants.linkedin, F.applicants.resume],
+      fields: [F.applicants.major, F.applicants.year, F.applicants.track, F.applicants.prior, F.applicants.hopes, F.applicants.ml, F.applicants.linkedin, F.applicants.resume],
       cache: "none",
     }),
   ]);
@@ -334,6 +334,7 @@ export async function getBackgrounds() {
             year: choice(a[F.applicants.year]),
             track: choice(a[F.applicants.track]),
             prior: str(a[F.applicants.prior]).trim(),
+            hopes: str(a[F.applicants.hopes]).trim(),
             ml: str(a[F.applicants.ml]).trim(),
             // Free text: usually a LinkedIn or personal site, sometimes more.
             links: str(a[F.applicants.linkedin]).trim(),

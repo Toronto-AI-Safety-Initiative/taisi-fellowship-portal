@@ -122,7 +122,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     // Fellows who dropped out or declined stay out of the planner.
     const activeRoster = { ...roster, fellows: roster.fellows.filter((f) => !f.status) };
     const plannerFellows = activeRoster.fellows
-      .map((f) => ({ id: f.id, name: f.name, timetable: f.timetable, availability: parseTimetable(f.timetable), ...(planner.profiles.get(f.id) ?? { major: "", year: "", track: "", prior: "", ml: "", links: "", resume: [] }) }))
+      .map((f) => ({ id: f.id, name: f.name, timetable: f.timetable, availability: parseTimetable(f.timetable), ...(planner.profiles.get(f.id) ?? { major: "", year: "", track: "", prior: "", hopes: "", ml: "", links: "", resume: [] }) }))
       .sort((a, b) => a.name.localeCompare(b.name));
     body = (
       <Planner

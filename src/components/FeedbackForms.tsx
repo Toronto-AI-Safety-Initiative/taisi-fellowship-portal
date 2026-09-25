@@ -72,7 +72,10 @@ export default function FeedbackButtons({
           {button("session", "Session feedback", "btn-primary", check)}
         </>
       ) : (
-        button("report", "Session report", "btn-primary", check)
+        <>
+          {button("anonymous", "Anonymous feedback", "btn-secondary")}
+          {button("report", "Session report", "btn-primary", check)}
+        </>
       )}
 
       <Sheet open={open === "session"} onClose={close} title="Session feedback">

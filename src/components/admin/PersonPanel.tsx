@@ -10,6 +10,7 @@ export type Background = {
   year: string;
   track: string;
   prior: string;
+  hopes: string;
   ml: string;
   links: string;
   resume: { name: string; url: string }[];
@@ -89,6 +90,7 @@ export default function PersonPanel({
             )}
             <Answer label="Prior engagement with AI Safety" text={background.prior} />
             <Answer label="ML experience" text={background.ml} />
+            <Answer label="Hopes from the fellowship" text={background.hopes} />
           </>
         )}
       </div>

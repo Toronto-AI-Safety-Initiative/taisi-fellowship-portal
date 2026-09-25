@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Attendance from "@/components/Attendance";
+import CohortPeople from "@/components/CohortPeople";
 import FeedbackButtons from "@/components/FeedbackForms";
 import FacilitatorGuide, { PinLink } from "@/components/FacilitatorGuide";
 import Inbox from "@/components/Inbox";
@@ -17,6 +18,7 @@ import { trackShort } from "@/lib/plan";
 import WeekMenu from "@/components/WeekMenu";
 import {
   DEMO_FELLOWS,
+  getBackgrounds,
   getContent,
   getFacilitatorFeedback,
   getInbox,
@@ -82,7 +84,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
 
   // Facilitators can pin the guide or the readings, which then stays beside
   // whichever tab they open.
-  const tab = ["guide", "attendance", "readings", "feedback"].includes(params.tab ?? "") ? params.tab! : "guide";
+  const tab = ["guide", "attendance", "readings", "people", "feedback"].includes(params.tab ?? "") ? params.tab! : "guide";
   const pin = params.pin === "guide" || params.pin === "readings" ? params.pin : "";
   const href = (w: number, t = tab, c = cohort?.id, p = pin) =>
     isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p && { pin: p }) })}`;
@@ -305,6 +307,7 @@ async function FacilitatorWeek({
     ["guide", "Facilitator guide"],
     ["readings", "Readings"],
     ["attendance", "Attendance"],
+    ["people", "People"],
     ["feedback", "Feedback"],
   ];
   // The pin control on a panel: pins it, or unpins it if it's the pinned one.
@@ -332,6 +335,10 @@ async function FacilitatorWeek({
       );
     }
     if (!cohort) return <p className="text-[15px] text-muted">You aren&apos;t linked to a cohort in Airtable yet.</p>;
+    if (name === "people") {
+      const backgrounds = await getBackgrounds();
+      return <CohortPeople people={members.map((m) => ({ id: m.id, name: m.name, background: backgrounds.get(m.id) }))} />;
+    }
     if (name === "feedback") {
       const rows = await getFacilitatorFeedback(cohort.id);
       if (!rows.length) return <p className="text-[15px] text-muted">No feedback from your cohort yet.</p>;
