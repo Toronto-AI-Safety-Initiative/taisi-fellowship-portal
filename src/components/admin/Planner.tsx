@@ -7,7 +7,7 @@ import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { DAY_NAMES, DAYS, fits, slotLabel, startTimes, subtract, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
-import { suggestMatching } from "@/lib/matching";
+import { otherWeekendDay, suggestMatching } from "@/lib/matching";
 import { SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = Background & { id: string; name: string; timetable: string; availability: Availability };
@@ -149,6 +149,8 @@ export default function Planner({
   }, [fellows]);
   // "Suggest a matching" keeps 1st and 2nd years together, and 3rd and 4th.
   const [groupYears, setGroupYears] = useState(false);
+  // A facilitator's weekend cohorts all meet on Saturday or all on Sunday.
+  const [oneWeekend, setOneWeekend] = useState(false);
   const [maxSize, setMaxSize] = useState(() => {
     const perGroup = Math.ceil(fellows.length / Math.max(1, initial.groups.length));
     return SIZES.find((s) => s >= perGroup) ?? SIZES.at(-1)!;
@@ -158,7 +160,10 @@ export default function Planner({
   const elsewhere = (id: string, key: string) =>
     plan.groups
       .filter((x) => x.key !== key && x.facilitatorIds.includes(id) && x.day !== null && x.start !== null)
-      .map((x) => [x.day!, x.start!, x.start! + plan.length] as [number, number, number]);
+      .flatMap((x) => [
+        [x.day!, x.start!, x.start! + plan.length] as [number, number, number],
+        ...(oneWeekend ? otherWeekendDay(x.day!) : []),
+      ]);
   // Every meeting start that works for all of a cohort's facilitators,
   // leaving out times their other cohorts already meet.
   const startsFor = (g: PlanGroup): Start[] => {
@@ -254,7 +259,7 @@ export default function Planner({
     }));
   }
   function suggest() {
-    const result = suggestMatching(plan, fellows, facilitators, maxSize, { groupYears });
+    const result = suggestMatching(plan, fellows, facilitators, maxSize, { groupYears, oneWeekend });
     const left = result.plan.pool.length;
     setNote(`Placed ${result.placed} of ${result.total}.${left ? ` ${left} didn't fit any cohort's time and track.` : ""}`);
     setPlan(result.plan);
@@ -413,6 +418,15 @@ export default function Planner({
             className={`self-end border px-2.5 py-1 text-[12.5px] font-semibold ${groupYears ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
           >
             Y1–2 and Y3–4 together
+          </button>
+          <button
+            type="button"
+            aria-pressed={oneWeekend}
+            onClick={() => setOneWeekend((v) => !v)}
+            title="A facilitator's weekend cohorts all meet on the same day: Saturday or Sunday, not both"
+            className={`self-end border px-2.5 py-1 text-[12.5px] font-semibold ${oneWeekend ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+          >
+            Not both Sat and Sun
           </button>
           <button
             type="button"

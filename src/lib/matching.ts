@@ -14,7 +14,9 @@
 //    3rd and 4th together) while there's room elsewhere.
 // Locked cohorts, and cohorts without a facilitator, are left as they are.
 // A facilitator with more than one cohort never gets two sessions that
-// overlap: each time chosen is taken out of their availability.
+// overlap: each time chosen is taken out of their availability. With
+// `oneWeekend`, a facilitator's weekend cohorts all meet on the same day:
+// Saturday or Sunday, not both.
 
 import { fits, startTimes, subtract, type Availability } from "./availability";
 import type { Plan } from "./plan";
@@ -32,7 +34,19 @@ export const yearBand = (year: string) => {
   return n === 1 || n === 2 ? "early" : n === 3 || n === 4 ? "late" : "";
 };
 
-export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Facilitator[], maxSize: number, { groupYears = false } = {}) {
+export const WEEKEND = [5, 6];
+
+// Meeting on one weekend day rules out the other, as a blocked full day.
+export const otherWeekendDay = (day: number): [number, number, number][] =>
+  WEEKEND.includes(day) ? WEEKEND.filter((d) => d !== day).map((d) => [d, 0, 24 * 60] as [number, number, number]) : [];
+
+export function suggestMatching(
+  plan: Plan,
+  fellows: Fellow[],
+  facilitators: Facilitator[],
+  maxSize: number,
+  { groupYears = false, oneWeekend = false } = {},
+) {
   const byId = new Map(fellows.map((f) => [f.id, f]));
   const facilitator = new Map(facilitators.map((f) => [f.id, f]));
   const len = plan.length;
@@ -40,7 +54,11 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
   const taken = new Map<string, [number, number, number][]>();
   const book = (g: { facilitatorIds: string[]; day: number | null; start: number | null }) => {
     if (g.day === null || g.start === null) return;
-    for (const id of g.facilitatorIds) taken.set(id, [...(taken.get(id) ?? []), [g.day, g.start, g.start + len]]);
+    for (const id of g.facilitatorIds) {
+      const more: [number, number, number][] = [[g.day, g.start, g.start + len]];
+      if (oneWeekend) more.push(...otherWeekendDay(g.day));
+      taken.set(id, [...(taken.get(id) ?? []), ...more]);
+    }
   };
   const startsFor = (ids: string[]) => {
     const free = ids
