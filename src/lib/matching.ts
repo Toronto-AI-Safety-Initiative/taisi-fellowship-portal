@@ -14,12 +14,13 @@
 //    3rd and 4th together) while there's room elsewhere.
 // Locked cohorts, and cohorts without a facilitator, are left as they are.
 // A facilitator with more than one cohort never gets two sessions that
-// overlap: each time chosen is taken out of their availability. With
+// overlap, or come within BREAK minutes of each other: each time chosen is
+// taken out of their availability, with that margin either side. With
 // `oneWeekend`, a facilitator's weekend cohorts all meet on the same day:
 // Saturday or Sunday, not both.
 
 import { fits, startTimes, subtract, type Availability } from "./availability";
-import type { Plan } from "./plan";
+import { BREAK, type Plan } from "./plan";
 
 type Fellow = { id: string; track: string; year: string; availability: Availability };
 type Facilitator = { id: string; availability: Availability };
@@ -55,7 +56,7 @@ export function suggestMatching(
   const book = (g: { facilitatorIds: string[]; day: number | null; start: number | null }) => {
     if (g.day === null || g.start === null) return;
     for (const id of g.facilitatorIds) {
-      const more: [number, number, number][] = [[g.day, g.start, g.start + len]];
+      const more: [number, number, number][] = [[g.day, Math.max(0, g.start - BREAK), g.start + len + BREAK]];
       if (oneWeekend) more.push(...otherWeekendDay(g.day));
       taken.set(id, [...(taken.get(id) ?? []), ...more]);
     }

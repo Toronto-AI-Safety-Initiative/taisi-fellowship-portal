@@ -28,6 +28,9 @@ export type Plan = { length: number; groups: PlanGroup[]; pool: string[]; remove
 
 export const SESSION_LENGTHS = [60, 90, 120, 150, 180];
 
+// The least time between two sessions the same facilitator runs, in minutes.
+export const BREAK = 30;
+
 // "HH:MM" <-> minutes after midnight, as cohorts store their times.
 export const toMinutes = (hhmm: string) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());

@@ -8,7 +8,7 @@ import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { DAY_NAMES, DAYS, fits, slotLabel, startTimes, subtract, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { otherWeekendDay, suggestMatching } from "@/lib/matching";
-import { SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
+import { BREAK, SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = Background & { id: string; name: string; timetable: string; availability: Availability };
 // `preferences` and `comments` are their own words from Airtable.
@@ -156,12 +156,13 @@ export default function Planner({
     return SIZES.find((s) => s >= perGroup) ?? SIZES.at(-1)!;
   });
 
-  // The sessions a facilitator has in other cohorts than this one.
+  // The sessions a facilitator has in other cohorts than this one, with the
+  // break they need either side.
   const elsewhere = (id: string, key: string) =>
     plan.groups
       .filter((x) => x.key !== key && x.facilitatorIds.includes(id) && x.day !== null && x.start !== null)
       .flatMap((x) => [
-        [x.day!, x.start!, x.start! + plan.length] as [number, number, number],
+        [x.day!, Math.max(0, x.start! - BREAK), x.start! + plan.length + BREAK] as [number, number, number],
         ...(oneWeekend ? otherWeekendDay(x.day!) : []),
       ]);
   // Every meeting start that works for all of a cohort's facilitators,
@@ -175,7 +176,8 @@ export default function Planner({
     if (!first) return [];
     return startTimes(first, plan.length).filter((s) => rest.every((a) => fits(a, s.day, s.start, plan.length)));
   };
-  // Another cohort of the same facilitator meeting at an overlapping time.
+  // Another cohort of the same facilitator meeting at an overlapping time, or
+  // less than BREAK minutes before or after.
   const clashFor = (g: PlanGroup) => {
     if (g.day === null || g.start === null) return "";
     const other = plan.groups.find(
@@ -183,13 +185,14 @@ export default function Planner({
         x.key !== g.key &&
         x.day === g.day &&
         x.start !== null &&
-        x.start < g.start! + plan.length &&
-        g.start! < x.start + plan.length &&
+        x.start < g.start! + plan.length + BREAK &&
+        g.start! < x.start + plan.length + BREAK &&
         x.facilitatorIds.some((id) => g.facilitatorIds.includes(id)),
     );
     if (!other) return "";
     const who = other.facilitatorIds.filter((id) => g.facilitatorIds.includes(id)).map((id) => facilitator(id)?.name.split(" ")[0]);
-    return `Overlaps ${who.join(" and ")}'s ${cohortName(other.number, other.track, other.facilitatorIds.map((id) => facilitator(id)?.name ?? ""))}`;
+    const overlaps = other.start! < g.start! + plan.length && g.start! < other.start! + plan.length;
+    return `${overlaps ? "Overlaps" : `Less than ${BREAK} min from`} ${who.join(" and ")}'s ${cohortName(other.number, other.track, other.facilitatorIds.map((id) => facilitator(id)?.name ?? ""))}`;
   };
   const timeFit = (f: PlannerFellow, s: Start): Fit =>
     !hasAvailability(f.availability) ? "none" : fits(f.availability, s.day, s.start, plan.length) ? "fit" : "miss";
