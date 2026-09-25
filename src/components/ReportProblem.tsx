@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { send } from "@/lib/client";
 
-// Pinned to the corner of every page. A small form slides out of the button
+// Pinned to the corner of every page. Only the button (and the form while
+// it's open) takes clicks, so the folded-away form never covers the page. A small form slides out of the button
 // and sends straight to a GitHub issue; the button then says "Submitted"
 // for a few seconds.
 export default function ReportProblem() {
@@ -56,13 +57,13 @@ export default function ReportProblem() {
 
   const sent = state === "sent";
   return (
-    <div ref={box} className="fixed right-3 bottom-3 z-50 flex flex-col items-end sm:right-5 sm:bottom-5">
+    <div ref={box} className="pointer-events-none fixed right-3 bottom-3 z-50 flex flex-col items-end sm:right-5 sm:bottom-5">
       <form
         onSubmit={submit}
         aria-hidden={!open}
         inert={!open}
         className={`mb-2 w-[min(340px,calc(100vw-24px))] origin-bottom-right rounded-[16px] border border-line bg-card p-4 shadow-[0_12px_36px_rgba(60,30,10,0.18)] transition-[opacity,transform] duration-200 ease-out ${
-          open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"
+          open ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "translate-y-3 scale-95 opacity-0"
         }`}
       >
         <label htmlFor="report-message" className="text-sm">
@@ -86,7 +87,7 @@ export default function ReportProblem() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-semibold shadow-[0_6px_20px_rgba(60,30,10,0.12)] transition-colors duration-300 ${
+        className={`pointer-events-auto inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-semibold shadow-[0_6px_20px_rgba(60,30,10,0.12)] transition-colors duration-300 ${
           sent ? "border-live bg-live text-white" : "border-line bg-card text-accent hover:border-accent"
         }`}
       >
