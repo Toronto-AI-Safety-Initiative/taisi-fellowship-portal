@@ -1,22 +1,36 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // A modal built on <dialog>, which brings focus trapping and Escape for free.
+// With `guard` set (a form with unsaved answers), closing it first asks
+// whether to go back to the form or close and start over.
 export default function Sheet({
   open,
   onClose,
   title,
   subtitle,
+  guard = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
+  guard?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const askRef = useRef<HTMLDialogElement>(null);
+  const [asking, setAsking] = useState(false);
+  const requestClose = () => (guard ? setAsking(true) : onClose());
+
+  useEffect(() => {
+    const ask = askRef.current;
+    if (!ask) return;
+    if (asking && !ask.open) ask.showModal();
+    if (!asking && ask.open) ask.close();
+  }, [asking]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -29,23 +43,83 @@ export default function Sheet({
     <dialog
       ref={ref}
       className="sheet"
-      onClose={onClose}
-      onClick={(e) => {
+      onClose={(e) => {
+        // Not the confirm prompt inside closing.
         if (e.target === ref.current) onClose();
+      }}
+      onCancel={(e) => {
+        // Escape
+        if (e.target !== ref.current || !guard) return;
+        e.preventDefault();
+        setAsking(true);
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) requestClose();
       }}
     >
       <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-1">
         <div>
           <h2 className="text-xl font-semibold">{title}</h2>
-          {subtitle && <p className="mt-1 text-sm text-text-secondary">{subtitle}</p>}
+          {subtitle && (
+            <p className="mt-1 text-sm text-text-secondary">{subtitle}</p>
+          )}
         </div>
-        <button type="button" onClick={onClose} className="-mr-2 p-2 text-muted hover:text-accent" aria-label="Close">
+        <button
+          type="button"
+          onClick={requestClose}
+          className="-mr-2 p-2 text-muted hover:text-accent"
+          aria-label="Close"
+        >
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-            <path d="M3 3l12 12M15 3L3 15" stroke="currentColor" strokeWidth="1.8" />
+            <path
+              d="M3 3l12 12M15 3L3 15"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
           </svg>
         </button>
       </div>
       <div className="px-6 pt-3 pb-6">{open && children}</div>
+
+      <dialog
+        ref={askRef}
+        className="sheet !w-[min(380px,calc(100vw-24px))]"
+        onCancel={(e) => {
+          e.preventDefault();
+          setAsking(false);
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (e.target === askRef.current) setAsking(false);
+        }}
+      >
+        <div className="px-6 py-5">
+          <p className="text-[15px] font-semibold">Close this form?</p>
+          <p className="mt-1 text-[14px] text-text-secondary">
+            Your answers so far will be cleared.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              className="btn btn-secondary px-4 py-2 text-[14px]"
+              onClick={() => {
+                setAsking(false);
+                onClose();
+              }}
+            >
+              Close and start over
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary px-4 py-2 text-[14px]"
+              onClick={() => setAsking(false)}
+              autoFocus
+            >
+              Return to form
+            </button>
+          </div>
+        </div>
+      </dialog>
     </dialog>
   );
 }

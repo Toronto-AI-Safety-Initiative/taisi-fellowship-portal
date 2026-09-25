@@ -21,6 +21,7 @@ export default function Onboarding({
   const router = useRouter();
   const [confirmDone, setConfirmDone] = useState(confirmed);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const [open, setOpen] = useState(true);
   const [doneIds, setDoneIds] = useState(() => new Set(readings.done));
 
@@ -88,11 +89,21 @@ export default function Onboarding({
         </ul>
       )}
 
-      <Sheet open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Confirm your spot">
+      <Sheet
+        open={confirmOpen}
+        onClose={() => {
+          setConfirmOpen(false);
+          setAnswered(false);
+        }}
+        guard={answered}
+        title="Confirm your spot"
+      >
         <ConfirmForm
           defaults={defaults}
+          onDirty={setAnswered}
           onDone={() => {
             setConfirmDone(true);
+            setAnswered(false);
             setConfirmOpen(false);
             router.refresh();
           }}

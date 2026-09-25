@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { send } from "@/lib/client";
 import { CONFIRM } from "@/lib/schema";
 
@@ -8,9 +8,12 @@ import { CONFIRM } from "@/lib/schema";
 export default function ConfirmForm({
   defaults,
   onDone,
+  onDirty,
 }: {
   defaults?: { name: string; email: string };
   onDone?: () => void;
+  // Told whether anything has been answered, so closing can ask first.
+  onDirty?: (dirty: boolean) => void;
 }) {
   const [f, setF] = useState({
     name: defaults?.name ?? "",
@@ -57,6 +60,17 @@ export default function ConfirmForm({
       )
     );
   };
+  const dirty =
+    f.name !== (defaults?.name ?? "") ||
+    f.email !== (defaults?.email ?? "") ||
+    !!f.discord ||
+    f.attend ||
+    f.readings ||
+    !!f.mixer ||
+    f.excitement !== null ||
+    !!f.anythingElse ||
+    survey.some((v) => v !== null);
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
