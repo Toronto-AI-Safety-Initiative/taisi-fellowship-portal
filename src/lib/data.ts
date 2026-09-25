@@ -361,6 +361,29 @@ export async function getSignupRequests() {
     .sort((a, b) => a.created.localeCompare(b.created));
 }
 
+export type SentEmail = { id: string; subject: string; to: string; cc: string; kind: string; body: string; sentAt: string };
+
+// Emails the organizers sent each fellow, newest first, keyed by fellow id.
+// Read fresh for the admin People tab.
+export async function getSentEmails() {
+  const rows = await list(T.sentEmails, { cache: "none" });
+  const out = new Map<string, SentEmail[]>();
+  for (const r of rows) {
+    const email: SentEmail = {
+      id: r.id,
+      subject: str(r.fields[F.sentEmails.subject]),
+      to: str(r.fields[F.sentEmails.to]),
+      cc: str(r.fields[F.sentEmails.cc]),
+      kind: choice(r.fields[F.sentEmails.kind]),
+      body: str(r.fields[F.sentEmails.body]),
+      sentAt: str(r.fields[F.sentEmails.sentAt]),
+    };
+    for (const id of ids(r.fields[F.sentEmails.fellow])) out.set(id, [...(out.get(id) ?? []), email]);
+  }
+  for (const list of out.values()) list.sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+  return out;
+}
+
 // Who has an account and when they last signed in, for the admin People
 // tab.
 export async function getPeopleActivity() {

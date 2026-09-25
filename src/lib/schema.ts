@@ -22,6 +22,7 @@ export const T = {
   memos: "tblLy7abJE0lO4lAa",
   applicants: "tbla2aXFFH1UzLLFK",
   signupRequests: "tblpF9opbgpNvXGoN",
+  sentEmails: "tblFzSpMzowHOAdPa",
   confirmations: "tbldFtdeNLu6SGhQv",
 } as const;
 
@@ -196,6 +197,15 @@ export const F = {
     career: "fldPQUPmNdhq9CeAR",
     date: "fldJjIjDcJ3NccQy3",
     fellow: "fldgzQwP7cG64FZqU",
+  },
+  sentEmails: {
+    subject: "fldaDuPC7gIjUWaKT",
+    to: "fldrNPJECiTmSradk",
+    cc: "fldlYl3x5DoioaDqm",
+    kind: "fldFfj1VzrLHh49mW",
+    body: "fldPLxGEwLvHvpRXQ",
+    sentAt: "fldP7rSVUX6gpJj28",
+    fellow: "fld8i0X9OQaEqoaF2",
   },
   confirmations: {
     name: "fldCWCqCLYjeetcr0",

@@ -11,7 +11,7 @@ import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getBackgrounds, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -36,7 +36,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
   let body: React.ReactNode;
   if (tab === "people") {
-    const [requests, activity, visits, backgrounds] = await Promise.all([getSignupRequests(), getPeopleActivity(), getVisits(), getBackgrounds()]);
+    const [requests, activity, visits, backgrounds, sent] = await Promise.all([
+      getSignupRequests(),
+      getPeopleActivity(),
+      getVisits(),
+      getBackgrounds(),
+      getSentEmails(),
+    ]);
     const cohortLabel = (id: string) => roster.cohorts.find((c) => c.id === id)?.label ?? "another cohort";
     const row = (p: (typeof roster.fellows)[number] | (typeof roster.facilitators)[number]) => {
       const fellow = p.role === "fellow" ? (p as (typeof roster.fellows)[number]) : null;
@@ -51,6 +57,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         status: fellow?.status ?? "",
         attendance: fellow?.attendance ?? {},
         visited: Object.fromEntries(visits.filter((v) => v.fellowId === p.id).map((v) => [v.week, cohortLabel(v.cohortId)])),
+        sent: sent.get(p.id) ?? [],
       };
     };
     // In each cohort: facilitators, then fellows, anyone who left last.
