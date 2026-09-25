@@ -19,12 +19,15 @@ export type PlanGroup = {
   fellowIds: string[];
   pinnedIds: string[];
   locked: boolean;
+  // The earliest this cohort may start (minutes after midnight), or null.
+  earliest: number | null;
 };
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
 // in a cohort. `removed` is existing cohorts to delete from Airtable.
 // `blocked` is times taken out of each facilitator's availability for
 // planning: facilitator id to [day, start, end] stretches. `earliest` is
-// the earliest a session may start (minutes after midnight), or null.
+// the earliest any session may start (minutes after midnight), or null;
+// each cohort can also have its own.
 export type Plan = {
   length: number;
   groups: PlanGroup[];
@@ -76,6 +79,7 @@ export function reconcile(
       fellowIds: take(g.fellowIds),
       pinnedIds: [],
       locked: g.locked === true,
+      earliest: Number.isInteger(g.earliest) && g.earliest! >= 0 && g.earliest! < 24 * 60 ? g.earliest! : null,
     });
     const added = groups.at(-1)!;
     added.pinnedIds = (Array.isArray(g.pinnedIds) ? g.pinnedIds : []).filter((id): id is string => added.fellowIds.includes(id as string));
@@ -131,6 +135,7 @@ export function planFromRoster(roster: RosterLike): Plan {
         fellowIds: roster.fellows.filter((f) => f.cohortIds[0] === c.id).map((f) => f.id),
         pinnedIds: [],
         locked: false,
+        earliest: null,
       };
     })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
@@ -188,3 +193,7 @@ export function prefersTrack(preferences: string, track: string) {
   if (!said) return false;
   return [track, trackShort(track), ...(TRACK_ALIASES[track] ?? [])].some((name) => name.toLowerCase() === said);
 }
+
+// The earliest a cohort may start: its own limit or everyone's, whichever
+// is later.
+export const earliestFor = (plan: Pick<Plan, "earliest">, g: Pick<PlanGroup, "earliest">) => Math.max(plan.earliest ?? 0, g.earliest ?? 0);

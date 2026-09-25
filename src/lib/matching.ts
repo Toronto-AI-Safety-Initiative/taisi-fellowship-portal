@@ -20,7 +20,7 @@
 // Saturday or Sunday, not both.
 
 import { fits, startTimes, subtract, type Availability } from "./availability";
-import { BREAK, type Plan } from "./plan";
+import { BREAK, earliestFor, type Plan } from "./plan";
 
 type Fellow = { id: string; track: string; year: string; availability: Availability };
 type Facilitator = { id: string; availability: Availability };
@@ -61,14 +61,15 @@ export function suggestMatching(
       taken.set(id, [...(taken.get(id) ?? []), ...more]);
     }
   };
-  const startsFor = (ids: string[]) => {
-    const free = ids
+  const startsFor = (g: Plan["groups"][number]) => {
+    const floor = earliestFor(plan, g);
+    const free = g.facilitatorIds
       .map((id) => facilitator.get(id))
       .filter((f) => !!f)
       .map((f) => subtract(f.availability, taken.get(f.id) ?? []));
     const [first, ...rest] = free;
     if (!first) return [];
-    return startTimes(first, len).filter((s) => (plan.earliest === null || s.start >= plan.earliest) && rest.every((a) => fits(a, s.day, s.start, len)));
+    return startTimes(first, len).filter((s) => s.start >= floor && rest.every((a) => fits(a, s.day, s.start, len)));
   };
 
   const poolIds = [...plan.pool];
@@ -83,10 +84,10 @@ export function suggestMatching(
   const claimed = new Map<string, number>();
   const withFacilitator = groups
     .filter((g) => !g.locked && g.facilitatorIds.length)
-    .map((g) => ({ g, starts: startsFor(g.facilitatorIds) }))
+    .map((g) => ({ g, starts: startsFor(g) }))
     .sort((a, b) => a.starts.length - b.starts.length);
   for (const { g } of withFacilitator) {
-    const starts = startsFor(g.facilitatorIds);
+    const starts = startsFor(g);
     const pinned = g.fellowIds.map((id) => byId.get(id)).filter((f): f is Fellow => !!f);
     const candidates = pool.filter((f) => sameTrack(f.track, g.track));
     let best: { day: number; start: number } | null = null;

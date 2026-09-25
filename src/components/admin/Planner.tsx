@@ -8,7 +8,7 @@ import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { DAY_NAMES, DAYS, fits, slotLabel, startTimes, subtract, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { otherWeekendDay, suggestMatching } from "@/lib/matching";
-import { BREAK, SESSION_LENGTHS, cohortName, toHHMM, toMinutes, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
+import { BREAK, SESSION_LENGTHS, cohortName, earliestFor, toHHMM, toMinutes, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = Background & { id: string; name: string; timetable: string; availability: Availability };
 // `preferences` and `comments` are their own words from Airtable.
@@ -174,9 +174,8 @@ export default function Planner({
       .map((f) => subtract(f.availability, elsewhere(f.id, g.key)));
     const [first, ...rest] = free;
     if (!first) return [];
-    return startTimes(first, plan.length).filter(
-      (s) => (plan.earliest === null || s.start >= plan.earliest) && rest.every((a) => fits(a, s.day, s.start, plan.length)),
-    );
+    const floor = earliestFor(plan, g);
+    return startTimes(first, plan.length).filter((s) => s.start >= floor && rest.every((a) => fits(a, s.day, s.start, plan.length)));
   };
   // Another cohort of the same facilitator meeting at an overlapping time, or
   // less than BREAK minutes before or after.
@@ -235,7 +234,7 @@ export default function Planner({
     const key = `new-${Date.now().toString(36)}`;
     setPlan((p) => ({
       ...p,
-      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [], locked: false }],
+      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [], locked: false, earliest: null }],
     }));
   }
   function removeCohort(g: PlanGroup) {
@@ -415,7 +414,7 @@ export default function Planner({
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
         <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
         <label className="block">
-          <span className="mb-1.5 block text-[13px] font-semibold">Start at or after</span>
+          <span className="mb-1.5 block text-[13px] font-semibold">All start at or after</span>
           <span className="flex items-center gap-2">
             <input
               type="time"
@@ -949,6 +948,7 @@ function GroupTile({
       </div>
       <p className="mt-1 flex items-center gap-3 text-[13px] tabular-nums">
         <span className="text-muted">{fellows.length === 1 ? "1 fellow" : `${fellows.length} fellows`}</span>
+        {group.earliest !== null && <span className="text-muted">from {timeLabel(group.earliest)}</span>}
         {green > 0 && (
           <span className="flex items-center gap-1 text-live">
             <span className="h-2 w-2 rounded-full bg-live" aria-hidden /> {green} fit
@@ -1058,6 +1058,8 @@ function GroupTile({
       {expanded && (
         <TimeList
           side={side}
+          earliest={group.earliest}
+          onEarliest={(earliest) => onChange({ earliest })}
           starts={starts}
           length={length}
           fellows={fellows}
@@ -1098,8 +1100,12 @@ function TimeList({
   blocked,
   onClose,
   side,
+  earliest,
+  onEarliest,
 }: {
   side: "left" | "right";
+  earliest: number | null;
+  onEarliest: (minutes: number | null) => void;
   onBlock: (s: Start) => void;
   onBlockDay: (day: number) => void;
   blocked: { key: string; label: string; onUnblock: () => void }[];
@@ -1127,6 +1133,21 @@ function TimeList({
           ‹ Hide
         </button>
       </div>
+      <label className="mt-2 flex items-center gap-2 text-[13px]">
+        <span className="font-semibold">Start at or after</span>
+        <input
+          type="time"
+          step={1800}
+          className="field w-[118px] px-2 py-0.5 text-[13px]"
+          value={earliest === null ? "" : toHHMM(earliest)}
+          onChange={(e) => onEarliest(e.target.value ? toMinutes(e.target.value) : null)}
+        />
+        {earliest !== null && (
+          <button type="button" className="text-[12px] font-semibold text-muted hover:text-accent" onClick={() => onEarliest(null)}>
+            Any
+          </button>
+        )}
+      </label>
       {starts.length === 0 && <p className="mt-2 text-[13px] text-muted">No time works for every facilitator.</p>}
       <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1 pl-5 xl:max-h-none xl:overflow-visible">
         {days.map((day) => (
