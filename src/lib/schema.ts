@@ -225,7 +225,8 @@ export const F = {
       "fldmy3bySK0Ng8soS",
     ],
     mixer: "fldI6jRDNUVWsVFIR",
-    socials: "fldkdcgt8JlGXHZGp",
+    excitement: "fldcXI8oRFo7Eqi4m",
+    anythingElse: "fld9SQpdXRogrqGma",
     fellow: "fld28m8M8gcYd6dTN",
   },
   signupRequests: {
@@ -276,15 +277,33 @@ export const FELLOW_PREP_TIMES = [
   "More than 2 hrs",
   "More than 3 hrs",
 ];
-export const FACILITATOR_PREP_TIMES = ["30-60 minutes", "60-90 minutes", "90-120 minutes", "120-180 minutes", "180+ minutes"];
+export const FACILITATOR_PREP_TIMES = [
+  "30-60 minutes",
+  "60-90 minutes",
+  "90-120 minutes",
+  "120-180 minutes",
+  "180+ minutes",
+];
 
 // Links behind the portal's buttons, edited on the admin Links tab. The
 // three feedback links fall back to the built-in forms when empty.
 export const SETTINGS = [
-  { name: "Session feedback form", help: "Fellows' end-of-session feedback button. Empty uses the built-in form." },
-  { name: "Anonymous feedback form", help: "Fellows' anonymous feedback button. Empty uses the built-in form." },
-  { name: "Facilitator session report", help: "Facilitators' session report button. Empty uses the built-in form." },
-  { name: "Shared doc", help: "A doc for everyone in the fellowship. Shown as a button to fellows and facilitators when set." },
+  {
+    name: "Session feedback form",
+    help: "Fellows' end-of-session feedback button. Empty uses the built-in form.",
+  },
+  {
+    name: "Anonymous feedback form",
+    help: "Fellows' anonymous feedback button. Empty uses the built-in form.",
+  },
+  {
+    name: "Facilitator session report",
+    help: "Facilitators' session report button. Empty uses the built-in form.",
+  },
+  {
+    name: "Shared doc",
+    help: "A doc for everyone in the fellowship. Shown as a button to fellows and facilitators when set.",
+  },
 ] as const;
 export type SettingName = (typeof SETTINGS)[number]["name"];
 
@@ -292,26 +311,55 @@ export type SettingName = (typeof SETTINGS)[number]["name"];
 export const PLAN_SETTING = "Cohort plan";
 
 // Staff sign in as admins.
-export const isStaffEmail = (email: string) => email.toLowerCase().endsWith("@taisi.ca");
+export const isStaffEmail = (email: string) =>
+  email.toLowerCase().endsWith("@taisi.ca");
 
 // Survey 0's first question. `value` is the choice exactly as stored in
 // Airtable, so answers land on the existing choices; `label` is what fellows
 // see (the same words, without the Markdown asterisks).
 export const SURVEY0_CARE = [
-  { value: "Don't really know what AI safety is", label: "Don't really know what AI safety is" },
-  { value: "I have some understanding and it doesn’t seem that important", label: "I have some understanding and it doesn't seem that important" },
-  { value: "I have some understanding and think it is important", label: "I have some understanding and think it is important" },
-  { value: "I think it is the **most** important issue right now", label: "I think it is the most important issue right now" },
+  {
+    value: "Don't really know what AI safety is",
+    label: "Don't really know what AI safety is",
+  },
+  {
+    value: "I have some understanding and it doesn’t seem that important",
+    label: "I have some understanding and it doesn't seem that important",
+  },
+  {
+    value: "I have some understanding and think it is important",
+    label: "I have some understanding and think it is important",
+  },
+  {
+    value: "I think it is the **most** important issue right now",
+    label: "I think it is the most important issue right now",
+  },
 ];
 
 // The application tracks, as spelled in Airtable, and their public
 // curriculum pages at /curriculum/<slug>, which need no account.
 export const CURRICULA = [
-  { track: "AI Safety Fundamentals", slug: "technical", title: "Technical track" },
-  { track: "AI Governance and Safety", slug: "governance", title: "Governance track" },
+  {
+    track: "AI Safety Fundamentals",
+    slug: "technical",
+    title: "Technical track",
+  },
+  {
+    track: "AI Governance and Safety",
+    slug: "governance",
+    title: "Governance track",
+  },
 ] as const;
 
-export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 export const AUDIENCES = ["Everyone", "Fellows", "Facilitators"] as const;
 
 // Weeks 0 to 6. Week 0 is pre-reading with no session.
@@ -320,7 +368,8 @@ export const WEEK_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
 // The public confirmation form at /confirm. Questions and choices are worded
 // exactly as the Confirmation Form table's fields and options in Airtable.
 export const CONFIRM = {
-  attend: "I commit to attending all sessions, or letting my facilitator know a week in advance if I cannot attend that week",
+  attend:
+    "I commit to attending all sessions, or letting my facilitator know a week in advance if I cannot attend that week",
   readings: "I commit to completing the readings before every session",
   // The pre/post fellowship survey: seven items on a 1 to 7 scale, stored
   // in this order. The form asks the `first` one first and the optional ones
@@ -328,27 +377,79 @@ export const CONFIRM = {
   // as numbers. Item 6 is only asked when item 5 is 4 or higher (`askIf.item`
   // counts from 0).
   survey: [
-    { text: "I could explain to a smart friend, in under 5 minutes, why some researchers think advanced AI could pose catastrophic risks.", scale: "agree" },
-    { text: "I can name at least 5 organizations working on AI safety and roughly what each one focuses on.", scale: "agree" },
-    { text: "I understand what the major AI labs are doing on safety and how their approaches differ.", scale: "agree", optional: true },
-    { text: "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.", scale: "start", optional: true },
-    { text: "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.", scale: "agree", optional: true },
-    { text: "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.", scale: "agree", optional: true, askIf: { item: 4, atLeast: 4 } },
-    { text: "How likely are you to pursue a career in AI safety?", scale: "likely", first: true },
+    {
+      text: "I could explain to a smart friend, in under 5 minutes, why some researchers think advanced AI could pose catastrophic risks.",
+      scale: "agree",
+    },
+    {
+      text: "I can name at least 5 organizations working on AI safety and roughly what each one focuses on.",
+      scale: "agree",
+    },
+    {
+      text: "I understand what the major AI labs are doing on safety and how their approaches differ.",
+      scale: "agree",
+      optional: true,
+    },
+    {
+      text: "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.",
+      scale: "start",
+      optional: true,
+    },
+    {
+      text: "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.",
+      scale: "agree",
+      optional: true,
+    },
+    {
+      text: "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.",
+      scale: "agree",
+      optional: true,
+      askIf: { item: 4, atLeast: 4 },
+    },
+    {
+      text: "How likely are you to pursue a career in AI safety?",
+      scale: "likely",
+      first: true,
+    },
   ],
   scales: {
-    agree: ["Strongly disagree", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
-    start: ["I don't know where I'd even start", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
-    likely: ["Extremely unlikely", "Unlikely", "Somewhat unlikely", "Unsure", "Somewhat likely", "Likely", "Extremely likely"],
+    agree: [
+      "Strongly disagree",
+      "Disagree",
+      "Somewhat disagree",
+      "Neutral",
+      "Somewhat agree",
+      "Agree",
+      "Strongly agree",
+    ],
+    start: [
+      "I don't know where I'd even start",
+      "Disagree",
+      "Somewhat disagree",
+      "Neutral",
+      "Somewhat agree",
+      "Agree",
+      "Strongly agree",
+    ],
+    likely: [
+      "Extremely unlikely",
+      "Unlikely",
+      "Somewhat unlikely",
+      "Unsure",
+      "Somewhat likely",
+      "Likely",
+      "Extremely likely",
+    ],
   },
   // Optional, like socials.
   mixer: {
-    question: "Can you attend the TAISI x Trajectory Labs mixer on Thursday, November 12 at 7 pm?",
+    question:
+      "Can you attend the TAISI x Trajectory Labs mixer on Thursday, November 12 at 7 pm?",
     choices: ["No", "Unsure", "Probably"],
   },
-  // Optional.
-  socials: {
-    question: "Would you attend socials with other fellows?",
-    choices: ["No", "Unsure", "Probably"],
-  },
+  // Optional, 1 to 10.
+  excitement:
+    "On a scale of 1-10, how excited would you be for a social with other fellows in early October?",
+  // Optional, free text.
+  anythingElse: "Anything else?",
 } as const;

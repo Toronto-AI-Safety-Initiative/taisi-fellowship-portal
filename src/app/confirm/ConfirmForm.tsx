@@ -6,22 +6,47 @@ import { CONFIRM } from "@/lib/schema";
 
 // Every choice is a rounded rectangle; nothing is a dropdown or a square box.
 export default function ConfirmForm() {
-  const [f, setF] = useState({ name: "", email: "", discord: "", attend: false, readings: false, mixer: "", socials: "" });
-  const [survey, setSurvey] = useState<(number | null)[]>(CONFIRM.survey.map(() => null));
+  const [f, setF] = useState({
+    name: "",
+    email: "",
+    discord: "",
+    attend: false,
+    readings: false,
+    mixer: "",
+    excitement: null as number | null,
+    anythingElse: "",
+  });
+  const [survey, setSurvey] = useState<(number | null)[]>(
+    CONFIRM.survey.map(() => null),
+  );
   // Item 6 only follows a high enough answer to item 5.
-  const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
+  const asked = CONFIRM.survey.map(
+    (item) =>
+      !("askIf" in item) ||
+      (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast,
+  );
   const optional = (i: number) => "optional" in CONFIRM.survey[i];
   const required = (i: number) => asked[i] && !optional(i);
   // Survey items in the order shown: the `first` one, the other required
   // ones, then the optional ones under the Optional heading.
-  const rank = (i: number) => ("first" in CONFIRM.survey[i] ? -1 : optional(i) ? 1 : 0);
-  const order = CONFIRM.survey.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b);
+  const rank = (i: number) =>
+    "first" in CONFIRM.survey[i] ? -1 : optional(i) ? 1 : 0;
+  const order = CONFIRM.survey
+    .map((_, i) => i)
+    .sort((a, b) => rank(a) - rank(b) || a - b);
   const item = (i: number) => {
     const q = CONFIRM.survey[i];
     return (
       asked[i] && (
         <Question key={q.text} text={q.text}>
-          <Likert label={q.text} labels={CONFIRM.scales[q.scale]} value={survey[i]} onChange={(v) => setSurvey((list) => list.map((x, j) => (j === i ? v : x)))} />
+          <Likert
+            label={q.text}
+            labels={CONFIRM.scales[q.scale]}
+            value={survey[i]}
+            onChange={(v) =>
+              setSurvey((list) => list.map((x, j) => (j === i ? v : x)))
+            }
+          />
         </Question>
       )
     );
@@ -29,31 +54,54 @@ export default function ConfirmForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) =>
+    setF((x) => ({ ...x, [k]: v }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     if (!f.attend || !f.readings) return setError("Confirm both commitments.");
-    if (survey.some((v, i) => required(i) && v === null)) return setError("Answer every required question.");
+    if (survey.some((v, i) => required(i) && v === null))
+      return setError("Answer every required question.");
     setBusy(true);
-    const result = await send("POST", "/api/confirm", { ...f, survey: survey.map((v, i) => (asked[i] ? v : null)) });
+    const result = await send("POST", "/api/confirm", {
+      ...f,
+      survey: survey.map((v, i) => (asked[i] ? v : null)),
+    });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setSent(true);
   }
 
-  if (sent) return <p className="mt-6 text-[16px] leading-relaxed">Thanks, you&apos;re confirmed. See you at your first session.</p>;
+  if (sent)
+    return (
+      <p className="mt-6 text-[16px] leading-relaxed">
+        Thanks, you&apos;re confirmed. See you at your first session.
+      </p>
+    );
 
   return (
     <form onSubmit={submit} className="mt-8 space-y-8">
       <label className="block">
         <span className="text-[15px] font-semibold">Preferred name</span>
-        <input className="field mt-2 rounded-[12px] px-4 py-2.5" autoComplete="given-name" required value={f.name} onChange={(e) => set("name", e.target.value)} />
+        <input
+          className="field mt-2 rounded-[12px] px-4 py-2.5"
+          autoComplete="given-name"
+          required
+          value={f.name}
+          onChange={(e) => set("name", e.target.value)}
+        />
       </label>
       <label className="block">
         <span className="text-[15px] font-semibold">Email</span>
-        <input className="field mt-2 rounded-[12px] px-4 py-2.5" type="email" autoComplete="email" required value={f.email} onChange={(e) => set("email", e.target.value)} />
+        <input
+          className="field mt-2 rounded-[12px] px-4 py-2.5"
+          type="email"
+          autoComplete="email"
+          required
+          value={f.email}
+          onChange={(e) => set("email", e.target.value)}
+        />
       </label>
       <label className="block">
         <span className="text-[15px] font-semibold">Discord ID</span>
@@ -63,48 +111,94 @@ export default function ConfirmForm() {
           value={f.discord}
           onChange={(e) => set("discord", e.target.value)}
         />
-        <span className="mt-1.5 block text-[13px] text-text-secondary">Make sure it&apos;s your Discord ID, not your username.</span>
+        <span className="mt-1.5 block text-[13px] text-text-secondary">
+          Make sure it&apos;s your Discord ID, not your username.
+        </span>
       </label>
 
       <div className="space-y-2">
-        <Commit on={f.attend} onClick={() => set("attend", !f.attend)} text={CONFIRM.attend} />
-        <Commit on={f.readings} onClick={() => set("readings", !f.readings)} text={CONFIRM.readings} />
+        <Commit
+          on={f.attend}
+          onClick={() => set("attend", !f.attend)}
+          text={CONFIRM.attend}
+        />
+        <Commit
+          on={f.readings}
+          onClick={() => set("readings", !f.readings)}
+          text={CONFIRM.readings}
+        />
       </div>
 
       {order.filter((i) => rank(i) <= 0).map(item)}
 
-      <p className="pt-2 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Optional</p>
+      <p className="pt-2 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">
+        Optional
+      </p>
 
       <Question
         text={
           <>
-            Would you be able to attend a TAISI x Trajectory Labs mixer on <strong>Thursday, November 12 at 7 pm</strong>? We&apos;ll adjust timing for your
-            cohort that week if your meeting time conflicts.
+            Would you be able to attend a TAISI x Trajectory Labs mixer on{" "}
+            <strong>Thursday, November 12 at 7 pm</strong>? We&apos;ll adjust
+            timing for your cohort that week if your meeting time conflicts.
           </>
         }
       >
-        <Options label={CONFIRM.mixer.question} choices={CONFIRM.mixer.choices} value={f.mixer} onChange={(v) => set("mixer", v)} />
+        <Options
+          label={CONFIRM.mixer.question}
+          choices={CONFIRM.mixer.choices}
+          value={f.mixer}
+          onChange={(v) => set("mixer", v)}
+        />
       </Question>
 
-      <Question text={CONFIRM.socials.question}>
-        <Options label={CONFIRM.socials.question} choices={CONFIRM.socials.choices} value={f.socials} onChange={(v) => set("socials", v)} />
+      <Question text={CONFIRM.excitement}>
+        <Likert
+          label={CONFIRM.excitement}
+          labels={TEN}
+          value={f.excitement}
+          onChange={(v) => set("excitement", v)}
+          numbersOnly
+        />
       </Question>
 
       {order.filter((i) => rank(i) === 1).map(item)}
+
+      <label className="block">
+        <span className="text-[15px] leading-relaxed font-medium">
+          {CONFIRM.anythingElse}
+        </span>
+        <textarea
+          className="field mt-2.5 rounded-[12px] px-4 py-2.5"
+          rows={3}
+          value={f.anythingElse}
+          onChange={(e) => set("anythingElse", e.target.value)}
+        />
+      </label>
 
       {error && (
         <p className="text-[14px] text-danger" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="btn btn-primary rounded-[12px] px-7 py-2.5" disabled={busy}>
+      <button
+        type="submit"
+        className="btn btn-primary rounded-[12px] px-7 py-2.5"
+        disabled={busy}
+      >
         {busy ? "Sending…" : "Confirm"}
       </button>
     </form>
   );
 }
 
-function Question({ text, children }: { text: React.ReactNode; children: React.ReactNode }) {
+function Question({
+  text,
+  children,
+}: {
+  text: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div>
       <p className="text-[15px] leading-relaxed font-medium">{text}</p>
@@ -114,7 +208,15 @@ function Question({ text, children }: { text: React.ReactNode; children: React.R
 }
 
 // A commitment: a rounded rectangle with a round check, instead of a checkbox.
-function Commit({ on, onClick, text }: { on: boolean; onClick: () => void; text: string }) {
+function Commit({
+  on,
+  onClick,
+  text,
+}: {
+  on: boolean;
+  onClick: () => void;
+  text: string;
+}) {
   return (
     <button
       type="button"
@@ -122,13 +224,17 @@ function Commit({ on, onClick, text }: { on: boolean; onClick: () => void; text:
       aria-checked={on}
       onClick={onClick}
       className={`flex w-full items-center gap-3 rounded-[12px] px-4 py-2.5 text-left text-[15px] transition-colors ${
-        on ? "bg-accent text-white" : "bg-accent/[0.05] text-text hover:bg-accent/10"
+        on
+          ? "bg-accent text-white"
+          : "bg-accent/[0.05] text-text hover:bg-accent/10"
       }`}
     >
       <span
         aria-hidden
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors ${
-          on ? "bg-white text-accent" : "bg-white text-transparent ring-1 ring-accent/25"
+          on
+            ? "bg-white text-accent"
+            : "bg-white text-transparent ring-1 ring-accent/25"
         }`}
       >
         ✓
@@ -153,15 +259,36 @@ function tone(t: number, solid: boolean) {
   };
 }
 
-// A 1 to 7 scale: a row of slim numbered steps, coloured from one end to the
-// other, with the end labels underneath and the picked step's words between.
-// Picking the chosen step again clears it.
-function Likert({ label, labels, value, onChange }: { label: string; labels: readonly string[]; value: number | null; onChange: (v: number | null) => void }) {
+// A 1 to 10 scale has no words for its steps, just the numbers.
+const TEN = Array.from({ length: 10 }, (_, i) => String(i + 1));
+
+// A numbered scale: a row of steps, coloured from one end to the other, with
+// the end labels underneath and the picked step's words between (unless it is
+// numbers only). Picking the chosen step again clears it.
+
+function Likert({
+  label,
+  labels,
+  value,
+  onChange,
+  numbersOnly = false,
+}: {
+  label: string;
+  labels: readonly string[];
+  value: number | null;
+  onChange: (v: number | null) => void;
+  numbersOnly?: boolean;
+}) {
   const n = labels.length;
   const t = (i: number) => (i - (n - 1) / 2) / ((n - 1) / 2);
   return (
     <div>
-      <div role="radiogroup" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+      >
         {labels.map((words, i) => {
           const on = value === i + 1;
           return (
@@ -170,8 +297,8 @@ function Likert({ label, labels, value, onChange }: { label: string; labels: rea
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={`${i + 1}: ${words}`}
-              title={words}
+              aria-label={numbersOnly ? words : `${i + 1}: ${words}`}
+              title={numbersOnly ? undefined : words}
               onClick={() => onChange(on ? null : i + 1)}
               style={tone(t(i), on)}
               className={`h-9 rounded-[10px] text-[14px] font-semibold tabular-nums transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
@@ -181,23 +308,44 @@ function Likert({ label, labels, value, onChange }: { label: string; labels: rea
           );
         })}
       </div>
-      <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] gap-2 text-[12px] leading-tight text-muted">
-        <span>{labels[0]}</span>
-        <span className="text-center font-semibold" style={value ? { color: tone(t(value - 1), false).color } : undefined}>
-          {value ? labels[value - 1] : ""}
-        </span>
-        <span className="text-right">{labels[n - 1]}</span>
-      </div>
+      {!numbersOnly && (
+        <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] gap-2 text-[12px] leading-tight text-muted">
+          <span>{labels[0]}</span>
+          <span
+            className="text-center font-semibold"
+            style={
+              value ? { color: tone(t(value - 1), false).color } : undefined
+            }
+          >
+            {value ? labels[value - 1] : ""}
+          </span>
+          <span className="text-right">{labels[n - 1]}</span>
+        </div>
+      )}
     </div>
   );
 }
 
 // A few answers in order, coloured the same way: first red, middle grey,
 // last green.
-function Options({ label, choices, value, onChange }: { label: string; choices: readonly string[]; value: string; onChange: (v: string) => void }) {
+function Options({
+  label,
+  choices,
+  value,
+  onChange,
+}: {
+  label: string;
+  choices: readonly string[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
   const n = choices.length;
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="flex flex-wrap gap-1.5"
+    >
       {choices.map((c, i) => {
         const on = value === c;
         return (
