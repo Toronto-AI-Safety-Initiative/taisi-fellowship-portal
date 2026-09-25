@@ -128,12 +128,20 @@ function ReadingGroup({ reading, parts, logs, editable }: { reading: Reading; pa
               <Markdown small>{reading.note}</Markdown>
             </div>
           )}
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-accent">
-            {editable ? `${read.size} of ${parts.length} read` : `${parts.length} parts`}
-            <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
-              <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            </svg>
-          </button>
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+              {editable ? `${read.size} of ${parts.length} read` : `${parts.length} parts`}
+              <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
+                <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              </svg>
+            </button>
+            {/* Tags on the parts, counted, so they show while the list is closed. */}
+            {[...new Set(parts.map((p) => p.tag).filter(Boolean))].map((tag) => (
+              <span key={tag} className="rounded-full bg-accent/10 px-2 text-[11px] leading-[18px] font-semibold text-accent">
+                {parts.filter((p) => p.tag === tag).length} {tag.toLowerCase()}
+              </span>
+            ))}
+          </span>
         </div>
         {reading.time && (
           <span className="mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
