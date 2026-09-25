@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const socials = pick(CONFIRM.socials.choices, body?.socials);
     if (!name) return fail(400, "Enter your preferred name.");
     if (!looksLikeEmail(email)) return fail(400, "Enter a valid email address.");
-    if (!/^\d{15,21}$/.test(discord)) return fail(400, "That looks like a username. Your Discord ID is a long number.");
+    if (!discord) return fail(400, "Enter your Discord ID.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
     const required = (i: number) => asked[i] && !("optional" in CONFIRM.survey[i]);
     if (survey.some((v, i) => required(i) && v === null)) return fail(400, "Answer every required question.");

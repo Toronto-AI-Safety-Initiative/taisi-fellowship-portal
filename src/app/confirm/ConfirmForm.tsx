@@ -4,9 +4,6 @@ import { useState } from "react";
 import { send } from "@/lib/client";
 import { CONFIRM } from "@/lib/schema";
 
-// Discord IDs are long numbers; usernames aren't.
-const DISCORD_ID = /^\d{15,21}$/;
-
 // Every choice is a rounded rectangle; nothing is a dropdown or a square box.
 export default function ConfirmForm() {
   const [f, setF] = useState({ name: "", email: "", discord: "", attend: false, readings: false, mixer: "", socials: "" });
@@ -37,7 +34,6 @@ export default function ConfirmForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!DISCORD_ID.test(f.discord.trim())) return setError("That looks like a username. Your Discord ID is a long number.");
     if (!f.attend || !f.readings) return setError("Confirm both commitments.");
     if (survey.some((v, i) => required(i) && v === null)) return setError("Answer every required question.");
     setBusy(true);
@@ -64,7 +60,6 @@ export default function ConfirmForm() {
         <input
           className="field mt-2 rounded-[12px] px-4 py-2.5"
           required
-          inputMode="numeric"
           value={f.discord}
           onChange={(e) => set("discord", e.target.value)}
         />
