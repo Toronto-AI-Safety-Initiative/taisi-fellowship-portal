@@ -200,6 +200,7 @@ export const F = {
   confirmations: {
     name: "fldCWCqCLYjeetcr0",
     discord: "fldKbLrF8kSP3IF4W",
+    email: "fld9wRRIhxLKuFdxT",
     attend: "fldtAbP4shnZoR1XQ",
     readings: "fldLWkNcjfGxrGAVa",
     // The pre/post survey items, 1 to 7, in order.

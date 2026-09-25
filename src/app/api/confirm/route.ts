@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { fail, readJson, text } from "@/lib/api";
 import { create } from "@/lib/airtable";
-import { tooMany } from "@/lib/auth";
+import { looksLikeEmail, normalizeEmail, tooMany } from "@/lib/auth";
 import { getRoster } from "@/lib/data";
 import { CONFIRM, F, T } from "@/lib/schema";
 
 // The public confirmation form. No account needed, so it only ever adds a
-// row to the Confirmation Form table. The fellow is linked when the name
-// matches exactly one of them; otherwise an admin matches it by hand.
+// row to the Confirmation Form table. The fellow is linked by email, or by
+// a name matching exactly one of them; otherwise an admin matches it by hand.
 export async function POST(request: Request) {
   try {
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
@@ -15,6 +15,7 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     const name = text(body?.name, 200).trim();
     const discord = text(body?.discord, 100).trim();
+    const email = normalizeEmail(body?.email);
     const pick = <T extends readonly string[]>(choices: T, value: unknown) => choices.find((c) => c === value);
     // Survey answers, 1 to 7, one per item; a conditional item left
     // unasked is stored empty.
@@ -27,20 +28,26 @@ export async function POST(request: Request) {
     const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
     const mixer = pick(CONFIRM.mixer.choices, body?.mixer);
     const socials = pick(CONFIRM.socials.choices, body?.socials);
-    if (!name) return fail(400, "Enter your name.");
+    if (!name) return fail(400, "Enter your preferred name.");
+    if (!looksLikeEmail(email)) return fail(400, "Enter a valid email address.");
     if (!/^\d{15,21}$/.test(discord)) return fail(400, "That looks like a username. Your Discord ID is a long number.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
     const required = (i: number) => asked[i] && !("optional" in CONFIRM.survey[i]);
     if (survey.some((v, i) => required(i) && v === null)) return fail(400, "Answer every required question.");
 
+    // Linked by email (any email on their record or application), or failing
+    // that by an exact name.
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-    const matches = (await getRoster()).fellows.filter((f) => key(f.name) === key(name));
+    const { fellows } = await getRoster();
+    const byEmail = fellows.filter((f) => f.emails.includes(email));
+    const matches = byEmail.length ? byEmail : fellows.filter((f) => key(f.name) === key(name));
     await create(
       T.confirmations,
       [
         {
           [F.confirmations.name]: name,
           [F.confirmations.discord]: discord,
+          [F.confirmations.email]: email,
           [F.confirmations.attend]: true,
           [F.confirmations.readings]: true,
           ...Object.fromEntries(F.confirmations.survey.map((field, i) => [field, asked[i] ? survey[i] : null])),

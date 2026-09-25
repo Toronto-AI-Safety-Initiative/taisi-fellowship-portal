@@ -9,7 +9,7 @@ const DISCORD_ID = /^\d{15,21}$/;
 
 // Every choice is a rounded rectangle; nothing is a dropdown or a square box.
 export default function ConfirmForm() {
-  const [f, setF] = useState({ name: "", discord: "", attend: false, readings: false, mixer: "", socials: "" });
+  const [f, setF] = useState({ name: "", email: "", discord: "", attend: false, readings: false, mixer: "", socials: "" });
   const [survey, setSurvey] = useState<(number | null)[]>(CONFIRM.survey.map(() => null));
   // Item 6 only follows a high enough answer to item 5.
   const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
@@ -52,8 +52,12 @@ export default function ConfirmForm() {
   return (
     <form onSubmit={submit} className="mt-8 space-y-8">
       <label className="block">
-        <span className="text-[15px] font-semibold">Name</span>
-        <input className="field mt-2 rounded-[12px] px-4 py-2.5" autoComplete="name" required value={f.name} onChange={(e) => set("name", e.target.value)} />
+        <span className="text-[15px] font-semibold">Preferred name</span>
+        <input className="field mt-2 rounded-[12px] px-4 py-2.5" autoComplete="given-name" required value={f.name} onChange={(e) => set("name", e.target.value)} />
+      </label>
+      <label className="block">
+        <span className="text-[15px] font-semibold">Email</span>
+        <input className="field mt-2 rounded-[12px] px-4 py-2.5" type="email" autoComplete="email" required value={f.email} onChange={(e) => set("email", e.target.value)} />
       </label>
       <label className="block">
         <span className="text-[15px] font-semibold">Discord ID</span>
