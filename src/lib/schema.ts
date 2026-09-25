@@ -338,6 +338,9 @@ export const WEEK_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
 // The public confirmation form at /confirm. Questions and choices are worded
 // exactly as the Confirmation Form table's fields and options in Airtable.
 export const CONFIRM = {
+  // Fellows can change their answers (in the portal, or by sending the
+  // form again) until this moment.
+  editUntil: "2026-09-27T23:59:59-04:00",
   attend:
     "I commit to attending all sessions, or letting my facilitator know a week in advance if I cannot attend that week",
   readings: "I commit to completing the readings before every session",

@@ -4,7 +4,7 @@ import { cache } from "react";
 import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { cohortName } from "./plan";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
-import { ATTENDANCE_FIELDS, F, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
+import { ATTENDANCE_FIELDS, CONFIRM, F, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
 export type Cohort = {
   id: string;
@@ -698,3 +698,44 @@ async function previewViewer(role: "fellow" | "facilitator"): Promise<Viewer> {
       : { id: `${DEMO_FELLOW_PREFIX}facilitator`, role: "facilitator", name: "Preview facilitator", emails: [], cohortIds: cohorts.map((c) => c.id) };
   return { account: { ...PREVIEW_ACCOUNT, role, personId: person.id }, person, cohorts, preview: true };
 }
+
+// A confirmation form row, as the form's answers.
+export type ConfirmAnswers = {
+  name: string;
+  email: string;
+  discord: string;
+  attend: boolean;
+  readings: boolean;
+  survey: (number | null)[];
+  mixer: string;
+  excitement: number | null;
+  anythingElse: string;
+};
+export type Confirmation = { id: string; fellowIds: string[]; createdTime: string; answers: ConfirmAnswers };
+
+// Every confirmation form row, oldest first. Read fresh.
+export async function getConfirmations(): Promise<Confirmation[]> {
+  const rows = await list(T.confirmations, { cache: "none" });
+  const n = (v: unknown) => (typeof v === "number" ? v : null);
+  return rows
+    .map((r) => ({
+      id: r.id,
+      fellowIds: ids(r.fields[F.confirmations.fellow]),
+      createdTime: r.createdTime,
+      answers: {
+        name: str(r.fields[F.confirmations.name]).trim(),
+        email: str(r.fields[F.confirmations.email]).trim().toLowerCase(),
+        discord: str(r.fields[F.confirmations.discord]).trim(),
+        attend: r.fields[F.confirmations.attend] === true,
+        readings: r.fields[F.confirmations.readings] === true,
+        survey: F.confirmations.survey.map((f) => n(r.fields[f])),
+        mixer: choice(r.fields[F.confirmations.mixer]),
+        excitement: n(r.fields[F.confirmations.excitement]),
+        anythingElse: str(r.fields[F.confirmations.anythingElse]),
+      },
+    }))
+    .sort((a, b) => a.createdTime.localeCompare(b.createdTime));
+}
+
+// Whether confirmation answers can still be changed.
+export const confirmEditable = () => Date.now() < Date.parse(CONFIRM.editUntil);

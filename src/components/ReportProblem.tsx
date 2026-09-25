@@ -65,7 +65,7 @@ export default function ReportProblem() {
           open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"
         }`}
       >
-        <label htmlFor="report-message" className="text-sm font-semibold">
+        <label htmlFor="report-message" className="text-sm">
           Any suggestions to make the app better, or bugs you ran into?
         </label>
         <textarea

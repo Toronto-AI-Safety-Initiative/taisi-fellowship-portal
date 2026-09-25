@@ -22,6 +22,7 @@ import {
   getContent,
   getFacilitatorFeedback,
   getInbox,
+  confirmEditable,
   getMemo,
   getNote,
   getReadingLogs,
@@ -38,7 +39,8 @@ import {
   type ReadingLog,
   type Week,
 } from "@/lib/data";
-import { ATTENDANCE_FIELDS, WEEK_NUMBERS } from "@/lib/schema";
+import { confirmationFor } from "@/lib/confirmations";
+import { ATTENDANCE_FIELDS, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
 
@@ -59,7 +61,14 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const isAdmin = viewer.account.role === "admin";
   if (isAdmin && !params.cohort) redirect("/admin");
   const isFellow = viewer.account.role === "fellow";
-  const [content, roster, settings, inbox] = await Promise.all([getContent(), getRoster(), getSettings(), getInbox(viewer)]);
+  const [content, roster, settings, inbox, confirmation] = await Promise.all([
+    getContent(),
+    getRoster(),
+    getSettings(),
+    getInbox(viewer),
+    // Previews stand in for a fellow, so there's nothing of theirs to find.
+    isFellow && !viewer.preview ? confirmationFor(viewer.person as Fellow, viewer.account.email) : null,
+  ]);
 
   // Everyone sees each week as last published. Facilitators also see weeks
   // not yet published, from the draft, so they can prepare.
@@ -202,8 +211,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       >
         {isFellow && (
           <Onboarding
-            confirmed={(viewer.person as Fellow).confirmed}
-            defaults={{ name: viewer.person!.name, email: viewer.account.email }}
+            confirmed={(viewer.person as Fellow).confirmed || !!confirmation}
+            initial={confirmation?.answers ?? { name: viewer.person!.name, email: viewer.account.email }}
+            editUntil={
+              confirmEditable()
+                ? new Date(CONFIRM.editUntil).toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "America/Toronto" })
+                : null
+            }
             readings={week1Progress(live.readings, logs)}
           />
         )}

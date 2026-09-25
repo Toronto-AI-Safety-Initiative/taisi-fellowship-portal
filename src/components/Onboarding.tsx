@@ -4,18 +4,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ConfirmForm from "@/app/confirm/ConfirmForm";
+import type { ConfirmAnswers } from "@/lib/data";
 import Sheet from "./Sheet";
 
 // A short checklist at the top of a new fellow's page. It folds away when
 // asked, and disappears once everything on it is done.
 export default function Onboarding({
   confirmed,
-  defaults,
+  initial,
+  editUntil,
   readings,
 }: {
   confirmed: boolean;
-  // The fellow's name and email, filled into the confirmation form.
-  defaults: { name: string; email: string };
+  // Their earlier answers, or just their name and email.
+  initial: Partial<ConfirmAnswers>;
+  // While answers can still be changed, the last day, e.g. "Sunday,
+  // September 27"; otherwise null.
+  editUntil: string | null;
   readings: { ids: string[]; done: string[] };
 }) {
   const router = useRouter();
@@ -57,7 +62,8 @@ export default function Onboarding({
   const readingCount = readings.ids.filter((id) => doneIds.has(id)).length;
   const readingsDone = readings.ids.length > 0 && readingCount >= readings.ids.length;
   const done = [confirmDone, readingsDone].filter(Boolean).length;
-  if (done === 2) return null;
+  // Stays up while the confirmation can still be edited.
+  if (done === 2 && !editUntil) return null;
 
   return (
     <section className="card mb-5 px-5 py-4">
@@ -72,11 +78,21 @@ export default function Onboarding({
       </button>
       {open && (
         <ul className="mt-4 space-y-3">
-          <Todo done={confirmDone} title="Fill out the confirmation form">
-            {!confirmDone && (
+          <Todo
+            done={confirmDone}
+            title="Fill out the confirmation form"
+            detail={confirmDone && editUntil ? `You can edit your answers until ${editUntil}.` : ""}
+          >
+            {!confirmDone ? (
               <button type="button" className="btn btn-primary px-3 py-1.5 text-[13px]" onClick={() => setConfirmOpen(true)}>
                 Start
               </button>
+            ) : (
+              editUntil && (
+                <button type="button" className="btn btn-secondary px-3 py-1.5 text-[13px]" onClick={() => setConfirmOpen(true)}>
+                  Edit answers
+                </button>
+              )
             )}
           </Todo>
           <Todo done={readingsDone} title="Complete week 1 readings" detail={readings.ids.length ? `${readingCount} of ${readings.ids.length}` : ""}>
@@ -99,7 +115,8 @@ export default function Onboarding({
         title="Confirm your spot"
       >
         <ConfirmForm
-          defaults={defaults}
+          initial={initial}
+          editing={confirmDone}
           onDirty={setAnswered}
           onDone={() => {
             setConfirmDone(true);

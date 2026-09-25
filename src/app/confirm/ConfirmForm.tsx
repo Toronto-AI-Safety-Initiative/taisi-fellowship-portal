@@ -2,32 +2,39 @@
 
 import { useEffect, useState } from "react";
 import { send } from "@/lib/client";
+import type { ConfirmAnswers } from "@/lib/data";
 import { CONFIRM } from "@/lib/schema";
 
 // Every choice is a rounded rectangle; nothing is a dropdown or a square box.
 export default function ConfirmForm({
-  defaults,
+  initial,
+  editing = false,
   onDone,
   onDirty,
 }: {
-  defaults?: { name: string; email: string };
+  // Answers to start from: the fellow's name and email, or all their
+  // earlier answers when they're editing.
+  initial?: Partial<ConfirmAnswers>;
+  editing?: boolean;
   onDone?: () => void;
   // Told whether anything has been answered, so closing can ask first.
   onDirty?: (dirty: boolean) => void;
 }) {
-  const [f, setF] = useState({
-    name: defaults?.name ?? "",
-    email: defaults?.email ?? "",
-    discord: "",
-    attend: false,
-    readings: false,
-    mixer: "",
-    excitement: null as number | null,
-    anythingElse: "",
-  });
-  const [survey, setSurvey] = useState<(number | null)[]>(
-    CONFIRM.survey.map(() => null),
-  );
+  const [start] = useState(() => ({
+    f: {
+      name: initial?.name ?? "",
+      email: initial?.email ?? "",
+      discord: initial?.discord ?? "",
+      attend: initial?.attend ?? false,
+      readings: initial?.readings ?? false,
+      mixer: initial?.mixer ?? "",
+      excitement: initial?.excitement ?? null,
+      anythingElse: initial?.anythingElse ?? "",
+    },
+    survey: CONFIRM.survey.map((_, i) => initial?.survey?.[i] ?? null),
+  }));
+  const [f, setF] = useState(start.f);
+  const [survey, setSurvey] = useState<(number | null)[]>(start.survey);
   // Item 6 only follows a high enough answer to item 5.
   const asked = CONFIRM.survey.map(
     (item) =>
@@ -60,16 +67,7 @@ export default function ConfirmForm({
       )
     );
   };
-  const dirty =
-    f.name !== (defaults?.name ?? "") ||
-    f.email !== (defaults?.email ?? "") ||
-    !!f.discord ||
-    f.attend ||
-    f.readings ||
-    !!f.mixer ||
-    f.excitement !== null ||
-    !!f.anythingElse ||
-    survey.some((v) => v !== null);
+  const dirty = JSON.stringify({ f, survey }) !== JSON.stringify(start);
   useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -104,7 +102,7 @@ export default function ConfirmForm({
   return (
     <form
       onSubmit={submit}
-      className={`${defaults ? "" : "mt-8"} space-y-8`}
+      className={`${initial ? "" : "mt-8"} space-y-8`}
     >
       <label className="block">
         <span className="text-[15px] font-semibold">Preferred name</span>
@@ -210,7 +208,7 @@ export default function ConfirmForm({
         className="btn btn-primary rounded-[12px] px-7 py-2.5"
         disabled={busy}
       >
-        {busy ? "Sending…" : "Confirm"}
+        {busy ? "Sending…" : editing ? "Save changes" : "Confirm"}
       </button>
     </form>
   );

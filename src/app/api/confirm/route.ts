@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { fail, readJson, text } from "@/lib/api";
 import { create, expire, update } from "@/lib/airtable";
 import { looksLikeEmail, normalizeEmail, tooMany } from "@/lib/auth";
-import { getRoster, getViewer } from "@/lib/data";
+import { confirmEditable, getConfirmations, getRoster, getViewer } from "@/lib/data";
 import { CONFIRM, F, T } from "@/lib/schema";
 
 // The confirmation form, public at /confirm and in a fellow's "Get started"
-// checklist. It adds a row to the Confirmation Form table, linked to the
+// checklist. It adds a row to the Confirmation Form table (or, until
+// CONFIRM.editUntil, changes the fellow's earlier one), linked to the
 // signed-in fellow, or else by email, or by a name matching exactly one
 // fellow; otherwise an admin matches it by hand. The Discord ID is copied
 // onto the fellow's row.
@@ -70,31 +71,32 @@ export async function POST(request: Request) {
       : byEmail.length
         ? byEmail
         : fellows.filter((f) => key(f.name) === key(name));
-    await create(
-      T.confirmations,
-      [
-        {
-          [F.confirmations.name]: name,
-          [F.confirmations.discord]: discord,
-          [F.confirmations.email]: email,
-          [F.confirmations.attend]: true,
-          [F.confirmations.readings]: true,
-          ...Object.fromEntries(
-            F.confirmations.survey.map((field, i) => [
-              field,
-              asked[i] ? survey[i] : null,
-            ]),
-          ),
-          [F.confirmations.mixer]: mixer ?? null,
-          [F.confirmations.excitement]: excitement,
-          [F.confirmations.anythingElse]: anythingElse,
-          ...(matches.length === 1 && {
-            [F.confirmations.fellow]: [matches[0].id],
-          }),
-        },
-      ],
-      { typecast: true },
-    );
+    const fields = {
+      [F.confirmations.name]: name,
+      [F.confirmations.discord]: discord,
+      [F.confirmations.email]: email,
+      [F.confirmations.attend]: true,
+      [F.confirmations.readings]: true,
+      ...Object.fromEntries(
+        F.confirmations.survey.map((field, i) => [field, asked[i] ? survey[i] : null]),
+      ),
+      [F.confirmations.mixer]: mixer ?? null,
+      [F.confirmations.excitement]: excitement,
+      [F.confirmations.anythingElse]: anythingElse,
+      ...(matches.length === 1 && { [F.confirmations.fellow]: [matches[0].id] }),
+    };
+    // Sending it again changes the earlier answers: the fellow's own row, or
+    // an unmatched one from the same email.
+    const all = await getConfirmations();
+    const earlier =
+      (matches.length === 1 && all.findLast((c) => c.fellowIds.includes(matches[0].id))) ||
+      all.findLast((c) => !c.fellowIds.length && c.answers.email === email);
+    if (earlier) {
+      if (!confirmEditable()) return fail(409, "You've already confirmed, and answers can't be changed any more.");
+      await update(T.confirmations, [{ id: earlier.id, fields }], { typecast: true });
+    } else {
+      await create(T.confirmations, [fields], { typecast: true });
+    }
     if (matches.length === 1 && matches[0].discord !== discord)
       await update(T.fellows, [{ id: matches[0].id, fields: { [F.fellows.discord]: discord } }]);
     if (matches.length === 1) expire("roster");
