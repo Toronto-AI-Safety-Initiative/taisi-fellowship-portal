@@ -159,6 +159,7 @@ const EXTRA_FIELDS = {
     text("Start time", '24-hour, e.g. "18:00".'),
     text("End time", '24-hour, e.g. "20:00".'),
     select("Track", ["AI Safety Fundamentals", "AI Governance and Safety"]),
+    text("Address", "Street address where the cohort meets. Shown on dashboards, linked to a map."),
   ],
   "participant feedback form": [
     link("Cohort", "Cohorts"),

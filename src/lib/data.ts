@@ -14,6 +14,7 @@ export type Cohort = {
   facilitatorNames: string[];
   currentWeek: number | null;
   location: string;
+  address: string;
   format: string;
   sessionDoc: string;
   // The application track it's for, as fellows chose it when applying.
@@ -138,6 +139,7 @@ export const getRoster = cache(async () => {
       facilitatorNames,
       currentWeek: week ? Number(week[1]) : null,
       location: str(r.fields[F.cohorts.location]).trim(),
+      address: str(r.fields[F.cohorts.address]).trim(),
       format: choice(r.fields[F.cohorts.format]),
       sessionDoc: str(r.fields[F.cohorts.sessionDoc]),
       track,

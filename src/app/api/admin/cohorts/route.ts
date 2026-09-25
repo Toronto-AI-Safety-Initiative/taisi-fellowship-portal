@@ -45,6 +45,7 @@ export const PATCH = withViewer(
     }
     if (has("groupName")) fields[F.cohorts.groupName] = text(body.groupName, 100).trim();
     if (has("location")) fields[F.cohorts.location] = text(body.location, 200).trim();
+    if (has("address")) fields[F.cohorts.address] = text(body.address, 300).trim();
     if (has("format")) fields[F.cohorts.format] = body.format === "Online" || body.format === "In-Person" ? body.format : null;
     if (has("meetingDay")) fields[F.cohorts.meetingDay] = WEEKDAYS.find((d) => d === body.meetingDay) ?? null;
     if (has("startTime")) fields[F.cohorts.startTime] = hhmm(body.startTime);

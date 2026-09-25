@@ -60,7 +60,9 @@ function describe(meeting: Meeting) {
   return null;
 }
 
-export default function NextMeeting({ meeting, location }: { meeting: Meeting; location: string }) {
+// The next session, then where: the room or building, and the street
+// address, which links to a map.
+export default function NextMeeting({ meeting, location, address = "" }: { meeting: Meeting; location: string; address?: string }) {
   const [info, setInfo] = useState<ReturnType<typeof describe>>(null);
   useEffect(() => {
     const tick = () => setInfo(describe(meeting));
@@ -68,13 +70,31 @@ export default function NextMeeting({ meeting, location }: { meeting: Meeting; l
     const timer = setInterval(tick, 30_000);
     return () => clearInterval(timer);
   }, [meeting]);
-  if (!info) return null;
+  const place = [location, address].filter(Boolean).join(", ");
+  if (!info && !place) return null;
   return (
-    <span className="flex items-center gap-2 text-[13px] text-text-secondary" title={location || undefined}>
-      <span className={`h-2 w-2 rounded-full ${info.live ? "bg-live shadow-[0_0_0_3px_rgba(46,158,91,0.18)]" : "bg-black/20"}`} aria-hidden />
+    <span className="flex items-center gap-2 text-[13px] text-text-secondary">
+      {info && <span className={`h-2 w-2 rounded-full ${info.live ? "bg-live shadow-[0_0_0_3px_rgba(46,158,91,0.18)]" : "bg-black/20"}`} aria-hidden />}
       <span>
-        {info.text}
-        {location && <span className="hidden text-muted xl:inline"> · {location}</span>}
+        {info?.text}
+        {place && (
+          <>
+            {info && <span className="text-muted"> · </span>}
+            {address ? (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted underline decoration-line underline-offset-2 hover:text-accent"
+                title="Open in Google Maps"
+              >
+                {place}
+              </a>
+            ) : (
+              <span className="text-muted">{place}</span>
+            )}
+          </>
+        )}
       </span>
     </span>
   );

@@ -88,6 +88,7 @@ export function CohortCard({ cohort, facilitators, count }: { cohort: Cohort; fa
     firstMeeting: cohort.meeting.first,
     lastMeeting: cohort.meeting.last,
     location: cohort.location,
+    address: cohort.address,
     format: cohort.format,
     currentWeek: cohort.currentWeek ?? 1,
     sessionDoc: cohort.sessionDoc,
@@ -145,6 +146,9 @@ export function CohortCard({ cohort, facilitators, count }: { cohort: Cohort; fa
         </Field>
         <Field label="Location">
           <input className="field" value={f.location} onChange={(e) => set("location", e.target.value)} />
+        </Field>
+        <Field label="Address">
+          <input className="field" value={f.address} onChange={(e) => set("address", e.target.value)} />
         </Field>
         <Chips label="Format" size="sm" options={["", "In-Person", "Online"]} value={f.format} onChange={(v) => set("format", v)} format={(v) => v || "Not set"} />
         <Field label="Session doc">

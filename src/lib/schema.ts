@@ -80,6 +80,7 @@ export const F = {
     firstMeeting: "fldksNt4c15GXnCxT",
     lastMeeting: "fldaowZzwdqWbJAi1",
     track: "fldysV3F3fsXly6QG",
+    address: "fldA6GgDdEGLV9OWc",
   },
   weeks: {
     name: "fldNgjDLRdEVbQKND",
