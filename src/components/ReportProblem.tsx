@@ -66,7 +66,7 @@ export default function ReportProblem() {
         }`}
       >
         <label htmlFor="report-message" className="text-sm font-semibold">
-          What happened?
+          Any suggestions to make the app better, or bugs you ran into?
         </label>
         <textarea
           ref={field}
@@ -77,7 +77,6 @@ export default function ReportProblem() {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
         />
-        <p className="mt-2 text-[13px] text-muted">Your name and the page you're on are included so we can follow up.</p>
         {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         <button type="submit" className="btn btn-primary mt-3 rounded-full px-4 py-1.5 text-[13px]" disabled={state === "sending" || !message.trim()}>
           {state === "sending" ? "Submitting…" : "Submit"}

@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     const message = text(body?.message, 5000).trim();
-    if (!message) return fail(400, "Describe what went wrong.");
+    if (!message) return fail(400, "Write something first.");
 
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
     if (tooMany(`report:${ip}`, 5, 10 * 60e3)) return fail(429, "Thanks, we've had a few from you already. Try again in a few minutes.");
