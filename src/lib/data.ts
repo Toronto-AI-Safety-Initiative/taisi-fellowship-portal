@@ -26,7 +26,7 @@ export type Cohort = {
 // "HH:MM" in Toronto; dates are "YYYY-MM-DD".
 export type Meeting = { day: string; start: string; end: string; first: string; last: string };
 
-export type Person = { id: string; role: Role; name: string; emails: string[]; cohortIds: string[] };
+export type Person = { id: string; role: Role; name: string; emails: string[]; cohortIds: string[]; discord?: string };
 export type Fellow = Person & {
   email: string;
   discord: string;
@@ -97,7 +97,7 @@ export const getRoster = cache(async () => {
       ...opts,
       fields: [...Object.values(F.fellows), ...Object.values(ATTENDANCE_FIELDS)],
     }),
-    list(T.facilitators, { ...opts, fields: [F.facilitators.name, F.facilitators.email, F.facilitators.cohorts] }),
+    list(T.facilitators, { ...opts, fields: [F.facilitators.name, F.facilitators.email, F.facilitators.cohorts, F.facilitators.discord] }),
     list(T.cohorts, { ...opts, fields: Object.values(F.cohorts) }),
     list(T.applicants, { ...opts, fields: [F.applicants.schoolEmail, F.applicants.primaryEmail] }),
   ]);
@@ -137,6 +137,7 @@ export const getRoster = cache(async () => {
       name: str(r.fields[F.facilitators.name]).trim(),
       emails: emailsOf(r.fields[F.facilitators.email]),
       cohortIds: ids(r.fields[F.facilitators.cohorts]),
+      discord: str(r.fields[F.facilitators.discord]).trim(),
     }));
 
   const facilitatorName = new Map(facilitators.map((f) => [f.id, f.name]));

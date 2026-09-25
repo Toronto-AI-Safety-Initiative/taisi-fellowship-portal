@@ -178,6 +178,7 @@ const EXTRA_FIELDS = {
     select("Status", ["Dropped out", "Declined"]),
     { name: "Feedback given", type: "multipleSelects", options: { choices: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Week ${n}` })) }, description: "Weeks they sent session feedback. Only marks that they did; the feedback itself isn't linked to them." },
   ],
+  Facilitators: [text("Discord ID", "Their Discord user ID (a number), for the cohort channels.")],
   Cohorts: [
     select("Meeting day", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
     text("Start time", '24-hour, e.g. "18:00".'),

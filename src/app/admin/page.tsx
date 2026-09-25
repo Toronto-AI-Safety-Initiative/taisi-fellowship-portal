@@ -51,7 +51,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         role: p.role as "fellow" | "facilitator",
         name: p.name,
         email: fellow?.email || p.emails[0] || "",
-        discord: fellow?.discord ?? "",
+        discord: p.discord ?? "",
         account: activity.accounts.get(p.id)?.email ?? "",
         confirmed: fellow?.confirmed ?? false,
         status: fellow?.status ?? "",

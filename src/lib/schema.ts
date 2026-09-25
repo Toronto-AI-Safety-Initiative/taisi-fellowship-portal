@@ -55,6 +55,7 @@ export const F = {
     name: "fldUeh2g7YsOsB2ET",
     email: "fldVPxR0opNXnVaZm",
     cohorts: "fldidYQxE4RPFsoTB",
+    discord: "fldxWlPG8jAJlq4fW",
     preferences: "fldcbEfUr5YFL26wE",
     comments: "fld7AoyUEfBB66awu",
     // The half-hour slots they're free, one multiple-select per weekday,
