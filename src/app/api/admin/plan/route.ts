@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withViewer } from "@/lib/api";
 import { create, expire, remove, update, upsert, type Fields } from "@/lib/airtable";
 import { getRoster } from "@/lib/data";
-import { planFromDraft, toHHMM } from "@/lib/plan";
+import { firstMeetingFor, lastMeetingFrom, planFromDraft, toHHMM } from "@/lib/plan";
 import { F, PLAN_SETTING, T, WEEKDAYS } from "@/lib/schema";
 
 // Fellows who dropped out or declined are left out of the plan, and
@@ -38,6 +38,11 @@ export const POST = withViewer(
         ? {}
         : { [F.cohorts.meetingDay]: WEEKDAYS[day], [F.cohorts.startTime]: toHHMM(start), [F.cohorts.endTime]: toHHMM(start + plan.length) };
 
+    // First and last session dates, when the plan gives a first one.
+    const dates = (g: (typeof plan.groups)[number]): Fields => {
+      const first = firstMeetingFor(plan, g);
+      return first ? { [F.cohorts.firstMeeting]: first, [F.cohorts.lastMeeting]: lastMeetingFrom(first) } : {};
+    };
     const fresh = plan.groups.filter((g) => !g.cohortId && (g.fellowIds.length || g.facilitatorIds.length));
     // New cohorts meet where the existing ones do, until someone says otherwise.
     const place = roster.cohorts.find((c) => c.address || c.location);
@@ -50,6 +55,7 @@ export const POST = withViewer(
         [F.cohorts.groupName]: g.number ? String(g.number) : "",
         ...(place && { [F.cohorts.location]: place.location, [F.cohorts.address]: place.address }),
         ...time(g.day, g.start),
+        ...dates(g),
       })),
       { typecast: true },
     );
@@ -65,6 +71,7 @@ export const POST = withViewer(
       if (same) [F.cohorts.meetingDay, F.cohorts.startTime, F.cohorts.endTime].forEach((k) => delete fields[k]);
       if (g.track !== c.track) fields[F.cohorts.track] = g.track || null;
       if (g.number && String(g.number) !== c.groupName) fields[F.cohorts.groupName] = String(g.number);
+      if (firstMeetingFor(plan, g) && firstMeetingFor(plan, g) !== c.meeting.first) Object.assign(fields, dates(g));
       return Object.keys(fields).length ? [{ id: c.id, fields }] : [];
     });
     await update(T.cohorts, cohortUpdates, { typecast: true });

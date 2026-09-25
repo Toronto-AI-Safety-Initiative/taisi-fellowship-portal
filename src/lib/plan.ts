@@ -21,6 +21,9 @@ export type PlanGroup = {
   locked: boolean;
   // The earliest this cohort may start (minutes after midnight), or null.
   earliest: number | null;
+  // Its first session ("YYYY-MM-DD") if set for this cohort; otherwise its
+  // meeting day on or after the plan's start date.
+  firstMeeting: string | null;
 };
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
 // in a cohort. `removed` is existing cohorts to delete from Airtable.
@@ -35,6 +38,8 @@ export type Plan = {
   removed: string[];
   blocked: Record<string, [number, number, number][]>;
   earliest: number | null;
+  // The date sessions start from ("YYYY-MM-DD"), or null.
+  firstWeek: string | null;
 };
 
 export const SESSION_LENGTHS = [60, 90, 120, 150, 180];
@@ -80,6 +85,7 @@ export function reconcile(
       pinnedIds: [],
       locked: g.locked === true,
       earliest: Number.isInteger(g.earliest) && g.earliest! >= 0 && g.earliest! < 24 * 60 ? g.earliest! : null,
+      firstMeeting: isDate(g.firstMeeting) ? g.firstMeeting : null,
     });
     const added = groups.at(-1)!;
     added.pinnedIds = (Array.isArray(g.pinnedIds) ? g.pinnedIds : []).filter((id): id is string => added.fellowIds.includes(id as string));
@@ -107,14 +113,14 @@ export function reconcile(
     if (ok.length) blocked[id] = ok.slice(0, 100);
   }
   const earliest = Number.isInteger(v.earliest) && v.earliest! >= 0 && v.earliest! < 24 * 60 ? v.earliest! : null;
-  return { length, groups: numbered(groups), pool, removed, blocked, earliest };
+  return { length, groups: numbered(groups), pool, removed, blocked, earliest, firstWeek: isDate(v.firstWeek) ? v.firstWeek : null };
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 type RosterLike = {
   fellows: { id: string; cohortIds: string[] }[];
-  cohorts: { id: string; groupName: string; track: string; facilitatorIds: string[]; meeting: { day: string; start: string; end: string } }[];
+  cohorts: { id: string; groupName: string; track: string; facilitatorIds: string[]; meeting: { day: string; start: string; end: string; first: string } }[];
 };
 
 // The plan as things stand in Airtable, the starting point with no draft.
@@ -136,12 +142,14 @@ export function planFromRoster(roster: RosterLike): Plan {
         pinnedIds: [],
         locked: false,
         earliest: null,
+        firstMeeting: isDate(c.meeting.first) ? c.meeting.first : null,
       };
     })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
     removed: [],
     blocked: {},
     earliest: null,
+    firstWeek: null,
   };
 }
 
@@ -197,3 +205,26 @@ export function prefersTrack(preferences: string, track: string) {
 // The earliest a cohort may start: its own limit or everyone's, whichever
 // is later.
 export const earliestFor = (plan: Pick<Plan, "earliest">, g: Pick<PlanGroup, "earliest">) => Math.max(plan.earliest ?? 0, g.earliest ?? 0);
+
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+// A cohort's first session: its own date if set, otherwise the first of its
+// meeting day on or after the plan's start date.
+export function firstMeetingFor(plan: Pick<Plan, "firstWeek">, g: Pick<PlanGroup, "firstMeeting" | "day">) {
+  if (g.firstMeeting) return g.firstMeeting;
+  if (!plan.firstWeek || g.day === null) return null;
+  const d = new Date(`${plan.firstWeek}T12:00:00Z`);
+  const weekday = (d.getUTCDay() + 6) % 7; // 0 for Monday, like `day`
+  d.setUTCDate(d.getUTCDate() + ((g.day - weekday + 7) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+// Six weekly sessions: the last is five weeks after the first.
+export function lastMeetingFrom(first: string) {
+  const d = new Date(`${first}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 35);
+  return d.toISOString().slice(0, 10);
+}
+
+export const shortDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });

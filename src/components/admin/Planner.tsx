@@ -8,7 +8,7 @@ import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { DAY_NAMES, DAYS, fits, slotLabel, startTimes, subtract, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { otherWeekendDay, suggestMatching } from "@/lib/matching";
-import { BREAK, SESSION_LENGTHS, cohortName, earliestFor, toHHMM, toMinutes, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
+import { BREAK, SESSION_LENGTHS, cohortName, earliestFor, firstMeetingFor, shortDate, toHHMM, toMinutes, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = Background & { id: string; name: string; timetable: string; availability: Availability };
 // `preferences` and `comments` are their own words from Airtable.
@@ -234,7 +234,7 @@ export default function Planner({
     const key = `new-${Date.now().toString(36)}`;
     setPlan((p) => ({
       ...p,
-      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [], locked: false, earliest: null }],
+      groups: [...p.groups, { key, cohortId: "", number: nextNumber(p.groups), track: tracks[0] ?? "", facilitatorIds: [], day: null, start: null, fellowIds: [], pinnedIds: [], locked: false, earliest: null, firstMeeting: null }],
     }));
   }
   function removeCohort(g: PlanGroup) {
@@ -367,7 +367,8 @@ export default function Planner({
       const a = airtable.groups.find((x) => x.cohortId === g.cohortId);
       if (!a) return false;
       const retimed = g.start !== null && (a.day !== g.day || a.start !== g.start || plan.length !== airtable.length);
-      return retimed || a.track !== g.track || a.facilitatorIds.join() !== g.facilitatorIds.join() || storedNumbers[g.cohortId] !== String(g.number);
+      const redated = !!firstMeetingFor(plan, g) && firstMeetingFor(plan, g) !== a.firstMeeting;
+      return retimed || redated || a.track !== g.track || a.facilitatorIds.join() !== g.facilitatorIds.join() || storedNumbers[g.cohortId] !== String(g.number);
     }).length;
     return { moved, created, updated };
   }, [plan, airtable, storedNumbers]);
@@ -413,6 +414,17 @@ export default function Planner({
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
         <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] font-semibold">Sessions start from</span>
+          <span className="flex items-center gap-2">
+            <input
+              type="date"
+              className="field w-[150px] px-2.5 py-1 text-[13px]"
+              value={plan.firstWeek ?? ""}
+              onChange={(e) => setPlan((p) => ({ ...p, firstWeek: e.target.value || null }))}
+            />
+          </span>
+        </label>
         <label className="block">
           <span className="mb-1.5 block text-[13px] font-semibold">All start at or after</span>
           <span className="flex items-center gap-2">
@@ -555,6 +567,7 @@ export default function Planner({
             {plan.groups.map((g, i) => (
               <GroupTile
                 side={i % 2 ? "left" : "right"}
+                first={firstMeetingFor(plan, g)}
                 key={g.key}
                 group={g}
                 name={cohortName(g.number, g.track, g.facilitatorIds.map((id) => facilitator(id)?.name ?? ""))}
@@ -838,9 +851,12 @@ function GroupTile({
   clash,
   onBlockDay,
   side,
+  first,
 }: {
   // Which way the list of times opens on wide screens, so no tile moves.
   side: "left" | "right";
+  // Its first session date, from its own date or the plan's first week.
+  first: string | null;
   group: PlanGroup;
   name: string;
   fellows: PlannerFellow[];
@@ -949,6 +965,7 @@ function GroupTile({
       <p className="mt-1 flex items-center gap-3 text-[13px] tabular-nums">
         <span className="text-muted">{fellows.length === 1 ? "1 fellow" : `${fellows.length} fellows`}</span>
         {group.earliest !== null && <span className="text-muted">from {timeLabel(group.earliest)}</span>}
+        {first && <span className="text-muted">first {shortDate(first)}</span>}
         {green > 0 && (
           <span className="flex items-center gap-1 text-live">
             <span className="h-2 w-2 rounded-full bg-live" aria-hidden /> {green} fit
@@ -1059,6 +1076,9 @@ function GroupTile({
         <TimeList
           side={side}
           earliest={group.earliest}
+          firstMeeting={first}
+          ownFirst={group.firstMeeting !== null}
+          onFirstMeeting={(firstMeeting) => onChange({ firstMeeting })}
           onEarliest={(earliest) => onChange({ earliest })}
           starts={starts}
           length={length}
@@ -1102,7 +1122,13 @@ function TimeList({
   side,
   earliest,
   onEarliest,
+  firstMeeting,
+  ownFirst,
+  onFirstMeeting,
 }: {
+  firstMeeting: string | null;
+  ownFirst: boolean;
+  onFirstMeeting: (date: string | null) => void;
   side: "left" | "right";
   earliest: number | null;
   onEarliest: (minutes: number | null) => void;
@@ -1145,6 +1171,15 @@ function TimeList({
         {earliest !== null && (
           <button type="button" className="text-[12px] font-semibold text-muted hover:text-accent" onClick={() => onEarliest(null)}>
             Any
+          </button>
+        )}
+      </label>
+      <label className="mt-2 flex items-center gap-2 text-[13px]">
+        <span className="font-semibold">First meeting</span>
+        <input type="date" className="field w-[150px] px-2 py-0.5 text-[13px]" value={firstMeeting ?? ""} onChange={(e) => onFirstMeeting(e.target.value || null)} />
+        {ownFirst && (
+          <button type="button" className="text-[12px] font-semibold text-muted hover:text-accent" onClick={() => onFirstMeeting(null)} title="Go back to the start date set for all cohorts">
+            Reset
           </button>
         )}
       </label>
