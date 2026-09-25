@@ -22,7 +22,9 @@ export type PlanGroup = {
 };
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
 // in a cohort. `removed` is existing cohorts to delete from Airtable.
-export type Plan = { length: number; groups: PlanGroup[]; pool: string[]; removed: string[] };
+// `blocked` is times taken out of each facilitator's availability for
+// planning: facilitator id to [day, start, end] stretches.
+export type Plan = { length: number; groups: PlanGroup[]; pool: string[]; removed: string[]; blocked: Record<string, [number, number, number][]> };
 
 export const SESSION_LENGTHS = [60, 90, 120, 150, 180];
 
@@ -80,7 +82,16 @@ export function reconcile(
   }
   pool.push(...take(fallback.pool));
   const length = SESSION_LENGTHS.includes(v.length as number) ? (v.length as number) : fallback.length;
-  return { length, groups: numbered(groups), pool, removed };
+  const blocked: Plan["blocked"] = {};
+  for (const [id, list] of Object.entries(v.blocked && typeof v.blocked === "object" ? v.blocked : {})) {
+    if (!isFacilitator(id) || !Array.isArray(list)) continue;
+    const ok = list.filter(
+      (b): b is [number, number, number] =>
+        Array.isArray(b) && b.length === 3 && b.every(Number.isInteger) && b[0] >= 0 && b[0] <= 6 && b[1] >= 0 && b[2] > b[1] && b[2] <= 24 * 60,
+    );
+    if (ok.length) blocked[id] = ok.slice(0, 100);
+  }
+  return { length, groups: numbered(groups), pool, removed, blocked };
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -112,6 +123,7 @@ export function planFromRoster(roster: RosterLike): Plan {
     })),
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
     removed: [],
+    blocked: {},
   };
 }
 

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
-import { DAY_NAMES, fits, slotLabel, startTimes, timeLabel, type Availability } from "@/lib/availability";
+import { DAY_NAMES, DAYS, fits, slotLabel, startTimes, subtract, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { suggestMatching } from "@/lib/matching";
 import { SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
@@ -30,7 +30,7 @@ const hasAvailability = (a: Availability) => a.some((d) => d.length > 0);
 // nothing reaches Airtable until Finalize.
 export default function Planner({
   fellows,
-  facilitators,
+  facilitators: allFacilitators,
   storedNumbers,
   initial,
   airtable,
@@ -132,6 +132,14 @@ export default function Planner({
   }, [saving.state]);
 
   const byId = useMemo(() => new Map(fellows.map((f) => [f.id, f])), [fellows]);
+  // Facilitators with the times blocked off in this draft taken out, so the
+  // lists of times and "Suggest a matching" skip them.
+  const facilitators = useMemo(
+    () => allFacilitators.map((f) => ({ ...f, availability: subtract(f.availability, plan.blocked[f.id] ?? []) })),
+    [allFacilitators, plan.blocked],
+  );
+  const setBlocked = (ids: string[], change: (list: [number, number, number][]) => [number, number, number][]) =>
+    setPlan((p) => ({ ...p, blocked: { ...p.blocked, ...Object.fromEntries(ids.map((id) => [id, change(p.blocked[id] ?? [])])) } }));
   const facilitator = (id: string) => facilitators.find((f) => f.id === id);
   // Tracks as fellows chose them, most common first.
   const tracks = useMemo(() => {
@@ -504,6 +512,9 @@ export default function Planner({
                 unplaced={plan.pool.map((id) => byId.get(id)!).filter(Boolean)}
                 onPinFellow={(id) => togglePin(g.key, id)}
                 onRemoveFellow={(id) => move([id], POOL)}
+                blocked={g.facilitatorIds.flatMap((id) => (plan.blocked[id] ?? []).map((b) => ({ id, b })))}
+                onBlock={(s) => setBlocked(g.facilitatorIds, (list) => [...list, [s.day, s.start, s.start + plan.length]])}
+                onUnblock={(id, b) => setBlocked([id], (list) => list.filter((x) => x.join() !== b.join()))}
                 onHover={(s) => setHover(s ? { ...s, key: g.key } : null)}
                 onPoint={(on) => setHoverGroup((k) => (on ? g.key : k === g.key ? "" : k))}
                 pinned={pinned === g.key}
@@ -757,6 +768,9 @@ function GroupTile({
   onPin,
   onPinFellow,
   onRemoveFellow,
+  blocked,
+  onBlock,
+  onUnblock,
 }: {
   group: PlanGroup;
   name: string;
@@ -780,6 +794,9 @@ function GroupTile({
   onPin: () => void;
   onPinFellow: (id: string) => void;
   onRemoveFellow: (id: string) => void;
+  blocked: { id: string; b: [number, number, number] }[];
+  onBlock: (s: Start) => void;
+  onUnblock: (facilitatorId: string, b: [number, number, number]) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   // Picking the cohort's current time again clears it.
@@ -973,6 +990,12 @@ function GroupTile({
           current={group.day !== null && group.start !== null ? { day: group.day, start: group.start } : null}
           onHover={onHover}
           onPick={pick}
+          onBlock={onBlock}
+          blocked={blocked.map(({ id, b }) => ({
+            key: `${id}:${b.join()}`,
+            label: `${DAYS[b[0]]} ${timeLabel(b[1])} to ${timeLabel(b[2])}${group.facilitatorIds.length > 1 ? `, ${facilitators.find((f) => f.id === id)?.name.split(" ")[0] ?? ""}` : ""}`,
+            onUnblock: () => onUnblock(id, b),
+          }))}
           onClose={() => {
             setExpanded(false);
             onHover(null);
@@ -994,8 +1017,12 @@ function TimeList({
   current,
   onHover,
   onPick,
+  onBlock,
+  blocked,
   onClose,
 }: {
+  onBlock: (s: Start) => void;
+  blocked: { key: string; label: string; onUnblock: () => void }[];
   starts: Start[];
   length: number;
   fellows: PlannerFellow[];
@@ -1016,7 +1043,7 @@ function TimeList({
         </button>
       </div>
       {starts.length === 0 && <p className="mt-2 text-[13px] text-muted">No time works for every facilitator.</p>}
-      <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1">
+      <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1 pl-5">
         {days.map((day) => (
           <div key={day}>
             <p className="text-[13px] font-semibold">{DAY_NAMES[day]}</p>
@@ -1027,7 +1054,7 @@ function TimeList({
                   const green = can(fellows, s);
                   const on = current?.day === s.day && current.start === s.start;
                   return (
-                    <li key={s.start}>
+                    <li key={s.start} className="group/time relative">
                       <button
                         type="button"
                         title={on ? "Click again to clear the time" : slotLabel(s.day, s.start, length)}
@@ -1049,6 +1076,18 @@ function TimeList({
                           </span>
                         </span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onHover(null);
+                          onBlock(s);
+                        }}
+                        title="Block this time off for the facilitator while planning"
+                        aria-label={`Block ${slotLabel(s.day, s.start, length)}`}
+                        className="absolute top-1/2 -left-5 -translate-y-1/2 rounded-full px-1 text-[13px] leading-none text-muted opacity-0 group-hover/time:opacity-100 hover:text-danger focus:opacity-100"
+                      >
+                        ⊘
+                      </button>
                     </li>
                   );
                 })}
@@ -1056,7 +1095,22 @@ function TimeList({
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-muted">✓ and ✗ count this cohort. + counts fellows not in a cohort who can make it.</p>
+      {blocked.length > 0 && (
+        <div className="mt-3">
+          <p className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">Blocked off</p>
+          <ul className="mt-1 space-y-0.5">
+            {blocked.map((b) => (
+              <li key={b.key} className="flex items-center justify-between gap-2 px-2 text-[13px] text-text-secondary">
+                <span className="line-through decoration-muted">{b.label}</span>
+                <button type="button" onClick={b.onUnblock} className="text-[12px] font-semibold text-muted hover:text-accent">
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-2 text-[12px] text-muted">✓ and ✗ count this cohort. + counts fellows not in a cohort who can make it. ⊘ blocks a time off.</p>
     </div>
   );
 }

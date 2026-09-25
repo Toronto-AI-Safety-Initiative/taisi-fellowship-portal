@@ -68,6 +68,21 @@ export function fromSlots(perDay: string[][]): Availability {
   );
 }
 
+// Availability with some stretches taken out: [day, start, end] each.
+export function subtract(a: Availability, blocked: [number, number, number][]): Availability {
+  if (!blocked.length) return a;
+  return a.map((intervals, day) =>
+    intervals.flatMap(([s, e]) => {
+      let pieces: Interval[] = [[s, e]];
+      for (const [d, bs, be] of blocked) {
+        if (d !== day) continue;
+        pieces = pieces.flatMap(([ps, pe]) => (be <= ps || bs >= pe ? [[ps, pe]] : ([[ps, bs], [be, pe]] as Interval[]).filter(([x, y]) => y > x)));
+      }
+      return pieces;
+    }),
+  );
+}
+
 export const fits = (a: Availability, day: number, start: number, length: number) =>
   a[day]?.some(([s, e]) => s <= start && start + length <= e) ?? false;
 

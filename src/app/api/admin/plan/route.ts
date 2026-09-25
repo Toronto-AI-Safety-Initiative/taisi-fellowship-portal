@@ -39,6 +39,8 @@ export const POST = withViewer(
         : { [F.cohorts.meetingDay]: WEEKDAYS[day], [F.cohorts.startTime]: toHHMM(start), [F.cohorts.endTime]: toHHMM(start + plan.length) };
 
     const fresh = plan.groups.filter((g) => !g.cohortId && (g.fellowIds.length || g.facilitatorIds.length));
+    // New cohorts meet where the existing ones do, until someone says otherwise.
+    const place = roster.cohorts.find((c) => c.address || c.location);
     const created = await create(
       T.cohorts,
       fresh.map((g) => ({
@@ -46,6 +48,7 @@ export const POST = withViewer(
         [F.cohorts.currentWeek]: "Week 1",
         [F.cohorts.track]: g.track || null,
         [F.cohorts.groupName]: g.number ? String(g.number) : "",
+        ...(place && { [F.cohorts.location]: place.location, [F.cohorts.address]: place.address }),
         ...time(g.day, g.start),
       })),
       { typecast: true },
