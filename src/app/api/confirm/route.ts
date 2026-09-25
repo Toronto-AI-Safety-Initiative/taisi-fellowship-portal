@@ -30,7 +30,8 @@ export async function POST(request: Request) {
     if (!name) return fail(400, "Enter your name.");
     if (!discord) return fail(400, "Enter your Discord ID.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
-    if (!mixer || !socials || survey.some((v, i) => asked[i] && v === null)) return fail(400, "Answer every question.");
+    const required = (i: number) => asked[i] && !("optional" in CONFIRM.survey[i]);
+    if (!mixer || survey.some((v, i) => required(i) && v === null)) return fail(400, "Answer every required question.");
 
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
     const matches = (await getRoster()).fellows.filter((f) => key(f.name) === key(name));
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
           [F.confirmations.readings]: true,
           ...Object.fromEntries(F.confirmations.survey.map((field, i) => [field, asked[i] ? survey[i] : null])),
           [F.confirmations.mixer]: mixer,
-          [F.confirmations.socials]: socials,
+          [F.confirmations.socials]: socials ?? null,
           ...(matches.length === 1 && { [F.confirmations.fellow]: [matches[0].id] }),
         },
       ],

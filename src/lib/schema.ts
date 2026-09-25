@@ -308,19 +308,20 @@ export const WEEK_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
 // The public confirmation form at /confirm. Questions and choices are worded
 // exactly as the Confirmation Form table's fields and options in Airtable.
 export const CONFIRM = {
-  attend: "I commit to attending all sessions, or letting my facilitator know a week in advance if I can't",
+  attend: "I commit to attending all sessions, or letting my facilitator know a week in advance if I cannot attend that week",
   readings: "I commit to completing the readings before every session",
   // The pre/post fellowship survey: seven items on a 1 to 7 scale, stored
+  // in this order (the form shows the optional ones last),
   // as numbers. Item 6 is only asked when item 5 is 4 or higher (`askIf.item`
   // counts from 0).
   survey: [
     { text: "I could explain to a smart friend, in under 5 minutes, why some researchers think advanced AI could pose catastrophic risks.", scale: "agree" },
     { text: "I can name at least 5 organizations working on AI safety and roughly what each one focuses on.", scale: "agree" },
-    { text: "I understand what the major AI labs are doing on safety and how their approaches differ.", scale: "agree" },
-    { text: "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.", scale: "start" },
-    { text: "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.", scale: "agree" },
+    { text: "I understand what the major AI labs are doing on safety and how their approaches differ.", scale: "agree", optional: true },
+    { text: "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.", scale: "start", optional: true },
+    { text: "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.", scale: "agree", optional: true },
     { text: "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.", scale: "agree", askIf: { item: 4, atLeast: 4 } },
-    { text: "How likely are you to pursue a career in AI safety?", scale: "likely" },
+    { text: "How likely are you to pursue a career in AI safety?", scale: "likely", optional: true },
   ],
   scales: {
     agree: ["Strongly disagree", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
@@ -331,6 +332,7 @@ export const CONFIRM = {
     question: "Can you attend the TAISI x Trajectory Labs mixer on Thursday, November 12 at 7 pm?",
     choices: ["No", "Unsure", "Probably"],
   },
+  // Optional.
   socials: {
     question: "Would you attend socials with other fellows?",
     choices: ["No", "Unsure", "Probably"],

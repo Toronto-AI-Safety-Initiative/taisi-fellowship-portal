@@ -128,7 +128,7 @@ const TABLES = [
     fields: [
       text("Name"),
       text("Discord ID"),
-      { name: "I commit to attending all sessions, or letting my facilitator know a week in advance if I can't", type: "checkbox", options: { icon: "check", color: "greenBright" } },
+      { name: "I commit to attending all sessions, or letting my facilitator know a week in advance if I cannot attend that week", type: "checkbox", options: { icon: "check", color: "greenBright" } },
       { name: "I commit to completing the readings before every session", type: "checkbox", options: { icon: "check", color: "greenBright" } },
       // The pre/post survey, 1 to 7 each (see CONFIRM.survey in src/lib/schema.ts).
       ...[

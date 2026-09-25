@@ -10,6 +10,26 @@ export default function ConfirmForm() {
   const [survey, setSurvey] = useState<(number | null)[]>(CONFIRM.survey.map(() => null));
   // Item 6 only follows a high enough answer to item 5.
   const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
+  const optional = (i: number) => "optional" in CONFIRM.survey[i];
+  const required = (i: number) => asked[i] && !optional(i);
+  // Survey items in the order shown: required ones first, then the optional
+  // ones at the end of the form (an item asked only after another stays
+  // right after it).
+  const order = CONFIRM.survey.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b);
+  function rank(i: number): number {
+    const item = CONFIRM.survey[i];
+    return "askIf" in item ? rank(item.askIf.item) : optional(i) ? 1 : 0;
+  }
+  const item = (i: number) => {
+    const q = CONFIRM.survey[i];
+    return (
+      asked[i] && (
+        <Question key={q.text} text={q.text} optional={optional(i)}>
+          <Likert label={q.text} labels={CONFIRM.scales[q.scale]} value={survey[i]} onChange={(v) => setSurvey((list) => list.map((x, j) => (j === i ? v : x)))} />
+        </Question>
+      )
+    );
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -19,7 +39,7 @@ export default function ConfirmForm() {
     e.preventDefault();
     setError("");
     if (!f.attend || !f.readings) return setError("Confirm both commitments.");
-    if (!f.mixer || !f.socials || survey.some((v, i) => asked[i] && v === null)) return setError("Answer every question.");
+    if (!f.mixer || survey.some((v, i) => required(i) && v === null)) return setError("Answer every required question.");
     setBusy(true);
     const result = await send("POST", "/api/confirm", { ...f, survey: survey.map((v, i) => (asked[i] ? v : null)) });
     setBusy(false);
@@ -45,34 +65,24 @@ export default function ConfirmForm() {
         <Commit on={f.readings} onClick={() => set("readings", !f.readings)} text={CONFIRM.readings} />
       </div>
 
-      {CONFIRM.survey.map(
-        (item, i) =>
-          asked[i] && (
-            <Question key={item.text} text={item.text}>
-              <Likert
-                label={item.text}
-                labels={CONFIRM.scales[item.scale]}
-                value={survey[i]}
-                onChange={(v) => setSurvey((list) => list.map((x, j) => (j === i ? v : x)))}
-              />
-            </Question>
-          ),
-      )}
+      {order.filter((i) => rank(i) === 0).map(item)}
 
       <Question
         text={
           <>
             Would you be able to attend a TAISI x Trajectory Labs mixer on <strong>Thursday, November 12 at 7 pm</strong>? We&apos;ll adjust timing for your
-            cohort that week if your meeting time conflicts. Mark your calendar!
+            cohort that week if your meeting time conflicts.
           </>
         }
       >
         <Options label={CONFIRM.mixer.question} choices={CONFIRM.mixer.choices} value={f.mixer} onChange={(v) => set("mixer", v)} />
       </Question>
 
-      <Question text={CONFIRM.socials.question}>
+      <Question text={CONFIRM.socials.question} optional>
         <Options label={CONFIRM.socials.question} choices={CONFIRM.socials.choices} value={f.socials} onChange={(v) => set("socials", v)} />
       </Question>
+
+      {order.filter((i) => rank(i) === 1).map(item)}
 
       {error && (
         <p className="text-[14px] text-danger" role="alert">
@@ -86,10 +96,13 @@ export default function ConfirmForm() {
   );
 }
 
-function Question({ text, children }: { text: React.ReactNode; children: React.ReactNode }) {
+function Question({ text, optional = false, children }: { text: React.ReactNode; optional?: boolean; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[15px] leading-relaxed font-medium">{text}</p>
+      <p className="text-[15px] leading-relaxed font-medium">
+        {text}
+        {optional && <span className="ml-2 text-[12.5px] font-normal text-muted">Optional</span>}
+      </p>
       <div className="mt-2.5">{children}</div>
     </div>
   );
@@ -137,12 +150,13 @@ function tone(t: number, solid: boolean) {
 
 // A 1 to 7 scale: a row of slim numbered steps, coloured from one end to the
 // other, with the end labels underneath and the picked step's words between.
-function Likert({ label, labels, value, onChange }: { label: string; labels: readonly string[]; value: number | null; onChange: (v: number) => void }) {
+// Picking the chosen step again clears it.
+function Likert({ label, labels, value, onChange }: { label: string; labels: readonly string[]; value: number | null; onChange: (v: number | null) => void }) {
   const n = labels.length;
   const t = (i: number) => (i - (n - 1) / 2) / ((n - 1) / 2);
   return (
     <div>
-      <div role="radiogroup" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      <div role="radiogroup" aria-label={label} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {labels.map((words, i) => {
           const on = value === i + 1;
           return (
@@ -153,9 +167,9 @@ function Likert({ label, labels, value, onChange }: { label: string; labels: rea
               aria-checked={on}
               aria-label={`${i + 1}: ${words}`}
               title={words}
-              onClick={() => onChange(i + 1)}
+              onClick={() => onChange(on ? null : i + 1)}
               style={tone(t(i), on)}
-              className={`h-9 rounded-[10px] text-[14px] font-semibold tabular-nums transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
+              className={`h-7 rounded-[8px] text-[13px] font-semibold tabular-nums transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
             >
               {i + 1}
             </button>
@@ -187,9 +201,9 @@ function Options({ label, choices, value, onChange }: { label: string; choices: 
             type="button"
             role="radio"
             aria-checked={on}
-            onClick={() => onChange(c)}
+            onClick={() => onChange(on ? "" : c)}
             style={tone(n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0, on)}
-            className={`h-9 min-w-[96px] rounded-[10px] px-4 text-[14px] font-semibold transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
+            className={`h-7 min-w-[88px] rounded-[8px] px-3.5 text-[13px] font-semibold transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
           >
             {c}
           </button>
