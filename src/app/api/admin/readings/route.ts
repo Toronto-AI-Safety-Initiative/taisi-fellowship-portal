@@ -17,6 +17,7 @@ function readingFields(body: Record<string, unknown>) {
     [F.readings.section]: text(body.section, 100).trim() || "Core",
     [F.readings.time]: text(body.time, 100).trim(),
     [F.readings.note]: text(body.note, 5000),
+    [F.readings.tag]: text(body.tag, 40).trim(),
     [F.readings.partOf]: isRecordId(body.partOf) ? [body.partOf] : [],
     [F.readings.tracks]: (Array.isArray(body.tracks) ? body.tracks : []).filter((t): t is string => CURRICULA.some((c) => c.track === t)),
   };

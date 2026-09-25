@@ -5,6 +5,12 @@ import type { Reading, ReadingLog } from "@/lib/data";
 import { send, useAutosave, type SaveState } from "@/lib/client";
 import Markdown from "./Markdown";
 
+// A reading's own tag, set per reading in the admin view.
+function Tag({ text }: { text: string }) {
+  if (!text) return null;
+  return <span className="ml-2 inline-block rounded-full bg-accent/10 px-2 align-[2px] text-[11px] leading-[18px] font-semibold text-accent">{text}</span>;
+}
+
 // A small tag beside a section's name, like "Required" for Core.
 const SECTION_TAGS: Record<string, string> = { Core: "Required" };
 
@@ -116,6 +122,7 @@ function ReadingGroup({ reading, parts, logs, editable }: { reading: Reading; pa
           ) : (
             <span className="text-[15px] leading-snug font-semibold">{reading.title}</span>
           )}
+          <Tag text={reading.tag} />
           {reading.note && (
             <div className="mt-1 text-text-secondary">
               <Markdown small>{reading.note}</Markdown>
@@ -168,6 +175,7 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
         ) : (
           <span className="text-[15px] leading-snug font-semibold">{reading.title}</span>
         )}
+        <Tag text={reading.tag} />
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
           {!!draft.minutes && <span>took you {draft.minutes} min</span>}
           {editable && <Stars value={draft.rating} onChange={(rating) => setDraft((d) => ({ ...d, rating }))} label={reading.title} />}

@@ -15,7 +15,7 @@ import { CURRICULA, WEEK_NUMBERS } from "@/lib/schema";
 const SECTIONS = ["Core", "Recommended", "Extra"];
 
 // A reading as it matters for "has the draft changed since publishing".
-const shape = (r: Reading) => [r.id, r.title, r.url, r.section, r.time, r.note, r.partOf].join("\u0001");
+const shape = (r: Reading) => [r.id, r.title, r.url, r.section, r.time, r.note, r.partOf, r.tag ?? "", (r.tracks ?? []).join()].join("\u0001");
 function changedSinceLive(week: Week | undefined, readings: Reading[]) {
   if (!week?.live) return false;
   const live = week.live;
@@ -370,7 +370,7 @@ function AiCheck({ week, readings }: { week: number; readings: Reading[] }) {
   );
 }
 
-type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string; tracks: string[] };
+type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string; tracks: string[]; tag: string };
 
 function ReadingFields({ d, set, others }: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void; others: Reading[] }) {
   return (
@@ -391,7 +391,11 @@ function ReadingFields({ d, set, others }: { d: Draft; set: <K extends keyof Dra
         <span className="text-[13px] font-semibold">Time</span>
         <input className="field mt-1" placeholder="e.g. 15 min" value={d.time} onChange={(e) => set("time", e.target.value)} />
       </label>
-      <label className="block sm:col-span-3">
+      <label className="block">
+        <span className="text-[13px] font-semibold">Tag</span>
+        <input className="field mt-1" placeholder="e.g. Recommended" value={d.tag} onChange={(e) => set("tag", e.target.value)} />
+      </label>
+      <label className="block sm:col-span-2">
         <span className="text-[13px] font-semibold">Note</span>
         <input className="field mt-1" placeholder="Optional line under the link" value={d.note} onChange={(e) => set("note", e.target.value)} />
       </label>
@@ -442,6 +446,7 @@ function ReadingRow({ reading, order, index, others }: { reading: Reading; order
     note: reading.note,
     partOf: reading.partOf,
     tracks: reading.tracks,
+    tag: reading.tag,
   });
   const { state, error, run } = useSave();
 
