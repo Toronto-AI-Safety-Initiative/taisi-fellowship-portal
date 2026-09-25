@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { send } from "@/lib/client";
 
 // Fellows see their facilitator's memo for the week as one box.
@@ -22,6 +22,21 @@ export function MemoEditor({ cohortId, week, initial }: { cohortId: string; week
   const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Folded away or not, remembered on this device.
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("memo-folded") === "1") setOpen(false);
+    } catch {}
+  }, []);
+  const toggle = () => {
+    setOpen((o) => {
+      try {
+        localStorage.setItem("memo-folded", o ? "1" : "0");
+      } catch {}
+      return !o;
+    });
+  };
 
   async function save() {
     setBusy(true);
@@ -35,9 +50,18 @@ export function MemoEditor({ cohortId, week, initial }: { cohortId: string; week
 
   return (
     <section className="card mb-5 px-5 py-4">
-      <label htmlFor={`memo-${week}`} className="text-[14px] font-semibold">
-        Memo to your cohort
-      </label>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={`memo-${week}`} className="text-[14px] font-semibold">
+          Memo to your cohort
+          <span className="ml-2 text-[12.5px] font-normal text-muted">Optional</span>
+          {!open && saved && <span className="ml-2 text-[12.5px] font-normal text-muted">· Shared</span>}
+        </label>
+        <button type="button" onClick={toggle} aria-expanded={open} className="text-[12.5px] font-semibold text-muted hover:text-accent">
+          {open ? "Hide" : "Show"}
+        </button>
+      </div>
+      {open && (
+        <>
       <p className="text-[12.5px] text-muted">Fellows see this above this week&apos;s readings.</p>
       <textarea id={`memo-${week}`} className="field mt-2" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex items-center gap-3">
@@ -47,6 +71,8 @@ export function MemoEditor({ cohortId, week, initial }: { cohortId: string; week
         {text === saved && saved && <span className="text-[12.5px] text-muted">Shared with your cohort</span>}
         {error && <span className="text-[12.5px] text-danger">{error}</span>}
       </div>
+        </>
+      )}
     </section>
   );
 }
