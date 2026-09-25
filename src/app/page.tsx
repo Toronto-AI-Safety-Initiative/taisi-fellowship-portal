@@ -202,8 +202,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       >
         {isFellow && (
           <Onboarding
-            discord={(viewer.person as Fellow).discord}
-            survey0Done={(viewer.person as Fellow).survey0Done}
+            confirmed={(viewer.person as Fellow).confirmed}
+            defaults={{ name: viewer.person!.name, email: viewer.account.email }}
             readings={week1Progress(live.readings, logs)}
           />
         )}

@@ -5,10 +5,16 @@ import { send } from "@/lib/client";
 import { CONFIRM } from "@/lib/schema";
 
 // Every choice is a rounded rectangle; nothing is a dropdown or a square box.
-export default function ConfirmForm() {
+export default function ConfirmForm({
+  defaults,
+  onDone,
+}: {
+  defaults?: { name: string; email: string };
+  onDone?: () => void;
+}) {
   const [f, setF] = useState({
-    name: "",
-    email: "",
+    name: defaults?.name ?? "",
+    email: defaults?.email ?? "",
     discord: "",
     attend: false,
     readings: false,
@@ -71,6 +77,7 @@ export default function ConfirmForm() {
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setSent(true);
+    onDone?.();
   }
 
   if (sent)
@@ -81,7 +88,10 @@ export default function ConfirmForm() {
     );
 
   return (
-    <form onSubmit={submit} className="mt-8 space-y-8">
+    <form
+      onSubmit={submit}
+      className={`${defaults ? "" : "mt-8"} space-y-8`}
+    >
       <label className="block">
         <span className="text-[15px] font-semibold">Preferred name</span>
         <input

@@ -191,9 +191,6 @@ const EXTRA_FIELDS = {
     long("What could your facilitator have done better?"),
     long("Is there anything your facilitator did that worked really well?"),
   ],
-  // Survey 0 is filled in from the fellow's onboarding checklist; the link
-  // is how the portal knows they've done it.
-  "survey 0": [link("Fellow", "Fellows")],
 };
 
 const COMPUTED = `

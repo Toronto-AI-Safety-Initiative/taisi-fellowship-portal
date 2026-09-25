@@ -19,7 +19,7 @@ export type PersonRow = {
   email: string;
   discord: string;
   account: string; // the email they signed up with, or ""
-  survey0: boolean;
+  confirmed: boolean;
   status: string; // "" while in the fellowship
   // Fellows only: each week's attendance, and where they went on weeks they
   // sat in on another cohort.
@@ -32,9 +32,9 @@ export type PersonRow = {
 export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[]; cohort?: Cohort };
 
 // Filters that can be combined: each one narrows the list further.
-const FILTERS = ["noAccount", "noSurvey"] as const;
+const FILTERS = ["noAccount", "notConfirmed"] as const;
 type Filter = (typeof FILTERS)[number];
-const FILTER_LABEL: Record<Filter, string> = { noAccount: "No account yet", noSurvey: "No survey 0 yet" };
+const FILTER_LABEL: Record<Filter, string> = { noAccount: "No account yet", notConfirmed: "Not confirmed yet" };
 const WEEKS = Object.keys(ATTENDANCE_FIELDS).map(Number);
 
 const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
@@ -46,7 +46,7 @@ const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
 };
 
 // Everyone by cohort: facilitators and fellows, their contact details,
-// whether they've signed up and done survey 0, attendance, and whether
+// whether they've signed up and filled in the confirmation form, attendance, and whether
 // they're still in the fellowship. Sign-ups from unknown emails wait at the
 // top.
 export default function People({
@@ -75,7 +75,7 @@ export default function People({
   const facilitators = everyone.filter((p) => p.role === "facilitator");
   const left = everyone.filter((p) => p.status).length;
   const keep = (p: PersonRow) =>
-    (!filters.includes("noAccount") || !p.account) && (!filters.includes("noSurvey") || (p.role === "fellow" && !p.survey0));
+    (!filters.includes("noAccount") || !p.account) && (!filters.includes("notConfirmed") || (p.role === "fellow" && !p.confirmed));
 
   return (
     <div>
@@ -251,7 +251,7 @@ function PeopleTable({
             <th className="py-2 pr-4 font-semibold">Email</th>
             <th className="py-2 pr-4 font-semibold">Discord</th>
             <th className="py-2 pr-4 font-semibold">Account</th>
-            <th className="py-2 pr-4 font-semibold">Survey 0</th>
+            <th className="py-2 pr-4 font-semibold">Confirmation form</th>
             {WEEKS.map((w) => (
               <th key={w} className="w-9 py-2 text-center font-semibold">
                 W{w}
@@ -293,7 +293,7 @@ function PeopleTable({
               <td className="py-2 pr-4">{p.email ? <Copyable text={p.email} /> : <span className="text-muted">None</span>}</td>
               <td className="py-2 pr-4">{p.discord ? <Copyable text={p.discord} /> : <span className="text-muted">{p.role === "fellow" ? "Not yet" : ""}</span>}</td>
               <td className="py-2 pr-4">{p.account ? <Done title={p.account} /> : <Missing />}</td>
-              <td className="py-2 pr-4">{p.role === "fellow" ? p.survey0 ? <Done /> : <Missing /> : null}</td>
+              <td className="py-2 pr-4">{p.role === "fellow" ? p.confirmed ? <Done /> : <Missing /> : null}</td>
               {WEEKS.map((w) => {
                 const status = p.role === "fellow" ? p.attendance[w] : "";
                 return (

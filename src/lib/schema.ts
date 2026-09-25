@@ -18,7 +18,6 @@ export const T = {
   facilitatorReport: "tbl7nniLO50cVHlCz",
   anonymousFeedback: "tblz2HPlq0Vdg06AP",
   settings: "tbldKNFUlQq5GyxdW",
-  survey0: "tblua1IDn0MAQKTzf",
   memos: "tblLy7abJE0lO4lAa",
   applicants: "tbla2aXFFH1UzLLFK",
   signupRequests: "tblpF9opbgpNvXGoN",
@@ -36,7 +35,8 @@ export const F = {
     timetable: "fld4B6EoiN4YjqOaq",
     feedbackGiven: "fldlzJHbUHKnz4Mxf",
     discord: "fldBRr9I5FAhADSdR",
-    survey0: "fldOsRWxx0A41D9BJ",
+    // The fellow's row in Confirmation Form.
+    confirmation: "fldk8sBVrdZaXTKq1",
     status: "fld1DlcQ9NedODAzj",
   },
   applicants: {
@@ -191,14 +191,6 @@ export const F = {
     memo: "fldOPQbkNWX56zt5F",
     facilitator: "fldyT8keBpXj3G3rQ",
   },
-  survey0: {
-    name: "fldDLjjaBc3i4AV9P",
-    cohort: "fldNTIUhq9bzFSfWx",
-    care: "fldDqC17HQHqwgcz3",
-    career: "fldPQUPmNdhq9CeAR",
-    date: "fldJjIjDcJ3NccQy3",
-    fellow: "fldgzQwP7cG64FZqU",
-  },
   sentEmails: {
     subject: "fldaDuPC7gIjUWaKT",
     to: "fldrNPJECiTmSradk",
@@ -313,28 +305,6 @@ export const PLAN_SETTING = "Cohort plan";
 // Staff sign in as admins.
 export const isStaffEmail = (email: string) =>
   email.toLowerCase().endsWith("@taisi.ca");
-
-// Survey 0's first question. `value` is the choice exactly as stored in
-// Airtable, so answers land on the existing choices; `label` is what fellows
-// see (the same words, without the Markdown asterisks).
-export const SURVEY0_CARE = [
-  {
-    value: "Don't really know what AI safety is",
-    label: "Don't really know what AI safety is",
-  },
-  {
-    value: "I have some understanding and it doesn’t seem that important",
-    label: "I have some understanding and it doesn't seem that important",
-  },
-  {
-    value: "I have some understanding and think it is important",
-    label: "I have some understanding and think it is important",
-  },
-  {
-    value: "I think it is the **most** important issue right now",
-    label: "I think it is the most important issue right now",
-  },
-];
 
 // The application tracks, as spelled in Airtable, and their public
 // curriculum pages at /curriculum/<slug>, which need no account.

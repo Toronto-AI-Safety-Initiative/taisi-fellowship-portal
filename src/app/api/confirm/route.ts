@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { fail, readJson, text } from "@/lib/api";
-import { create } from "@/lib/airtable";
+import { create, expire, update } from "@/lib/airtable";
 import { looksLikeEmail, normalizeEmail, tooMany } from "@/lib/auth";
-import { getRoster } from "@/lib/data";
+import { getRoster, getViewer } from "@/lib/data";
 import { CONFIRM, F, T } from "@/lib/schema";
 
-// The public confirmation form. No account needed, so it only ever adds a
-// row to the Confirmation Form table. The fellow is linked by email, or by
-// a name matching exactly one of them; otherwise an admin matches it by hand.
+// The confirmation form, public at /confirm and in a fellow's "Get started"
+// checklist. It adds a row to the Confirmation Form table, linked to the
+// signed-in fellow, or else by email, or by a name matching exactly one
+// fellow; otherwise an admin matches it by hand. The Discord ID is copied
+// onto the fellow's row.
 export async function POST(request: Request) {
   try {
     const ip =
@@ -57,11 +59,17 @@ export async function POST(request: Request) {
     // Linked by email (any email on their record or application), or failing
     // that by an exact name.
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+    const viewer = await getViewer();
+    // Previews look real but save nothing.
+    if (viewer?.preview) return NextResponse.json({ ok: true });
     const { fellows } = await getRoster();
+    const me = viewer?.account.role === "fellow" ? fellows.filter((f) => f.id === viewer.person?.id) : [];
     const byEmail = fellows.filter((f) => f.emails.includes(email));
-    const matches = byEmail.length
-      ? byEmail
-      : fellows.filter((f) => key(f.name) === key(name));
+    const matches = me.length
+      ? me
+      : byEmail.length
+        ? byEmail
+        : fellows.filter((f) => key(f.name) === key(name));
     await create(
       T.confirmations,
       [
@@ -87,6 +95,9 @@ export async function POST(request: Request) {
       ],
       { typecast: true },
     );
+    if (matches.length === 1 && matches[0].discord !== discord)
+      await update(T.fellows, [{ id: matches[0].id, fields: { [F.fellows.discord]: discord } }]);
+    if (matches.length === 1) expire("roster");
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error(err);

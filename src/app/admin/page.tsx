@@ -53,7 +53,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         email: fellow?.email || p.emails[0] || "",
         discord: fellow?.discord ?? "",
         account: activity.accounts.get(p.id)?.email ?? "",
-        survey0: fellow?.survey0Done ?? false,
+        confirmed: fellow?.confirmed ?? false,
         status: fellow?.status ?? "",
         attendance: fellow?.attendance ?? {},
         visited: Object.fromEntries(visits.filter((v) => v.fellowId === p.id).map((v) => [v.week, cohortLabel(v.cohortId)])),

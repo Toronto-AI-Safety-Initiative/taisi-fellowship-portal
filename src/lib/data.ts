@@ -30,7 +30,8 @@ export type Person = { id: string; role: Role; name: string; emails: string[]; c
 export type Fellow = Person & {
   email: string;
   discord: string;
-  survey0Done: boolean;
+  // Filled in the confirmation form.
+  confirmed: boolean;
   timetable: string;
   // "Dropped out" or "Declined", or "" while they're in the fellowship.
   status: string;
@@ -118,7 +119,7 @@ export const getRoster = cache(async () => {
       ),
       email: str(r.fields[F.fellows.email]).trim(),
       discord: str(r.fields[F.fellows.discord]).trim(),
-      survey0Done: ids(r.fields[F.fellows.survey0]).length > 0,
+      confirmed: ids(r.fields[F.fellows.confirmation]).length > 0,
       timetable: str(r.fields[F.fellows.timetable]).trim(),
       status: choice(r.fields[F.fellows.status]),
       feedbackWeeks: weekNumbers(r.fields[F.fellows.feedbackGiven]),
@@ -676,7 +677,7 @@ const standIn = (id: string, name: string): Fellow => ({
   cohortIds: [],
   email: "",
   discord: "",
-  survey0Done: false,
+  confirmed: false,
   timetable: "",
   status: "",
   feedbackWeeks: [],
