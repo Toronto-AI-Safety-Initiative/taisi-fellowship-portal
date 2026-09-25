@@ -68,7 +68,7 @@ export function suggestMatching(
       .map((f) => subtract(f.availability, taken.get(f.id) ?? []));
     const [first, ...rest] = free;
     if (!first) return [];
-    return startTimes(first, len).filter((s) => rest.every((a) => fits(a, s.day, s.start, len)));
+    return startTimes(first, len).filter((s) => (plan.earliest === null || s.start >= plan.earliest) && rest.every((a) => fits(a, s.day, s.start, len)));
   };
 
   const poolIds = [...plan.pool];

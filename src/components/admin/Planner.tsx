@@ -8,7 +8,7 @@ import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import { DAY_NAMES, DAYS, fits, slotLabel, startTimes, subtract, timeLabel, type Availability } from "@/lib/availability";
 import { send, useAutosave } from "@/lib/client";
 import { otherWeekendDay, suggestMatching } from "@/lib/matching";
-import { BREAK, SESSION_LENGTHS, cohortName, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
+import { BREAK, SESSION_LENGTHS, cohortName, toHHMM, toMinutes, nextNumber, prefersTrack, trackShort, type Plan, type PlanGroup } from "@/lib/plan";
 
 export type PlannerFellow = Background & { id: string; name: string; timetable: string; availability: Availability };
 // `preferences` and `comments` are their own words from Airtable.
@@ -174,7 +174,9 @@ export default function Planner({
       .map((f) => subtract(f.availability, elsewhere(f.id, g.key)));
     const [first, ...rest] = free;
     if (!first) return [];
-    return startTimes(first, plan.length).filter((s) => rest.every((a) => fits(a, s.day, s.start, plan.length)));
+    return startTimes(first, plan.length).filter(
+      (s) => (plan.earliest === null || s.start >= plan.earliest) && rest.every((a) => fits(a, s.day, s.start, plan.length)),
+    );
   };
   // Another cohort of the same facilitator meeting at an overlapping time, or
   // less than BREAK minutes before or after.
@@ -412,6 +414,23 @@ export default function Planner({
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
         <Chips label="Sessions last" size="sm" options={SESSION_LENGTHS} value={plan.length} onChange={(length) => setPlan((p) => ({ ...p, length }))} format={lengthLabel} />
         <Chips label="Up to this many per cohort" size="sm" options={SIZES} value={maxSize} onChange={setMaxSize} />
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] font-semibold">Start at or after</span>
+          <span className="flex items-center gap-2">
+            <input
+              type="time"
+              step={1800}
+              className="field w-[130px] px-2.5 py-1 text-[13px]"
+              value={plan.earliest === null ? "" : toHHMM(plan.earliest)}
+              onChange={(e) => setPlan((p) => ({ ...p, earliest: e.target.value ? toMinutes(e.target.value) : null }))}
+            />
+            {plan.earliest !== null && (
+              <button type="button" className="text-[12.5px] font-semibold text-muted hover:text-accent" onClick={() => setPlan((p) => ({ ...p, earliest: null }))}>
+                Any time
+              </button>
+            )}
+          </span>
+        </label>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -534,8 +553,9 @@ export default function Planner({
 
         <div ref={cohortsRef} data-cohorts className="lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:pb-20">
           <div className="grid gap-4 xl:grid-cols-2">
-            {plan.groups.map((g) => (
+            {plan.groups.map((g, i) => (
               <GroupTile
+                side={i % 2 ? "left" : "right"}
                 key={g.key}
                 group={g}
                 name={cohortName(g.number, g.track, g.facilitatorIds.map((id) => facilitator(id)?.name ?? ""))}
@@ -818,7 +838,10 @@ function GroupTile({
   onUnblock,
   clash,
   onBlockDay,
+  side,
 }: {
+  // Which way the list of times opens on wide screens, so no tile moves.
+  side: "left" | "right";
   group: PlanGroup;
   name: string;
   fellows: PlannerFellow[];
@@ -873,7 +896,7 @@ function GroupTile({
       onClick={(e) => !(e.target as Element).closest("button, a, input, label") && onPin()}
       data-cohort
       aria-label={name}
-      className={`card grid gap-4 p-4 ${expanded ? "xl:col-span-2 md:grid-cols-[1fr_280px]" : ""} ${over ? "ring-2 ring-accent" : pinned ? "ring-2 ring-accent/40" : group.locked ? "border-accent/40" : ""}`}
+      className={`card relative grid gap-4 p-4 ${expanded ? "md:grid-cols-[1fr_280px] xl:grid-cols-1" : ""} ${over ? "ring-2 ring-accent" : pinned ? "ring-2 ring-accent/40" : group.locked ? "border-accent/40" : ""}`}
     >
       <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -1034,6 +1057,7 @@ function GroupTile({
       </div>
       {expanded && (
         <TimeList
+          side={side}
           starts={starts}
           length={length}
           fellows={fellows}
@@ -1073,7 +1097,9 @@ function TimeList({
   onBlockDay,
   blocked,
   onClose,
+  side,
 }: {
+  side: "left" | "right";
   onBlock: (s: Start) => void;
   onBlockDay: (day: number) => void;
   blocked: { key: string; label: string; onUnblock: () => void }[];
@@ -1089,7 +1115,12 @@ function TimeList({
   const can = (list: PlannerFellow[], s: Start) => list.filter((f) => fits(f.availability, s.day, s.start, length)).length;
   const days = [...new Set(starts.map((s) => s.day))];
   return (
-    <div className="slide-in min-w-0 border-t border-line pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4" onMouseLeave={() => onHover(null)}>
+    <div
+      className={`slide-in min-w-0 border-t border-line pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4 xl:absolute xl:top-0 xl:z-20 xl:max-h-[min(640px,calc(100vh-10rem))] xl:w-[300px] xl:overflow-y-auto xl:rounded-[16px] xl:border xl:border-line xl:bg-card xl:p-4 xl:shadow-[0_10px_30px_rgba(27,6,48,0.14)] ${
+        side === "right" ? "xl:left-[calc(100%+0.75rem)]" : "xl:right-[calc(100%+0.75rem)]"
+      }`}
+      onMouseLeave={() => onHover(null)}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">Times that work</p>
         <button type="button" className="text-[13px] font-semibold text-muted hover:text-accent" onClick={onClose} aria-label="Hide times">
@@ -1097,7 +1128,7 @@ function TimeList({
         </button>
       </div>
       {starts.length === 0 && <p className="mt-2 text-[13px] text-muted">No time works for every facilitator.</p>}
-      <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1 pl-5">
+      <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1 pl-5 xl:max-h-none xl:overflow-visible">
         {days.map((day) => (
           <div key={day}>
             <p className="group/day flex items-center justify-between text-[13px] font-semibold">

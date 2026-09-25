@@ -23,8 +23,16 @@ export type PlanGroup = {
 // `length` is how long sessions run, in minutes. `pool` is everyone not yet
 // in a cohort. `removed` is existing cohorts to delete from Airtable.
 // `blocked` is times taken out of each facilitator's availability for
-// planning: facilitator id to [day, start, end] stretches.
-export type Plan = { length: number; groups: PlanGroup[]; pool: string[]; removed: string[]; blocked: Record<string, [number, number, number][]> };
+// planning: facilitator id to [day, start, end] stretches. `earliest` is
+// the earliest a session may start (minutes after midnight), or null.
+export type Plan = {
+  length: number;
+  groups: PlanGroup[];
+  pool: string[];
+  removed: string[];
+  blocked: Record<string, [number, number, number][]>;
+  earliest: number | null;
+};
 
 export const SESSION_LENGTHS = [60, 90, 120, 150, 180];
 
@@ -94,7 +102,8 @@ export function reconcile(
     );
     if (ok.length) blocked[id] = ok.slice(0, 100);
   }
-  return { length, groups: numbered(groups), pool, removed, blocked };
+  const earliest = Number.isInteger(v.earliest) && v.earliest! >= 0 && v.earliest! < 24 * 60 ? v.earliest! : null;
+  return { length, groups: numbered(groups), pool, removed, blocked, earliest };
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -127,6 +136,7 @@ export function planFromRoster(roster: RosterLike): Plan {
     pool: roster.fellows.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).map((f) => f.id),
     removed: [],
     blocked: {},
+    earliest: null,
   };
 }
 
