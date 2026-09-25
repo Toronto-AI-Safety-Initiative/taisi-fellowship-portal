@@ -16,12 +16,20 @@ export async function POST(request: Request) {
     const name = text(body?.name, 200).trim();
     const discord = text(body?.discord, 100).trim();
     const pick = <T extends readonly string[]>(choices: T, value: unknown) => choices.find((c) => c === value);
-    const career = pick(CONFIRM.career.choices, body?.career);
+    // Survey answers, 1 to 7, one per item; a conditional item left
+    // unasked is stored empty.
+    const raw = Array.isArray(body?.survey) ? body.survey : [];
+    const survey = CONFIRM.survey.map((item, i) => {
+      const v = raw[i];
+      const ok = typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 7;
+      return ok ? v : null;
+    });
+    const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
     const mixer = pick(CONFIRM.mixer.choices, body?.mixer);
     if (!name) return fail(400, "Enter your name.");
     if (!discord) return fail(400, "Enter your Discord ID.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
-    if (!career || !mixer) return fail(400, "Answer every question.");
+    if (!mixer || survey.some((v, i) => asked[i] && v === null)) return fail(400, "Answer every question.");
 
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
     const matches = (await getRoster()).fellows.filter((f) => key(f.name) === key(name));
@@ -33,7 +41,7 @@ export async function POST(request: Request) {
           [F.confirmations.discord]: discord,
           [F.confirmations.attend]: true,
           [F.confirmations.readings]: true,
-          [F.confirmations.career]: career,
+          ...Object.fromEntries(F.confirmations.survey.map((field, i) => [field, asked[i] ? survey[i] : null])),
           [F.confirmations.mixer]: mixer,
           ...(matches.length === 1 && { [F.confirmations.fellow]: [matches[0].id] }),
         },

@@ -202,7 +202,16 @@ export const F = {
     discord: "fldKbLrF8kSP3IF4W",
     attend: "fldtAbP4shnZoR1XQ",
     readings: "fldLWkNcjfGxrGAVa",
-    career: "fldW3nQqsNXo7ZPjZ",
+    // The pre/post survey items, 1 to 7, in order.
+    survey: [
+      "fldTNY08yG5Tt9mRU",
+      "fldGBdOPcABlUe0SG",
+      "fldUSRMYojFd3Xfyc",
+      "fld1DRXQlpUhXQ7WF",
+      "fldDQ1lFa5zYtlhIa",
+      "fldUbO1WEpLAW5vZq",
+      "fldmy3bySK0Ng8soS",
+    ],
     mixer: "fldI6jRDNUVWsVFIR",
     fellow: "fld28m8M8gcYd6dTN",
   },
@@ -300,9 +309,22 @@ export const WEEK_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
 export const CONFIRM = {
   attend: "I commit to attending all sessions, or letting my facilitator know a week in advance if I can't",
   readings: "I commit to completing the readings before every session",
-  career: {
-    question: "How likely are you to pursue a career in AI safety?",
-    choices: ["Most likely not", "Not sure", "One of my top two career options", "I'd like to pursue AI safety part-time", "I'd like to pursue AI safety full-time"],
+  // The pre/post fellowship survey: seven items on a 1 to 7 scale, stored
+  // as numbers. Item 6 is only asked when item 5 is 4 or higher (`askIf.item`
+  // counts from 0).
+  survey: [
+    { text: "I could explain to a smart friend, in under 5 minutes, why some researchers think advanced AI could pose catastrophic risks.", scale: "agree" },
+    { text: "I can name at least 5 organizations working on AI safety and roughly what each one focuses on.", scale: "agree" },
+    { text: "I understand what the major AI labs are doing on safety and how their approaches differ.", scale: "agree" },
+    { text: "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.", scale: "start" },
+    { text: "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.", scale: "agree" },
+    { text: "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.", scale: "agree", askIf: { item: 4, atLeast: 4 } },
+    { text: "How likely are you to pursue a career in AI safety?", scale: "likely" },
+  ],
+  scales: {
+    agree: ["Strongly disagree", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
+    start: ["I don't know where I'd even start", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
+    likely: ["Extremely unlikely", "Unlikely", "Somewhat unlikely", "Unsure", "Somewhat likely", "Likely", "Extremely likely"],
   },
   mixer: {
     question: "Can you attend the TAISI x TL mixer on Thursday, November 12 at 7 pm?",

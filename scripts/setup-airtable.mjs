@@ -130,7 +130,16 @@ const TABLES = [
       text("Discord ID"),
       { name: "I commit to attending all sessions, or letting my facilitator know a week in advance if I can't", type: "checkbox", options: { icon: "check", color: "greenBright" } },
       { name: "I commit to completing the readings before every session", type: "checkbox", options: { icon: "check", color: "greenBright" } },
-      select("How likely are you to pursue a career in AI safety?", ["Most likely not", "Not sure", "One of my top two career options", "I'd like to pursue AI safety part-time", "I'd like to pursue AI safety full-time"]),
+      // The pre/post survey, 1 to 7 each (see CONFIRM.survey in src/lib/schema.ts).
+      ...[
+        "I could explain to a smart friend, in under 5 minutes, why some researchers think advanced AI could pose catastrophic risks.",
+        "I can name at least 5 organizations working on AI safety and roughly what each one focuses on.",
+        "I understand what the major AI labs are doing on safety and how their approaches differ.",
+        "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.",
+        "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.",
+        "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.",
+        "How likely are you to pursue a career in AI safety?",
+      ].map((name) => ({ name, type: "number", options: { precision: 0 } })),
       select("Can you attend the TAISI x TL mixer on Thursday, November 12 at 7 pm?", ["No", "Unsure", "Probably"]),
       link("Fellow", "Fellows"),
     ],
