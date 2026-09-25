@@ -4,6 +4,9 @@ import { useState } from "react";
 import { send } from "@/lib/client";
 import { CONFIRM } from "@/lib/schema";
 
+// Discord IDs are long numbers; usernames aren't.
+const DISCORD_ID = /^\d{15,21}$/;
+
 // Every choice is a rounded rectangle; nothing is a dropdown or a square box.
 export default function ConfirmForm() {
   const [f, setF] = useState({ name: "", discord: "", attend: false, readings: false, mixer: "", socials: "" });
@@ -12,19 +15,15 @@ export default function ConfirmForm() {
   const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
   const optional = (i: number) => "optional" in CONFIRM.survey[i];
   const required = (i: number) => asked[i] && !optional(i);
-  // Survey items in the order shown: required ones first, then the optional
-  // ones at the end of the form (an item asked only after another stays
-  // right after it).
+  // Survey items in the order shown: the `first` one, the other required
+  // ones, then the optional ones under the Optional heading.
+  const rank = (i: number) => ("first" in CONFIRM.survey[i] ? -1 : optional(i) ? 1 : 0);
   const order = CONFIRM.survey.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b);
-  function rank(i: number): number {
-    const item = CONFIRM.survey[i];
-    return "askIf" in item ? rank(item.askIf.item) : optional(i) ? 1 : 0;
-  }
   const item = (i: number) => {
     const q = CONFIRM.survey[i];
     return (
       asked[i] && (
-        <Question key={q.text} text={q.text} optional={optional(i)}>
+        <Question key={q.text} text={q.text}>
           <Likert label={q.text} labels={CONFIRM.scales[q.scale]} value={survey[i]} onChange={(v) => setSurvey((list) => list.map((x, j) => (j === i ? v : x)))} />
         </Question>
       )
@@ -38,8 +37,9 @@ export default function ConfirmForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!DISCORD_ID.test(f.discord.trim())) return setError("That looks like a username. Your Discord ID is a long number.");
     if (!f.attend || !f.readings) return setError("Confirm both commitments.");
-    if (!f.mixer || survey.some((v, i) => required(i) && v === null)) return setError("Answer every required question.");
+    if (survey.some((v, i) => required(i) && v === null)) return setError("Answer every required question.");
     setBusy(true);
     const result = await send("POST", "/api/confirm", { ...f, survey: survey.map((v, i) => (asked[i] ? v : null)) });
     setBusy(false);
@@ -57,7 +57,14 @@ export default function ConfirmForm() {
       </label>
       <label className="block">
         <span className="text-[15px] font-semibold">Discord ID</span>
-        <input className="field mt-2 rounded-[12px] px-4 py-2.5" required value={f.discord} onChange={(e) => set("discord", e.target.value)} />
+        <input
+          className="field mt-2 rounded-[12px] px-4 py-2.5"
+          required
+          inputMode="numeric"
+          value={f.discord}
+          onChange={(e) => set("discord", e.target.value)}
+        />
+        <span className="mt-1.5 block text-[13px] text-text-secondary">Make sure it&apos;s your Discord ID, not your username.</span>
       </label>
 
       <div className="space-y-2">
@@ -65,7 +72,9 @@ export default function ConfirmForm() {
         <Commit on={f.readings} onClick={() => set("readings", !f.readings)} text={CONFIRM.readings} />
       </div>
 
-      {order.filter((i) => rank(i) === 0).map(item)}
+      {order.filter((i) => rank(i) <= 0).map(item)}
+
+      <p className="pt-2 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Optional</p>
 
       <Question
         text={
@@ -78,7 +87,7 @@ export default function ConfirmForm() {
         <Options label={CONFIRM.mixer.question} choices={CONFIRM.mixer.choices} value={f.mixer} onChange={(v) => set("mixer", v)} />
       </Question>
 
-      <Question text={CONFIRM.socials.question} optional>
+      <Question text={CONFIRM.socials.question}>
         <Options label={CONFIRM.socials.question} choices={CONFIRM.socials.choices} value={f.socials} onChange={(v) => set("socials", v)} />
       </Question>
 
@@ -96,13 +105,10 @@ export default function ConfirmForm() {
   );
 }
 
-function Question({ text, optional = false, children }: { text: React.ReactNode; optional?: boolean; children: React.ReactNode }) {
+function Question({ text, children }: { text: React.ReactNode; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[15px] leading-relaxed font-medium">
-        {text}
-        {optional && <span className="ml-2 text-[12.5px] font-normal text-muted">Optional</span>}
-      </p>
+      <p className="text-[15px] leading-relaxed font-medium">{text}</p>
       <div className="mt-2.5">{children}</div>
     </div>
   );

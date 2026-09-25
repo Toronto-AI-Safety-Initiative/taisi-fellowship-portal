@@ -311,7 +311,8 @@ export const CONFIRM = {
   attend: "I commit to attending all sessions, or letting my facilitator know a week in advance if I cannot attend that week",
   readings: "I commit to completing the readings before every session",
   // The pre/post fellowship survey: seven items on a 1 to 7 scale, stored
-  // in this order (the form shows the optional ones last),
+  // in this order. The form asks the `first` one first and the optional ones
+  // under an "Optional" heading at the end,
   // as numbers. Item 6 is only asked when item 5 is 4 or higher (`askIf.item`
   // counts from 0).
   survey: [
@@ -320,14 +321,15 @@ export const CONFIRM = {
     { text: "I understand what the major AI labs are doing on safety and how their approaches differ.", scale: "agree", optional: true },
     { text: "If I wanted to start working in AI safety tomorrow, I would know exactly what my first steps should be.", scale: "start", optional: true },
     { text: "I know what specific problem in AI safety I'd like to contribute to, or the way I'd like to contribute.", scale: "agree", optional: true },
-    { text: "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.", scale: "agree", askIf: { item: 4, atLeast: 4 } },
-    { text: "How likely are you to pursue a career in AI safety?", scale: "likely", optional: true },
+    { text: "I have a realistic sense of which skills I'm missing for the kind of AI safety work I'd want to do.", scale: "agree", optional: true, askIf: { item: 4, atLeast: 4 } },
+    { text: "How likely are you to pursue a career in AI safety?", scale: "likely", first: true },
   ],
   scales: {
     agree: ["Strongly disagree", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
     start: ["I don't know where I'd even start", "Disagree", "Somewhat disagree", "Neutral", "Somewhat agree", "Agree", "Strongly agree"],
     likely: ["Extremely unlikely", "Unlikely", "Somewhat unlikely", "Unsure", "Somewhat likely", "Likely", "Extremely likely"],
   },
+  // Optional, like socials.
   mixer: {
     question: "Can you attend the TAISI x Trajectory Labs mixer on Thursday, November 12 at 7 pm?",
     choices: ["No", "Unsure", "Probably"],

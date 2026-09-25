@@ -28,10 +28,10 @@ export async function POST(request: Request) {
     const mixer = pick(CONFIRM.mixer.choices, body?.mixer);
     const socials = pick(CONFIRM.socials.choices, body?.socials);
     if (!name) return fail(400, "Enter your name.");
-    if (!discord) return fail(400, "Enter your Discord ID.");
+    if (!/^\d{15,21}$/.test(discord)) return fail(400, "That looks like a username. Your Discord ID is a long number.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
     const required = (i: number) => asked[i] && !("optional" in CONFIRM.survey[i]);
-    if (!mixer || survey.some((v, i) => required(i) && v === null)) return fail(400, "Answer every required question.");
+    if (survey.some((v, i) => required(i) && v === null)) return fail(400, "Answer every required question.");
 
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
     const matches = (await getRoster()).fellows.filter((f) => key(f.name) === key(name));
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
           [F.confirmations.attend]: true,
           [F.confirmations.readings]: true,
           ...Object.fromEntries(F.confirmations.survey.map((field, i) => [field, asked[i] ? survey[i] : null])),
-          [F.confirmations.mixer]: mixer,
+          [F.confirmations.mixer]: mixer ?? null,
           [F.confirmations.socials]: socials ?? null,
           ...(matches.length === 1 && { [F.confirmations.fellow]: [matches[0].id] }),
         },
