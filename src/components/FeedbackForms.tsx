@@ -22,7 +22,10 @@ export default function FeedbackButtons({
   weeks,
   links,
   sent,
+  cohorts = [],
 }: {
+  // A facilitator's cohorts, so the session report can say which one.
+  cohorts?: { id: string; label: string }[];
   role: "fellow" | "facilitator";
   cohortId: string | null;
   week: number;
@@ -89,7 +92,7 @@ export default function FeedbackButtons({
         <AnonymousForm onDone={close} />
       </Sheet>
       <Sheet open={open === "report"} onClose={close} title="Session report">
-        <ReportForm cohortId={cohortId} week={week} weeks={weeks} onDone={close} onSent={onSent} />
+        <ReportForm cohortId={cohortId} cohorts={cohorts} week={week} weeks={weeks} onDone={close} onSent={onSent} />
       </Sheet>
     </>
   );
@@ -190,9 +193,10 @@ function AnonymousForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ReportForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
+function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProps & { cohorts: { id: string; label: string }[] }) {
   const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent);
   const [f, setF] = useState({
+    cohort: cohortId ?? "",
     week,
     overall: null as number | null,
     food: null as number | null,
@@ -210,9 +214,12 @@ function ReportForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        submit({ kind: "report", cohort: cohortId, ...f });
+        submit({ kind: "report", ...f, cohort: f.cohort || cohortId });
       }}
     >
+      {cohorts.length > 1 && (
+        <Chips label="Cohort" options={cohorts.map((c) => c.id)} value={f.cohort} onChange={(v) => set("cohort", v)} format={(id) => cohorts.find((c) => c.id === id)?.label ?? ""} />
+      )}
       <WeekSelect value={f.week} weeks={weeks} onChange={(v) => set("week", v)} />
       <Scale label="Overall session rating" max={10} value={f.overall} onChange={(v) => set("overall", v)} required />
       <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} />

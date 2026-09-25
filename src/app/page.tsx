@@ -169,6 +169,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <FeedbackButtons
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
+            cohorts={isFellow ? [] : viewer.cohorts.map((c) => ({ id: c.id, label: c.label }))}
             week={feedbackWeek}
             weeks={sessionWeeks}
             sent={sent}
