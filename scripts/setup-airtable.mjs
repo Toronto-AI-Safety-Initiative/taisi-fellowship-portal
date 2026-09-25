@@ -131,7 +131,6 @@ const TABLES = [
       { name: "I commit to attending all sessions, or letting my facilitator know a week in advance if I can't", type: "checkbox", options: { icon: "check", color: "greenBright" } },
       { name: "I commit to completing the readings before every session", type: "checkbox", options: { icon: "check", color: "greenBright" } },
       select("How likely are you to pursue a career in AI safety?", ["Most likely not", "Not sure", "One of my top two career options", "I'd like to pursue AI safety part-time", "I'd like to pursue AI safety full-time"]),
-      select("I can explain to a friend the basic case for AI safety", ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]),
       select("Can you attend the TAISI x TL mixer on Thursday, November 12 at 7 pm?", ["No", "Unsure", "Probably"]),
       link("Fellow", "Fellows"),
     ],

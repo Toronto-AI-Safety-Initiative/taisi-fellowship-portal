@@ -203,7 +203,6 @@ export const F = {
     attend: "fldtAbP4shnZoR1XQ",
     readings: "fldLWkNcjfGxrGAVa",
     career: "fldW3nQqsNXo7ZPjZ",
-    explain: "fldXIDmHN9mnySp7q",
     mixer: "fldI6jRDNUVWsVFIR",
     fellow: "fld28m8M8gcYd6dTN",
   },
@@ -304,10 +303,6 @@ export const CONFIRM = {
   career: {
     question: "How likely are you to pursue a career in AI safety?",
     choices: ["Most likely not", "Not sure", "One of my top two career options", "I'd like to pursue AI safety part-time", "I'd like to pursue AI safety full-time"],
-  },
-  explain: {
-    question: "I can explain to a friend the basic case for AI safety",
-    choices: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
   },
   mixer: {
     question: "Can you attend the TAISI x TL mixer on Thursday, November 12 at 7 pm?",

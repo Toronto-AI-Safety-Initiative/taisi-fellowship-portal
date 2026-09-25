@@ -17,12 +17,11 @@ export async function POST(request: Request) {
     const discord = text(body?.discord, 100).trim();
     const pick = <T extends readonly string[]>(choices: T, value: unknown) => choices.find((c) => c === value);
     const career = pick(CONFIRM.career.choices, body?.career);
-    const explain = pick(CONFIRM.explain.choices, body?.explain);
     const mixer = pick(CONFIRM.mixer.choices, body?.mixer);
     if (!name) return fail(400, "Enter your name.");
     if (!discord) return fail(400, "Enter your Discord ID.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
-    if (!career || !explain || !mixer) return fail(400, "Answer every question.");
+    if (!career || !mixer) return fail(400, "Answer every question.");
 
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
     const matches = (await getRoster()).fellows.filter((f) => key(f.name) === key(name));
@@ -35,7 +34,6 @@ export async function POST(request: Request) {
           [F.confirmations.attend]: true,
           [F.confirmations.readings]: true,
           [F.confirmations.career]: career,
-          [F.confirmations.explain]: explain,
           [F.confirmations.mixer]: mixer,
           ...(matches.length === 1 && { [F.confirmations.fellow]: [matches[0].id] }),
         },
