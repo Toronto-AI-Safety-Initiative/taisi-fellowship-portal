@@ -4,6 +4,7 @@ Portal for the F26 intro fellowship, at fellowship.taisi.ca. Three kinds of acco
 
 - **Fellows** read the week's readings, mark them done, rate them and log time (⋯ menu), and keep private notes per week in the right-hand panel. New fellows get a collapsible "Get started" checklist: survey 0, Discord ID, week 1 readings.
 - **Facilitators** see the week's facilitator guide (and can keep their own edited copy), readings (which they can rate too), take attendance, and send a session report. Pinning the guide or the readings keeps it beside whichever tab is open (`?pin=`).
+- **Anyone** (no account) can open `/confirm` (the confirmation form, saved to the `Confirmation Form` table) and `/curriculum/technical` or `/curriculum/governance` (the published readings for a track).
 - **Admins** (anyone with a verified @taisi.ca email) get `/admin`: a read-only view of the cohorts, the cohort planner (Make cohorts: drag fellows into cohorts, pick times, suggest a matching, finalize to Airtable), People (by cohort: contact details, sign-up and survey 0, attendance, dropped out or declined), link or create each cohort's doc, open any cohort's page, edit cohort details, view all feedback, edit weeks, readings and guides, send inbox reminders, and set the links behind the portal's buttons.
 
 Layout: a top bar (cohort name, next meeting with a green dot while a session is on, inbox bell, cohort doc, feedback buttons with a check once this week's is sent), weeks down the left, the page in the middle, notes on the right. Both side columns fold away (remembered per device).

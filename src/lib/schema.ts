@@ -22,6 +22,7 @@ export const T = {
   memos: "tblLy7abJE0lO4lAa",
   applicants: "tbla2aXFFH1UzLLFK",
   signupRequests: "tblpF9opbgpNvXGoN",
+  confirmations: "tbldFtdeNLu6SGhQv",
 } as const;
 
 export const F = {
@@ -196,6 +197,16 @@ export const F = {
     date: "fldJjIjDcJ3NccQy3",
     fellow: "fldgzQwP7cG64FZqU",
   },
+  confirmations: {
+    name: "fldCWCqCLYjeetcr0",
+    discord: "fldKbLrF8kSP3IF4W",
+    attend: "fldtAbP4shnZoR1XQ",
+    readings: "fldLWkNcjfGxrGAVa",
+    career: "fldW3nQqsNXo7ZPjZ",
+    explain: "fldXIDmHN9mnySp7q",
+    mixer: "fldI6jRDNUVWsVFIR",
+    fellow: "fld28m8M8gcYd6dTN",
+  },
   signupRequests: {
     email: "fldo379y9ZWo9lZO5",
     name: "fldn16tNJcymSOZRy",
@@ -284,3 +295,22 @@ export const AUDIENCES = ["Everyone", "Fellows", "Facilitators"] as const;
 
 // Weeks 0 to 6. Week 0 is pre-reading with no session.
 export const WEEK_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
+
+// The public confirmation form at /confirm. Questions and choices are worded
+// exactly as the Confirmation Form table's fields and options in Airtable.
+export const CONFIRM = {
+  attend: "I commit to attending all sessions, or letting my facilitator know a week in advance if I can't",
+  readings: "I commit to completing the readings before every session",
+  career: {
+    question: "How likely are you to pursue a career in AI safety?",
+    choices: ["Most likely not", "Not sure", "One of my top two career options", "I'd like to pursue AI safety part-time", "I'd like to pursue AI safety full-time"],
+  },
+  explain: {
+    question: "I can explain to a friend the basic case for AI safety",
+    choices: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
+  },
+  mixer: {
+    question: "Can you attend the TAISI x TL mixer on Thursday, November 12 at 7 pm?",
+    choices: ["No", "Unsure", "Probably"],
+  },
+} as const;

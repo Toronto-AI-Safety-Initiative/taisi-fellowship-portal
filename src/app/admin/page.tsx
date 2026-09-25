@@ -134,8 +134,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <AdminLinks settings={SETTINGS.map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))} />
         <div className="card mt-8 max-w-[760px] space-y-4 p-5">
           <p className="text-[14px] text-text-secondary">
-            Public curriculum pages. Anyone with the link sees the published weeks and readings for that track, without signing in.
+            Public links, no sign-in needed. The curriculum pages show the published weeks and readings for that track; the confirmation form saves to the
+            Confirmation Form table.
           </p>
+          <div>
+            <p className="text-[13px] font-semibold">Confirmation form</p>
+            <CopyLink url={`https://${host}/confirm`} />
+          </div>
           {CURRICULA.map((c) => (
             <div key={c.slug}>
               <p className="text-[13px] font-semibold">{c.title}</p>
