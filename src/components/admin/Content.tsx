@@ -5,7 +5,7 @@ import { useState } from "react";
 import Chips from "@/components/Chips";
 import type { Reading, Week } from "@/lib/data";
 import { send } from "@/lib/client";
-import { WEEK_NUMBERS } from "@/lib/schema";
+import { CURRICULA, WEEK_NUMBERS } from "@/lib/schema";
 
 // Edits each week's draft: its text, and its readings, added by pasting
 // links (titles and reading times are looked up automatically). Fellows and
@@ -370,9 +370,9 @@ function AiCheck({ week, readings }: { week: number; readings: Reading[] }) {
   );
 }
 
-type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string };
+type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string; tracks: string[] };
 
-function ReadingFields({ d, set, others }: { d: Draft; set: (k: keyof Draft, v: string) => void; others: Reading[] }) {
+function ReadingFields({ d, set, others }: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void; others: Reading[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-[1fr_180px_140px]">
       <label className="block sm:col-span-3">
@@ -395,6 +395,27 @@ function ReadingFields({ d, set, others }: { d: Draft; set: (k: keyof Draft, v: 
         <span className="text-[13px] font-semibold">Note</span>
         <input className="field mt-1" placeholder="Optional line under the link" value={d.note} onChange={(e) => set("note", e.target.value)} />
       </label>
+      <fieldset className="sm:col-span-3">
+        <legend className="text-[13px] font-semibold">
+          Tracks <span className="ml-1 font-normal text-muted">None picked means every track</span>
+        </legend>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {CURRICULA.map(({ track }) => {
+            const on = d.tracks.includes(track);
+            return (
+              <button
+                key={track}
+                type="button"
+                aria-pressed={on}
+                onClick={() => set("tracks", on ? d.tracks.filter((t) => t !== track) : [...d.tracks, track])}
+                className={`border px-2.5 py-1 text-[12.5px] font-semibold ${on ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+              >
+                {track}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       {others.length > 0 && (
         <div className="sm:col-span-3">
           <Chips
@@ -413,7 +434,15 @@ function ReadingFields({ d, set, others }: { d: Draft; set: (k: keyof Draft, v: 
 
 function ReadingRow({ reading, order, index, others }: { reading: Reading; order: string[]; index: number; others: Reading[] }) {
   const [editing, setEditing] = useState(false);
-  const [d, setD] = useState<Draft>({ title: reading.title, url: reading.url, section: reading.section, time: reading.time, note: reading.note, partOf: reading.partOf });
+  const [d, setD] = useState<Draft>({
+    title: reading.title,
+    url: reading.url,
+    section: reading.section,
+    time: reading.time,
+    note: reading.note,
+    partOf: reading.partOf,
+    tracks: reading.tracks,
+  });
   const { state, error, run } = useSave();
 
   function moveTo(target: number) {

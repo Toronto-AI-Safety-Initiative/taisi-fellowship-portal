@@ -102,6 +102,7 @@ export const F = {
     note: "fldA2BwmJU6UczC1L",
     order: "fld2L3ut2wIrW6Oeo",
     partOf: "fldbH5Yk6KMZflSNC",
+    tracks: "fldIMAjNTkUCPZEu5",
   },
   accounts: {
     email: "fldvMQXCpFxrrSoKY",
@@ -269,6 +270,13 @@ export const SURVEY0_CARE = [
   { value: "I have some understanding and think it is important", label: "I have some understanding and think it is important" },
   { value: "I think it is the **most** important issue right now", label: "I think it is the most important issue right now" },
 ];
+
+// The application tracks, as spelled in Airtable, and their public
+// curriculum pages at /curriculum/<slug>, which need no account.
+export const CURRICULA = [
+  { track: "AI Safety Fundamentals", slug: "technical", title: "Technical track" },
+  { track: "AI Governance and Safety", slug: "governance", title: "Governance track" },
+] as const;
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const AUDIENCES = ["Everyone", "Fellows", "Facilitators"] as const;

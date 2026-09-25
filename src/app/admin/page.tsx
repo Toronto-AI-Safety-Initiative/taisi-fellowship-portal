@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import Link from "next/link";
+import CopyLink from "@/components/CopyLink";
 import { redirect } from "next/navigation";
 import AdminContent from "@/components/admin/Content";
 import AdminFeedback from "@/components/admin/Feedback";
@@ -10,7 +12,7 @@ import Planner from "@/components/admin/Planner";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
 import { getAccounts, getBackgrounds, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
-import { SETTINGS } from "@/lib/schema";
+import { CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
@@ -126,7 +128,23 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     );
   } else {
     const settings = await getSettings();
-    body = <AdminLinks settings={SETTINGS.map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))} />;
+    const host = (await headers()).get("host") ?? "fellowship.taisi.ca";
+    body = (
+      <>
+        <AdminLinks settings={SETTINGS.map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))} />
+        <div className="card mt-8 max-w-[760px] space-y-4 p-5">
+          <p className="text-[14px] text-text-secondary">
+            Public curriculum pages. Anyone with the link sees the published weeks and readings for that track, without signing in.
+          </p>
+          {CURRICULA.map((c) => (
+            <div key={c.slug}>
+              <p className="text-[13px] font-semibold">{c.title}</p>
+              <CopyLink url={`https://${host}/curriculum/${c.slug}`} />
+            </div>
+          ))}
+        </div>
+      </>
+    );
   }
 
   // Make cohorts uses the whole width of the window.

@@ -3,7 +3,7 @@ import { fail, int, link, text, withViewer } from "@/lib/api";
 import { create, expire, isRecordId, remove, update } from "@/lib/airtable";
 import { getContent } from "@/lib/data";
 import { pageInfo } from "@/lib/metadata";
-import { F, T } from "@/lib/schema";
+import { CURRICULA, F, T } from "@/lib/schema";
 
 function readingFields(body: Record<string, unknown>) {
   const title = text(body.title, 300).trim();
@@ -18,6 +18,7 @@ function readingFields(body: Record<string, unknown>) {
     [F.readings.time]: text(body.time, 100).trim(),
     [F.readings.note]: text(body.note, 5000),
     [F.readings.partOf]: isRecordId(body.partOf) ? [body.partOf] : [],
+    [F.readings.tracks]: (Array.isArray(body.tracks) ? body.tracks : []).filter((t): t is string => CURRICULA.some((c) => c.track === t)),
   };
 }
 

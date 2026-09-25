@@ -28,6 +28,7 @@ import {
   getSettings,
   getViewer,
   getVisits,
+  forTrack,
   liveContent,
   type Cohort,
   type Fellow,
@@ -70,7 +71,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const current = cohort?.currentWeek ?? null;
   const week = pickWeek(params.week, available, current);
   const weekInfo = visible.find((w) => w.number === week);
-  const readings = live.readings.filter((r) => r.week === week);
+  // Readings for the cohort's track (and those for every track).
+  const readings = live.readings.filter((r) => r.week === week && forTrack(r, cohort?.track ?? ""));
   let members = cohort
     ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id) && !f.status).sort((a, b) => a.name.localeCompare(b.name))
     : [];

@@ -55,8 +55,12 @@ export type Week = {
 };
 export type LiveWeek = { title: string; goals: string; guide: string; readings: Reading[] };
 // `partOf` is the reading this one belongs to (e.g. one video in a series),
-// or "" for a reading of its own.
-export type Reading = { id: string; week: number; title: string; url: string; section: string; time: string; note: string; partOf: string };
+// or "" for a reading of its own. `tracks` is which application tracks it's
+// for; empty means every track.
+export type Reading = { id: string; week: number; title: string; url: string; section: string; time: string; note: string; partOf: string; tracks: string[] };
+
+// Whether a reading is for a track. No track (e.g. an admin's view) shows all.
+export const forTrack = (r: Reading, track: string) => !track || !r.tracks?.length || r.tracks.includes(track);
 
 export type ReadingLog = { readingId: string; rating: number | null; minutes: number | null; done: boolean };
 export type Visit = { id: string; fellowId: string; cohortId: string; week: number };
@@ -211,6 +215,7 @@ export const getContent = cache(async () => {
         time: str(r.fields[F.readings.time]).trim(),
         note: str(r.fields[F.readings.note]),
         partOf: ids(r.fields[F.readings.partOf])[0] ?? "",
+        tracks: (Array.isArray(r.fields[F.readings.tracks]) ? (r.fields[F.readings.tracks] as unknown[]) : []).map(choice).filter(Boolean),
       },
       order: num(r.fields[F.readings.order]) ?? Number.MAX_SAFE_INTEGER,
     }))
@@ -249,7 +254,8 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
   for (const w of content.weeks) {
     if (w.live) {
       weeks.push({ ...w, title: w.live.title, goals: w.live.goals, guide: w.live.guide, draft: false });
-      readings.push(...w.live.readings.map((r) => ({ ...r, week: w.number })));
+      // Copies published before readings had tracks count as every track.
+      readings.push(...w.live.readings.map((r) => ({ ...r, tracks: r.tracks ?? [], week: w.number })));
     } else if (includeUnpublished) {
       weeks.push({ ...w, draft: true });
       readings.push(...content.readings.filter((r) => r.week === w.number));
