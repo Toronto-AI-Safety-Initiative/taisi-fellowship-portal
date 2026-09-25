@@ -156,7 +156,7 @@ function Likert({ label, labels, value, onChange }: { label: string; labels: rea
   const t = (i: number) => (i - (n - 1) / 2) / ((n - 1) / 2);
   return (
     <div>
-      <div role="radiogroup" aria-label={label} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      <div role="radiogroup" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {labels.map((words, i) => {
           const on = value === i + 1;
           return (
@@ -169,7 +169,7 @@ function Likert({ label, labels, value, onChange }: { label: string; labels: rea
               title={words}
               onClick={() => onChange(on ? null : i + 1)}
               style={tone(t(i), on)}
-              className={`h-7 rounded-[8px] text-[13px] font-semibold tabular-nums transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
+              className={`h-9 rounded-[10px] text-[14px] font-semibold tabular-nums transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
             >
               {i + 1}
             </button>
@@ -203,7 +203,7 @@ function Options({ label, choices, value, onChange }: { label: string; choices: 
             aria-checked={on}
             onClick={() => onChange(on ? "" : c)}
             style={tone(n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0, on)}
-            className={`h-7 min-w-[88px] rounded-[8px] px-3.5 text-[13px] font-semibold transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
+            className={`h-9 min-w-[96px] rounded-[10px] px-4 text-[14px] font-semibold transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
           >
             {c}
           </button>
