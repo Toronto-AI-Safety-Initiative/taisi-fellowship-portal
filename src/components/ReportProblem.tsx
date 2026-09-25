@@ -1,15 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { send } from "@/lib/client";
-import Sheet from "./Sheet";
 
-// Pinned to the corner of every page. Sends straight to a GitHub issue.
+// Pinned to the corner of every page. A small form slides out of the button
+// and sends straight to a GitHub issue; the button then says "Submitted"
+// for a few seconds.
 export default function ReportProblem() {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  // Clicking elsewhere or Escape folds it away; what's typed stays.
+  useEffect(() => {
+    if (!open) return;
+    field.current?.focus();
+    const onClick = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (state !== "sent") return;
+    const t = setTimeout(() => setState("idle"), 3000);
+    return () => clearTimeout(t);
+  }, [state]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -20,63 +47,61 @@ export default function ReportProblem() {
     if (result.ok) {
       setState("sent");
       setMessage("");
+      setOpen(false);
     } else {
       setState("idle");
       setError(result.error);
     }
   }
 
-  function close() {
-    setOpen(false);
-    setState("idle");
-    setError("");
-  }
-
+  const sent = state === "sent";
   return (
-    <>
+    <div ref={box} className="fixed right-3 bottom-3 z-50 flex flex-col items-end sm:right-5 sm:bottom-5">
+      <form
+        onSubmit={submit}
+        aria-hidden={!open}
+        inert={!open}
+        className={`mb-2 w-[min(340px,calc(100vw-24px))] origin-bottom-right rounded-[16px] border border-line bg-card p-4 shadow-[0_12px_36px_rgba(60,30,10,0.18)] transition-[opacity,transform] duration-200 ease-out ${
+          open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"
+        }`}
+      >
+        <label htmlFor="report-message" className="text-sm font-semibold">
+          What happened?
+        </label>
+        <textarea
+          ref={field}
+          id="report-message"
+          className="field mt-1.5 rounded-[12px]"
+          rows={4}
+          required
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+        <p className="mt-2 text-[13px] text-muted">Your name and the page you're on are included so we can follow up.</p>
+        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+        <button type="submit" className="btn btn-primary mt-3 rounded-full px-4 py-1.5 text-[13px]" disabled={state === "sending" || !message.trim()}>
+          {state === "sending" ? "Submitting…" : "Submit"}
+        </button>
+      </form>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="fixed right-3 bottom-3 z-50 inline-flex items-center gap-2 border border-line bg-card px-3 py-2 text-[13px] font-semibold text-accent shadow-[0_6px_20px_rgba(60,30,10,0.12)] hover:border-accent sm:right-5 sm:bottom-5"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-semibold shadow-[0_6px_20px_rgba(60,30,10,0.12)] transition-colors duration-300 ${
+          sent ? "border-live bg-live text-white" : "border-line bg-card text-accent hover:border-accent"
+        }`}
       >
-        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
-          <path d="M3 1.5v13M3 2.5h9l-2 3 2 3H3" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        </svg>
-        App feedback
-      </button>
-      <Sheet
-        open={open}
-        onClose={close}
-        title="App feedback"
-      >
-        {state === "sent" ? (
-          <div>
-            <p className="text-[15px]">Thanks. It's been logged and someone will look at it.</p>
-            <button type="button" className="btn btn-secondary mt-5" onClick={close}>
-              Close
-            </button>
-          </div>
+        {sent ? (
+          <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden>
+            <path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
         ) : (
-          <form onSubmit={submit}>
-            <label htmlFor="report-message" className="text-sm font-semibold">
-              What happened?
-            </label>
-            <textarea
-              id="report-message"
-              className="field mt-1.5"
-              rows={5}
-              required
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-            <p className="mt-2 text-[13px] text-muted">Your name and the page you're on are included so we can follow up.</p>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-            <button type="submit" className="btn btn-primary mt-4" disabled={state === "sending" || !message.trim()}>
-              {state === "sending" ? "Sending…" : "Send report"}
-            </button>
-          </form>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
+            <path d="M3 1.5v13M3 2.5h9l-2 3 2 3H3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
         )}
-      </Sheet>
-    </>
+        {sent ? "Submitted" : "Submit an issue"}
+      </button>
+    </div>
   );
 }

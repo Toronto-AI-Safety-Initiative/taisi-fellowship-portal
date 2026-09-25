@@ -41,9 +41,9 @@ Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
 
 Reads go through the Next data cache with tags (`roster`, `accounts`, `content`, `settings`, `reminders`, `reports`, `visits`). Writes call `expire(tag)`. Roster and content are cached 60s, so edits made directly in Airtable show within a minute. A fellow's own reading logs and notes are read fresh.
 
-## App feedback
+## Submit an issue
 
-The corner "App feedback" button posts to `/api/report`, which opens a GitHub issue. It needs `GITHUB_REPO` (`owner/name`) and `GITHUB_TOKEN` (fine-grained, Issues read/write on that repo). Without them it tells the user to email instead.
+The corner "Submit an issue" button slides out a small form (no dialog) that posts to `/api/report`, which opens a GitHub issue; the button then shows "Submitted" in green for a few seconds. It needs `GITHUB_REPO` (`owner/name`) and `GITHUB_TOKEN` (fine-grained, Issues read/write on that repo). Without them it tells the user to email instead.
 
 ## Design rules
 
