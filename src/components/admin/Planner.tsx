@@ -154,11 +154,37 @@ export default function Planner({
     return SIZES.find((s) => s >= perGroup) ?? SIZES.at(-1)!;
   });
 
-  // Every meeting start that works for all of a cohort's facilitators.
-  const startsFor = (ids: string[]): Start[] => {
-    const [first, ...rest] = ids.map(facilitator).filter((f): f is PlannerFacilitator => !!f);
+  // The sessions a facilitator has in other cohorts than this one.
+  const elsewhere = (id: string, key: string) =>
+    plan.groups
+      .filter((x) => x.key !== key && x.facilitatorIds.includes(id) && x.day !== null && x.start !== null)
+      .map((x) => [x.day!, x.start!, x.start! + plan.length] as [number, number, number]);
+  // Every meeting start that works for all of a cohort's facilitators,
+  // leaving out times their other cohorts already meet.
+  const startsFor = (g: PlanGroup): Start[] => {
+    const free = g.facilitatorIds
+      .map(facilitator)
+      .filter((f): f is PlannerFacilitator => !!f)
+      .map((f) => subtract(f.availability, elsewhere(f.id, g.key)));
+    const [first, ...rest] = free;
     if (!first) return [];
-    return startTimes(first.availability, plan.length).filter((s) => rest.every((f) => fits(f.availability, s.day, s.start, plan.length)));
+    return startTimes(first, plan.length).filter((s) => rest.every((a) => fits(a, s.day, s.start, plan.length)));
+  };
+  // Another cohort of the same facilitator meeting at an overlapping time.
+  const clashFor = (g: PlanGroup) => {
+    if (g.day === null || g.start === null) return "";
+    const other = plan.groups.find(
+      (x) =>
+        x.key !== g.key &&
+        x.day === g.day &&
+        x.start !== null &&
+        x.start < g.start! + plan.length &&
+        g.start! < x.start + plan.length &&
+        x.facilitatorIds.some((id) => g.facilitatorIds.includes(id)),
+    );
+    if (!other) return "";
+    const who = other.facilitatorIds.filter((id) => g.facilitatorIds.includes(id)).map((id) => facilitator(id)?.name.split(" ")[0]);
+    return `Overlaps ${who.join(" and ")}'s ${cohortName(other.number, other.track, other.facilitatorIds.map((id) => facilitator(id)?.name ?? ""))}`;
   };
   const timeFit = (f: PlannerFellow, s: Start): Fit =>
     !hasAvailability(f.availability) ? "none" : fits(f.availability, s.day, s.start, plan.length) ? "fit" : "miss";
@@ -166,7 +192,7 @@ export default function Planner({
     if (hover?.key === g.key) return timeFit(f, hover);
     if (!hasAvailability(f.availability)) return "none";
     if (g.day !== null && g.start !== null) return fits(f.availability, g.day, g.start, plan.length) ? "fit" : "miss";
-    if (g.facilitatorIds.length) return startsFor(g.facilitatorIds).some((s) => fits(f.availability, s.day, s.start, plan.length)) ? "fit" : "miss";
+    if (g.facilitatorIds.length) return startsFor(g).some((s) => fits(f.availability, s.day, s.start, plan.length)) ? "fit" : "miss";
     return null;
   };
   // Everyone not in a cohort lights up for the time or cohort under the
@@ -499,7 +525,9 @@ export default function Planner({
                 fellows={g.fellowIds.map((id) => byId.get(id)!).filter(Boolean)}
                 facilitators={facilitators}
                 tracks={tracks}
-                starts={startsFor(g.facilitatorIds)}
+                starts={startsFor(g)}
+                clash={clashFor(g)}
+                onBlockDay={(day) => setBlocked(g.facilitatorIds, (list) => [...list, [day, 0, 24 * 60]])}
                 length={plan.length}
                 fitIn={(f) => fitIn(g, f)}
                 selected={selected}
@@ -771,6 +799,8 @@ function GroupTile({
   blocked,
   onBlock,
   onUnblock,
+  clash,
+  onBlockDay,
 }: {
   group: PlanGroup;
   name: string;
@@ -797,6 +827,8 @@ function GroupTile({
   blocked: { id: string; b: [number, number, number] }[];
   onBlock: (s: Start) => void;
   onUnblock: (facilitatorId: string, b: [number, number, number]) => void;
+  clash: string;
+  onBlockDay: (day: number) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   // Picking the cohort's current time again clears it.
@@ -896,7 +928,7 @@ function GroupTile({
         onClick={() => setExpanded((e) => !e)}
         title={offList ? "Outside the facilitator's times" : `Times ${firstNames} ${group.facilitatorIds.length > 1 ? "are all" : "is"} free`}
         className={`mt-2 inline-flex items-center gap-1.5 self-start rounded-full bg-amber-mist px-3 py-1 text-[13px] font-semibold text-plum-deep hover:bg-amber/40 disabled:bg-black/[0.05] disabled:font-medium disabled:text-muted ${
-          offList ? "ring-1 ring-danger" : ""
+          offList || clash ? "ring-1 ring-danger" : ""
         }`}
       >
         {!group.facilitatorIds.length
@@ -906,6 +938,8 @@ function GroupTile({
             : "Pick a time"}
         {group.facilitatorIds.length > 0 && <span aria-hidden>{expanded ? "‹" : "›"}</span>}
       </button>
+
+      {clash && <p className="mt-1 text-[12.5px] font-semibold text-danger">{clash}</p>}
 
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`Facilitators for ${name}`}>
         {facilitators.map((p) => {
@@ -991,9 +1025,10 @@ function GroupTile({
           onHover={onHover}
           onPick={pick}
           onBlock={onBlock}
+          onBlockDay={onBlockDay}
           blocked={blocked.map(({ id, b }) => ({
             key: `${id}:${b.join()}`,
-            label: `${DAYS[b[0]]} ${timeLabel(b[1])} to ${timeLabel(b[2])}${group.facilitatorIds.length > 1 ? `, ${facilitators.find((f) => f.id === id)?.name.split(" ")[0] ?? ""}` : ""}`,
+            label: `${b[1] === 0 && b[2] === 24 * 60 ? `${DAY_NAMES[b[0]]}, all day` : `${DAYS[b[0]]} ${timeLabel(b[1])} to ${timeLabel(b[2])}`}${group.facilitatorIds.length > 1 ? `, ${facilitators.find((f) => f.id === id)?.name.split(" ")[0] ?? ""}` : ""}`,
             onUnblock: () => onUnblock(id, b),
           }))}
           onClose={() => {
@@ -1018,10 +1053,12 @@ function TimeList({
   onHover,
   onPick,
   onBlock,
+  onBlockDay,
   blocked,
   onClose,
 }: {
   onBlock: (s: Start) => void;
+  onBlockDay: (day: number) => void;
   blocked: { key: string; label: string; onUnblock: () => void }[];
   starts: Start[];
   length: number;
@@ -1046,7 +1083,20 @@ function TimeList({
       <div className="mt-2 max-h-[520px] space-y-3 overflow-y-auto pr-1 pl-5">
         {days.map((day) => (
           <div key={day}>
-            <p className="text-[13px] font-semibold">{DAY_NAMES[day]}</p>
+            <p className="group/day flex items-center justify-between text-[13px] font-semibold">
+              {DAY_NAMES[day]}
+              <button
+                type="button"
+                onClick={() => {
+                  onHover(null);
+                  onBlockDay(day);
+                }}
+                title={`Block off all of ${DAY_NAMES[day]} for the facilitator while planning`}
+                className="text-[12px] font-semibold text-muted opacity-0 group-hover/day:opacity-100 hover:text-danger focus:opacity-100"
+              >
+                ⊘ Block day
+              </button>
+            </p>
             <ul className="mt-1 space-y-0.5">
               {starts
                 .filter((s) => s.day === day)

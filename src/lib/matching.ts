@@ -13,8 +13,10 @@
 //    cohorts leaning toward the other year band (1st and 2nd years together,
 //    3rd and 4th together) while there's room elsewhere.
 // Locked cohorts, and cohorts without a facilitator, are left as they are.
+// A facilitator with more than one cohort never gets two sessions that
+// overlap: each time chosen is taken out of their availability.
 
-import { fits, startTimes, type Availability } from "./availability";
+import { fits, startTimes, subtract, type Availability } from "./availability";
 import type { Plan } from "./plan";
 
 type Fellow = { id: string; track: string; year: string; availability: Availability };
@@ -34,10 +36,20 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
   const byId = new Map(fellows.map((f) => [f.id, f]));
   const facilitator = new Map(facilitators.map((f) => [f.id, f]));
   const len = plan.length;
+  // Sessions each facilitator already has, so their cohorts don't overlap.
+  const taken = new Map<string, [number, number, number][]>();
+  const book = (g: { facilitatorIds: string[]; day: number | null; start: number | null }) => {
+    if (g.day === null || g.start === null) return;
+    for (const id of g.facilitatorIds) taken.set(id, [...(taken.get(id) ?? []), [g.day, g.start, g.start + len]]);
+  };
   const startsFor = (ids: string[]) => {
-    const [first, ...rest] = ids.map((id) => facilitator.get(id)).filter((f) => !!f);
+    const free = ids
+      .map((id) => facilitator.get(id))
+      .filter((f) => !!f)
+      .map((f) => subtract(f.availability, taken.get(f.id) ?? []));
+    const [first, ...rest] = free;
     if (!first) return [];
-    return startTimes(first.availability, len).filter((s) => rest.every((f) => fits(f.availability, s.day, s.start, len)));
+    return startTimes(first, len).filter((s) => rest.every((a) => fits(a, s.day, s.start, len)));
   };
 
   const poolIds = [...plan.pool];
@@ -48,12 +60,14 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
   });
   const pool = poolIds.map((id) => byId.get(id)).filter((f): f is Fellow => !!f);
 
+  groups.filter((g) => g.locked).forEach(book);
   const claimed = new Map<string, number>();
   const withFacilitator = groups
     .filter((g) => !g.locked && g.facilitatorIds.length)
     .map((g) => ({ g, starts: startsFor(g.facilitatorIds) }))
     .sort((a, b) => a.starts.length - b.starts.length);
-  for (const { g, starts } of withFacilitator) {
+  for (const { g } of withFacilitator) {
+    const starts = startsFor(g.facilitatorIds);
     const pinned = g.fellowIds.map((id) => byId.get(id)).filter((f): f is Fellow => !!f);
     const candidates = pool.filter((f) => sameTrack(f.track, g.track));
     let best: { day: number; start: number } | null = null;
@@ -67,6 +81,7 @@ export function suggestMatching(plan: Plan, fellows: Fellow[], facilitators: Fac
     if (!best) continue;
     g.day = best.day;
     g.start = best.start;
+    book(g);
     for (const f of candidates) if (fits(f.availability, best.day, best.start, len)) claimed.set(f.id, (claimed.get(f.id) ?? 0) + 1);
   }
 
