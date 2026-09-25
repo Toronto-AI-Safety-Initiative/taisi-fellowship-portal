@@ -213,6 +213,7 @@ export const F = {
       "fldmy3bySK0Ng8soS",
     ],
     mixer: "fldI6jRDNUVWsVFIR",
+    socials: "fldkdcgt8JlGXHZGp",
     fellow: "fld28m8M8gcYd6dTN",
   },
   signupRequests: {
@@ -327,7 +328,11 @@ export const CONFIRM = {
     likely: ["Extremely unlikely", "Unlikely", "Somewhat unlikely", "Unsure", "Somewhat likely", "Likely", "Extremely likely"],
   },
   mixer: {
-    question: "Can you attend the TAISI x TL mixer on Thursday, November 12 at 7 pm?",
+    question: "Can you attend the TAISI x Trajectory Labs mixer on Thursday, November 12 at 7 pm?",
+    choices: ["No", "Unsure", "Probably"],
+  },
+  socials: {
+    question: "Would you attend socials with other fellows?",
     choices: ["No", "Unsure", "Probably"],
   },
 } as const;

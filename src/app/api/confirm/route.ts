@@ -26,10 +26,11 @@ export async function POST(request: Request) {
     });
     const asked = CONFIRM.survey.map((item) => !("askIf" in item) || (survey[item.askIf.item] ?? 0) >= item.askIf.atLeast);
     const mixer = pick(CONFIRM.mixer.choices, body?.mixer);
+    const socials = pick(CONFIRM.socials.choices, body?.socials);
     if (!name) return fail(400, "Enter your name.");
     if (!discord) return fail(400, "Enter your Discord ID.");
     if (body?.attend !== true || body?.readings !== true) return fail(400, "Confirm both commitments.");
-    if (!mixer || survey.some((v, i) => asked[i] && v === null)) return fail(400, "Answer every question.");
+    if (!mixer || !socials || survey.some((v, i) => asked[i] && v === null)) return fail(400, "Answer every question.");
 
     const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
     const matches = (await getRoster()).fellows.filter((f) => key(f.name) === key(name));
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
           [F.confirmations.readings]: true,
           ...Object.fromEntries(F.confirmations.survey.map((field, i) => [field, asked[i] ? survey[i] : null])),
           [F.confirmations.mixer]: mixer,
+          [F.confirmations.socials]: socials,
           ...(matches.length === 1 && { [F.confirmations.fellow]: [matches[0].id] }),
         },
       ],
