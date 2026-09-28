@@ -79,7 +79,8 @@ export default function People({
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat value={`${fellows.filter((f) => f.confirmed).length} of ${fellows.length}`} label="fellows filled out the confirmation form" />
         <Stat value={`${fellows.filter((f) => f.account).length} of ${fellows.length}`} label="fellows have an account" />
         <Stat value={`${facilitators.filter((f) => f.account).length} of ${facilitators.length}`} label="facilitators have an account" />
         <Stat value={String(left)} label="dropped out or declined" />
