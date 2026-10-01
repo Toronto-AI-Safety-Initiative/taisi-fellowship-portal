@@ -169,6 +169,8 @@ export const F = {
     cohort: "fldWT72Y1CurVKPgH",
     facilitatorBetter: "fldvYZxYJoDZmf4f1",
     facilitatorWell: "fldK3gPQ1MrAbWKXq",
+    poorTopic: "fldH3xn9pYrFipfbf",
+    grasped: "fldPIm8vspuGMwGMu",
   },
   facilitatorReport: {
     name: "fldl6kSATinAHAF4d",
@@ -181,6 +183,8 @@ export const F = {
     guide: "fld9t7hDSmnRLXZl7",
     anythingElse: "fldcm5vVUGRODZ06L",
     prepTime: "fldi9SavkgV64wDfV",
+    poorTopic: "flds67vtrRO0cO4ap",
+    grasped: "fldLn5eMSlR00oovi",
   },
   anonymousFeedback: {
     name: "fldqv1wtRLfwKT716",

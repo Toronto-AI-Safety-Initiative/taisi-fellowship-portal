@@ -139,6 +139,8 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
     notSoWell: "",
     suggestions: "",
     comments: "",
+    poorTopic: "",
+    grasped: "",
     includeName: false,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -169,6 +171,8 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
       <Text label="What worked well" value={f.workedWell} onChange={(v) => set("workedWell", v)} />
       <Text label="What was done not so well?" value={f.notSoWell} onChange={(v) => set("notSoWell", v)} />
       <Text label="Improvement suggestions" value={f.suggestions} onChange={(v) => set("suggestions", v)} />
+      <Text label="Which topic do you think you currently have a poor understanding of, if any?" value={f.poorTopic} onChange={(v) => set("poorTopic", v)} />
+      <Text label="Which topic do you think you grasped well?" value={f.grasped} onChange={(v) => set("grasped", v)} />
       <Text label="Additional comments" value={f.comments} onChange={(v) => set("comments", v)} />
       <Footer busy={busy} error={error} disabled={f.overall === null} />
     </form>
@@ -205,6 +209,8 @@ function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProp
     guide: "",
     support: "",
     anythingElse: "",
+    poorTopic: "",
+    grasped: "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   if (done) return thanks;
@@ -227,6 +233,8 @@ function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProp
       <Text label="Comments" value={f.comments} onChange={(v) => set("comments", v)} />
       <Text label="Activity guide" value={f.guide} onChange={(v) => set("guide", v)} />
       <Text label="Support" value={f.support} onChange={(v) => set("support", v)} />
+      <Text label="Which topic do you think you currently have a poor understanding of, if any?" value={f.poorTopic} onChange={(v) => set("poorTopic", v)} />
+      <Text label="Which topic do you think you grasped well?" value={f.grasped} onChange={(v) => set("grasped", v)} />
       <Text label="Anything else you'd like to share?" value={f.anythingElse} onChange={(v) => set("anythingElse", v)} />
       <Footer busy={busy} error={error} disabled={f.overall === null} />
     </form>

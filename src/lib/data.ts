@@ -504,6 +504,8 @@ export type SessionFeedback = {
   name: string;
   facilitatorBetter: string;
   facilitatorWell: string;
+  poorTopic: string;
+  grasped: string;
 };
 export type FacilitatorReport = {
   id: string;
@@ -518,6 +520,8 @@ export type FacilitatorReport = {
   guide: string;
   support: string;
   anythingElse: string;
+  poorTopic: string;
+  grasped: string;
 };
 export type ReadingLogRow = ReadingLog & { fellowId: string };
 
@@ -554,6 +558,8 @@ export async function getFeedback() {
         name: str(r.fields[f.name]),
         facilitatorBetter: str(r.fields[f.facilitatorBetter]),
         facilitatorWell: str(r.fields[f.facilitatorWell]),
+        poorTopic: str(r.fields[f.poorTopic]),
+        grasped: str(r.fields[f.grasped]),
       })),
     ) satisfies SessionFeedback[],
     reports: newestFirst(
@@ -570,6 +576,8 @@ export async function getFeedback() {
         guide: str(r.fields[g.guide]),
         support: str(r.fields[g.support]),
         anythingElse: str(r.fields[g.anythingElse]),
+        poorTopic: str(r.fields[g.poorTopic]),
+        grasped: str(r.fields[g.grasped]),
       })),
     ) satisfies FacilitatorReport[],
     anonymous: newestFirst(

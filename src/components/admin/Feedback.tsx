@@ -79,6 +79,8 @@ export default function AdminFeedback({
                   ["Worked well", r.workedWell],
                   ["Didn't work so well", r.notSoWell],
                   ["Suggestions", r.suggestions],
+                  ["Topic understood poorly", r.poorTopic],
+                  ["Topic grasped well", r.grasped],
                   ["Anything else", r.comments],
                 ]}
               />
@@ -101,6 +103,8 @@ export default function AdminFeedback({
                   ["How it went", r.comments],
                   ["On the guide", r.guide],
                   ["Needs from organizers", r.support],
+                  ["Topic understood poorly", r.poorTopic],
+                  ["Topic grasped well", r.grasped],
                   ["Anything else", r.anythingElse],
                 ]}
               />
