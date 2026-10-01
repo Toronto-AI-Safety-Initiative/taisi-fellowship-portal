@@ -195,13 +195,23 @@ type Draft = { rating: number | null; minutes: number | null; done: boolean };
 function ReadingItem({ reading, log, editable }: { reading: Reading; log?: ReadingLog; editable: boolean }) {
   const [draft, setDraft] = useState<Draft>({ rating: log?.rating ?? null, minutes: log?.minutes ?? null, done: log?.done ?? false });
   const { state, error } = useAutosave(draft, (d) => send("PUT", "/api/logs", { reading: reading.id, ...d }), 400);
+  // A problem they've reported shows as a small warning on the card's corner.
+  const [problem, setProblem] = useState(log?.problem ?? false);
   // Lets the "Get started" checklist keep its reading count current.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("reading-done", { detail: { id: reading.id, done: draft.done } }));
   }, [reading.id, draft.done]);
 
   return (
-    <li className={`card flex items-start gap-3 px-4 py-3 transition-colors ${draft.done ? "bg-card/60" : ""}`}>
+    <li className={`card relative flex items-start gap-3 px-4 py-3 transition-colors ${draft.done ? "bg-card/60" : ""}`}>
+      {problem && (
+        <svg width="16" height="15" viewBox="0 0 16 15" className="absolute -top-1.5 -right-1.5" role="img" aria-label="You reported a problem with this reading">
+          <title>You reported a problem with this reading</title>
+          <path d="M8 1.2l6.8 12.1H1.2z" fill="#f7c600" stroke="#a88400" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M8 5.6v3.6" stroke="#3b2a10" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="8" cy="11.1" r="0.85" fill="#3b2a10" />
+        </svg>
+      )}
       <SiteIcon url={reading.url} />
       <div className="min-w-0 flex-1">
         {reading.url ? (
@@ -250,7 +260,14 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
             )}
             {draft.done ? "Read" : "Mark read"}
           </button>
-          <ReadingMenu reading={reading} log={log} minutes={draft.minutes} onChange={(minutes) => setDraft((d) => ({ ...d, minutes }))} />
+          <ReadingMenu
+            reading={reading}
+            log={log}
+            minutes={draft.minutes}
+            onChange={(minutes) => setDraft((d) => ({ ...d, minutes }))}
+            problem={problem}
+            setProblem={setProblem}
+          />
         </div>
       )}
     </li>
@@ -259,16 +276,30 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
 
 // The ⋯ menu: log (or clear) how long the reading took, give feedback on the
 // reading, or flag a problem with it.
-function ReadingMenu({ reading, log, minutes, onChange }: { reading: Reading; log?: ReadingLog; minutes: number | null; onChange: (m: number | null) => void }) {
+function ReadingMenu({
+  reading,
+  log,
+  minutes,
+  onChange,
+  problem,
+  setProblem,
+}: {
+  reading: Reading;
+  log?: ReadingLog;
+  minutes: number | null;
+  onChange: (m: number | null) => void;
+  problem: boolean;
+  setProblem: (v: boolean) => void;
+}) {
   const title = reading.title;
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState(log?.problem ?? false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [menuError, setMenuError] = useState("");
 
   async function toggleProblem() {
     const next = !problem;
     setProblem(next);
+    setOpen(false);
     setMenuError("");
     const result = await send("PATCH", "/api/logs", { reading: reading.id, problem: next });
     if (!result.ok) {
@@ -358,19 +389,8 @@ function ReadingMenu({ reading, log, minutes, onChange }: { reading: Reading; lo
             >
               Give feedback on this reading
             </button>
-            <button
-              type="button"
-              aria-pressed={problem}
-              onClick={toggleProblem}
-              className={`flex w-full items-center justify-between gap-2 py-1 text-left text-[13px] font-semibold ${problem ? "text-danger" : "text-text-secondary hover:text-accent"}`}
-            >
-              Report a problem with this reading
-              <span
-                aria-hidden
-                className={`flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${problem ? "justify-end bg-danger" : "justify-start bg-black/15"}`}
-              >
-                <span className="h-3 w-3 rounded-full bg-white" />
-              </span>
+            <button type="button" onClick={toggleProblem} className="block w-full py-1 text-left text-[13px] font-semibold text-text-secondary hover:text-accent">
+              {problem ? "Take back the problem report" : "Report a problem with this reading"}
             </button>
             {menuError && <p className="text-[12px] text-danger">{menuError}</p>}
           </div>
