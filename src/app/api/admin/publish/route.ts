@@ -21,6 +21,8 @@ export const POST = withViewer(
       const live: LiveWeek = {
         title: week.title,
         goals: week.goals,
+        govTitle: week.govTitle,
+        govGoals: week.govGoals,
         guide: week.guide,
         readings: content.readings.filter((r) => r.week === number),
       };

@@ -96,6 +96,9 @@ export const F = {
     guide: "fldIypaGc5G7QzZBy",
     live: "fldycj1X8HH2s2pjr",
     publishedAt: "fld1g4BQeOjaV37Db",
+    // Replace Title and Goals for governance cohorts; empty means the same.
+    govTitle: "fld2rvuqdE9ysGPSV",
+    govGoals: "fldhWnhxPU85YhHSm",
   },
   readings: {
     title: "fldzmP5nk8RuHuI1w",
@@ -327,6 +330,7 @@ export const CURRICULA = [
     title: "Governance track",
   },
 ] as const;
+export const GOVERNANCE_TRACK = CURRICULA[1].track;
 
 export const WEEKDAYS = [
   "Monday",

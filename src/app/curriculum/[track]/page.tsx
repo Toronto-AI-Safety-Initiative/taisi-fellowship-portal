@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Markdown from "@/components/Markdown";
 import Readings from "@/components/Readings";
 import TaisiMark from "@/components/TaisiMark";
-import { forTrack, getContent, liveContent } from "@/lib/data";
+import { forTrack, getContent, liveContent, weekForTrack } from "@/lib/data";
 import { CURRICULA } from "@/lib/schema";
 
 // A track's curriculum for anyone with the link, no account needed: for
@@ -20,7 +20,9 @@ export default async function Curriculum({ params }: { params: Promise<{ track: 
   const { track } = await params;
   const curriculum = CURRICULA.find((c) => c.slug === track);
   if (!curriculum) notFound();
-  const { weeks, readings } = liveContent(await getContent(), false);
+  const live = liveContent(await getContent(), false);
+  const weeks = live.weeks.map((w) => weekForTrack(w, curriculum.track));
+  const readings = live.readings;
 
   return (
     <>

@@ -45,6 +45,8 @@ const TABLES = [
       text("Title", 'Short theme for the week, e.g. "AI progress".'),
       check("Published", "Tick to show this week's readings to fellows."),
       rich("Goals", "Shown above the readings. Markdown."),
+      text("Governance title", "Replaces Title for AI Governance and Safety cohorts. Empty means the same title."),
+      rich("Governance goals", "Replaces Goals for AI Governance and Safety cohorts. Empty means the same text."),
       rich("Reflection prompts", "Optional prompts shown beside the reflections table. Markdown."),
       rich("Facilitator guide", "Only facilitators see this. Markdown."),
       long("Live", "The published version fellows and facilitators see, written by the admin view's Publish button. Don't edit by hand."),

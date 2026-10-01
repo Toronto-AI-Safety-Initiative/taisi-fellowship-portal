@@ -4,7 +4,7 @@ import { cache } from "react";
 import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { cohortName } from "./plan";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
-import { ATTENDANCE_FIELDS, CONFIRM, F, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
+import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
 export type Cohort = {
   id: string;
@@ -47,6 +47,9 @@ export type Week = {
   title: string;
   published: boolean;
   goals: string;
+  // The governance track's own title and intro, when it differs.
+  govTitle: string;
+  govGoals: string;
   prompts: string;
   guide: string;
   // What fellows and facilitators see: a copy of the week and its readings
@@ -54,7 +57,14 @@ export type Week = {
   live: LiveWeek | null;
   publishedAt: string;
 };
-export type LiveWeek = { title: string; goals: string; guide: string; readings: Reading[] };
+export type LiveWeek = { title: string; goals: string; govTitle?: string; govGoals?: string; guide: string; readings: Reading[] };
+
+// A week as a track sees it: the governance track gets its own title and
+// intro where they're set. No track (an admin's view) gets the main ones.
+export function weekForTrack<W extends { title: string; goals: string; govTitle: string; govGoals: string }>(w: W, track: string): W {
+  if (track !== GOVERNANCE_TRACK) return w;
+  return { ...w, title: w.govTitle || w.title, goals: w.govGoals || w.goals };
+}
 // `partOf` is the reading this one belongs to (e.g. one video in a series),
 // or "" for a reading of its own. `tracks` is which application tracks it's
 // for; empty means every track. `tag` is a short label shown by its title,
@@ -214,6 +224,8 @@ export const getContent = cache(async () => {
       title: str(r.fields[F.weeks.title]).trim(),
       published: r.fields[F.weeks.published] === true,
       goals: str(r.fields[F.weeks.goals]),
+      govTitle: str(r.fields[F.weeks.govTitle]).trim(),
+      govGoals: str(r.fields[F.weeks.govGoals]),
       prompts: str(r.fields[F.weeks.prompts]),
       guide: str(r.fields[F.weeks.guide]),
       live: parseLive(str(r.fields[F.weeks.live])),
@@ -252,9 +264,10 @@ function parseLive(text: string): LiveWeek | null {
   }
 }
 
-// Core, Recommended and Extra come first in that order; any other section
-// follows in the order it first appears. Within a section, the set order.
-const SECTION_ORDER = ["Core", "Recommended", "Extra"];
+// Core, Optional, Recommended and Extra come first in that order; any other
+// section follows in the order it first appears. Within a section, the set
+// order.
+const SECTION_ORDER = ["Core", "Optional", "Recommended", "Extra"];
 export function sortReadings(readings: Reading[]) {
   const firstSeen = new Map<string, number>();
   readings.forEach((r, i) => firstSeen.has(r.section) || firstSeen.set(r.section, i));
@@ -270,7 +283,15 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
   const readings: Reading[] = [];
   for (const w of content.weeks) {
     if (w.live) {
-      weeks.push({ ...w, title: w.live.title, goals: w.live.goals, guide: w.live.guide, draft: false });
+      weeks.push({
+        ...w,
+        title: w.live.title,
+        goals: w.live.goals,
+        govTitle: w.live.govTitle ?? "",
+        govGoals: w.live.govGoals ?? "",
+        guide: w.live.guide,
+        draft: false,
+      });
       // Copies published before readings had tracks count as every track.
       readings.push(...w.live.readings.map((r) => ({ ...r, tracks: r.tracks ?? [], tag: r.tag ?? "", week: w.number })));
     } else if (includeUnpublished) {

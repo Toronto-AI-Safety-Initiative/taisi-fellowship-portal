@@ -12,7 +12,7 @@ import { CURRICULA, WEEK_NUMBERS } from "@/lib/schema";
 // facilitators keep seeing the published version until "Publish to
 // dashboards" is pressed. Text fields take Markdown.
 
-const SECTIONS = ["Core", "Recommended", "Extra"];
+const SECTIONS = ["Core", "Optional", "Recommended", "Extra"];
 
 // A reading as it matters for "has the draft changed since publishing".
 const shape = (r: Reading) => [r.id, r.title, r.url, r.section, r.time, r.note, r.partOf, r.tag ?? "", (r.tracks ?? []).join()].join("\u0001");
@@ -22,6 +22,8 @@ function changedSinceLive(week: Week | undefined, readings: Reading[]) {
   return (
     live.title !== week.title ||
     live.goals !== week.goals ||
+    (live.govTitle ?? "") !== week.govTitle ||
+    (live.govGoals ?? "") !== week.govGoals ||
     live.guide !== week.guide ||
     live.readings.map(shape).join("\u0002") !== readings.map(shape).join("\u0002")
   );
@@ -67,7 +69,7 @@ export default function AdminContent({ weeks, readings }: { weeks: Week[]; readi
       </div>
 
       <PublishBar key={`pub-${selected}`} number={selected} week={week} changed={changedSinceLive(week, inWeek)} />
-      <WeekForm key={`${selected}:${JSON.stringify([week?.title, week?.goals, week?.guide])}`} number={selected} week={week} />
+      <WeekForm key={`${selected}:${JSON.stringify([week?.title, week?.goals, week?.govTitle, week?.govGoals, week?.guide])}`} number={selected} week={week} />
 
       <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -185,7 +187,13 @@ function PublishBar({ number, week, changed }: { number: number; week?: Week; ch
 }
 
 function WeekForm({ number, week }: { number: number; week?: Week }) {
-  const [f, setF] = useState({ title: week?.title ?? "", goals: week?.goals ?? "", guide: week?.guide ?? "" });
+  const [f, setF] = useState({
+    title: week?.title ?? "",
+    goals: week?.goals ?? "",
+    govTitle: week?.govTitle ?? "",
+    govGoals: week?.govGoals ?? "",
+    guide: week?.guide ?? "",
+  });
   const { state, error, run, setState } = useSave();
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((x) => ({ ...x, [k]: v }));
@@ -205,6 +213,12 @@ function WeekForm({ number, week }: { number: number; week?: Week }) {
         <input className="field mt-1" value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. AI progress" />
       </label>
       <Area label="Intro" hint="Shown above the readings." value={f.goals} onChange={(v) => set("goals", v)} rows={5} />
+      <label className="mt-4 block">
+        <span className="text-[13px] font-semibold">Governance title</span>
+        <span className="ml-2 text-[12px] text-muted">For governance cohorts. Empty means the same title.</span>
+        <input className="field mt-1" value={f.govTitle} onChange={(e) => set("govTitle", e.target.value)} />
+      </label>
+      <Area label="Governance intro" hint="For governance cohorts. Empty means the same intro." value={f.govGoals} onChange={(v) => set("govGoals", v)} rows={5} />
       <Area label="Facilitator guide" hint="Only facilitators see this." value={f.guide} onChange={(v) => set("guide", v)} rows={12} />
       <p className="mt-2 text-[12px] text-muted">Formatting: **bold**, - bullet lists, ### headings, [link text](https://…).</p>
       <div className="mt-4 flex items-center gap-3">

@@ -33,6 +33,7 @@ import {
   getVisits,
   forTrack,
   liveContent,
+  weekForTrack,
   type Cohort,
   type Fellow,
   type Reading,
@@ -75,12 +76,12 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   // Everyone sees each week as last published. Facilitators also see weeks
   // not yet published, from the draft, so they can prepare.
   const live = liveContent(content, !isFellow);
-  const visible = live.weeks;
-  const available = visible.map((w) => w.number);
-
   const cohort = isFellow
     ? viewer.cohorts[0] ?? null
     : viewer.cohorts.find((c) => c.id === params.cohort) ?? viewer.cohorts[0] ?? null;
+  // Each track can have its own title and intro for a week.
+  const visible = live.weeks.map((w) => weekForTrack(w, cohort?.track ?? ""));
+  const available = visible.map((w) => w.number);
   const current = cohort?.currentWeek ?? null;
   const week = pickWeek(params.week, available, current);
   const weekInfo = visible.find((w) => w.number === week);
