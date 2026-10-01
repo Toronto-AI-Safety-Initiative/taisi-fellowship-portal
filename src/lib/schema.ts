@@ -151,6 +151,8 @@ export const F = {
     cohort: "fldwxmaq8iexLCpOf",
     week: "fldOjGa6CgR56Y5hN",
     addedBy: "fldnDSiYKDDwldixC",
+    // Ticked when an admin moves the fellow here ahead of the session.
+    planned: "fld8gpyD2SGgaqWGR",
   },
   sessionFeedback: {
     date: "fldS4uisoUDJO1T6Y",

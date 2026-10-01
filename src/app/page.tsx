@@ -37,6 +37,7 @@ import {
   type Fellow,
   type Reading,
   type ReadingLog,
+  type Visit,
   type Week,
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
@@ -61,11 +62,12 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const isAdmin = viewer.account.role === "admin";
   if (isAdmin && !params.cohort) redirect("/admin");
   const isFellow = viewer.account.role === "fellow";
-  const [content, roster, settings, inbox, confirmation] = await Promise.all([
+  const [content, roster, settings, inbox, visits, confirmation] = await Promise.all([
     getContent(),
     getRoster(),
     getSettings(),
     getInbox(viewer),
+    getVisits(),
     // Previews stand in for a fellow, so there's nothing of theirs to find.
     isFellow && !viewer.preview ? confirmationFor(viewer.person as Fellow, viewer.account.email) : null,
   ]);
@@ -120,6 +122,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   // "Priya's dashboard". Previews and admins looking at a cohort's page
   // don't have a person of their own, so theirs is named for the cohort's
   // facilitator.
+  // A fellow moved to another cohort for a week meets with that cohort, so
+  // the top bar shows its next meeting while that's their current week.
+  const visitFor = (w: number | null) => (isFellow ? visits.find((v) => v.fellowId === viewer.person.id && v.week === w) : undefined);
+  const hostOf = (v: Visit | undefined) => (v ? roster.cohorts.find((c) => c.id === v.cohortId) : undefined);
+  const meetingWith = hostOf(visitFor(current)) ?? cohort;
+  const visiting = hostOf(visitFor(week));
+
   const owner = viewer.preview || isAdmin ? cohort?.facilitatorNames[0] ?? "" : viewer.person.name;
   const dashboardName = owner ? `${owner.split(" ")[0]}'s dashboard` : "Your dashboard";
 
@@ -142,7 +151,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
               : "Facilitator"
         }
       >
-        {cohort && <NextMeeting meeting={cohort.meeting} location={cohort.location} address={cohort.address} />}
+        {meetingWith && <NextMeeting meeting={meetingWith.meeting} location={meetingWith.location} address={meetingWith.address} />}
         {viewer.preview && (
           <a href="/preview/exit" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             Exit preview
@@ -226,6 +235,12 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         ) : isFellow ? (
           <>
             <WeekHeading week={weekInfo} />
+            {visiting && (
+              <Callout>
+                <span className="font-semibold">This week you&apos;re meeting with {cohortName(visiting)}</span>: {meetingTime(visiting)}
+                {visiting.location && `, at ${visiting.location}`}.
+              </Callout>
+            )}
             <Goals week={weekInfo} />
             <MemoBox text={memo.text} author={memo.author} />
             <Readings key={week} readings={readings} logs={logs} editable />
@@ -242,6 +257,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             members={members}
             fellows={roster.fellows}
             cohorts={roster.cohorts}
+            visits={visits}
             tab={tab}
             pin={pin}
             link={(t, p) => href(week, t, cohort?.id, p)}
@@ -259,6 +275,24 @@ function week1Progress(readings: Reading[], logs: ReadingLog[]) {
   const core = week1.some((r) => r.section === "Core") ? week1.filter((r) => r.section === "Core") : week1;
   const done = new Set(logs.filter((l) => l.done).map((l) => l.readingId));
   return { ids: core.map((r) => r.id), done: core.filter((r) => done.has(r.id)).map((r) => r.id) };
+}
+
+// "Leo's cohort", or the cohort's own name if it has no facilitator yet.
+const cohortName = (c: Cohort) => (c.facilitatorNames.length ? `${c.facilitatorNames.map((n) => n.split(" ")[0]).join(" and ")}'s cohort` : c.label);
+
+// "18:00" as "6 pm", "17:30" as "5:30 pm".
+function clock(hhmm: string) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  if (!m) return hhmm;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}${m[2] === "00" ? "" : `:${m[2]}`} ${h < 12 ? "am" : "pm"}`;
+}
+const meetingTime = (c: Cohort) =>
+  [c.meeting.day && `${c.meeting.day}s`, c.meeting.start && c.meeting.end && `${clock(c.meeting.start)} to ${clock(c.meeting.end)}`].filter(Boolean).join(", ");
+
+// A highlighted note above a week's page.
+function Callout({ children }: { children: React.ReactNode }) {
+  return <div className="mb-5 rounded-[14px] border border-accent/30 bg-accent/[0.06] px-5 py-3.5 text-[14.5px] leading-relaxed">{children}</div>;
 }
 
 function DocIcon() {
@@ -300,6 +334,7 @@ async function FacilitatorWeek({
   members,
   fellows,
   cohorts,
+  visits,
   tab,
   pin,
   link,
@@ -314,10 +349,25 @@ async function FacilitatorWeek({
   members: Fellow[];
   fellows: Fellow[];
   cohorts: Cohort[];
+  visits: Visit[];
   tab: string;
   pin: string;
   link: (tab: string, pin: string) => string;
 }) {
+  // Fellows from elsewhere at this cohort's session this week, and this
+  // cohort's own fellows who are at another cohort's.
+  const thisWeek = visits.filter((v) => v.week === week.number);
+  const joining = cohort
+    ? thisWeek.filter((v) => v.cohortId === cohort.id).flatMap((v) => {
+        const f = fellows.find((x) => x.id === v.fellowId);
+        return f ? [{ ...v, name: f.name, home: f.cohortIds.map((id) => cohorts.find((c) => c.id === id)).find(Boolean) }] : [];
+      })
+    : [];
+  const away = members.flatMap((m) => {
+    const v = thisWeek.find((x) => x.fellowId === m.id && x.cohortId !== cohort?.id);
+    const host = v && cohorts.find((c) => c.id === v.cohortId);
+    return host ? [{ id: m.id, name: m.name, host }] : [];
+  });
   const tabs = [
     ["guide", "Facilitator guide"],
     ["readings", "Readings"],
@@ -380,18 +430,18 @@ async function FacilitatorWeek({
       );
     }
     if (!ATTENDANCE_FIELDS[week.number]) return <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>;
-    const visits = (await getVisits()).filter((v) => v.cohortId === cohort.id && v.week === week.number);
-    const visitors = visits.flatMap((v) => {
-      const f = fellows.find((x) => x.id === v.fellowId);
-      return f ? [{ id: f.id, name: f.name, home: cohortLabel(f) }] : [];
-    });
     return (
       <Attendance
         key={`${cohort.id}:${week.number}`}
         cohortId={cohort.id}
         week={week.number}
-        members={members.map((m) => ({ id: m.id, name: m.name, status: m.attendance[week.number] ?? "" }))}
-        visitors={visitors}
+        members={members.map((m) => ({
+          id: m.id,
+          name: m.name,
+          status: m.attendance[week.number] ?? "",
+          away: away.find((a) => a.id === m.id)?.host.label ?? "",
+        }))}
+        visitors={joining.map((v) => ({ id: v.fellowId, name: v.name, home: v.home?.label ?? "", planned: v.planned }))}
         candidates={fellows
           .filter((f) => !f.cohortIds.includes(cohort.id))
           .sort((a, b) => a.name.localeCompare(b.name))
@@ -405,6 +455,21 @@ async function FacilitatorWeek({
   return (
     <>
       <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />
+      {(joining.length > 0 || away.length > 0) && (
+        <Callout>
+          {joining.length > 0 && (
+            <p>
+              <span className="font-semibold">Joining this week:</span>{" "}
+              {joining.map((j) => (j.home ? `${j.name} (from ${cohortName(j.home)})` : j.name)).join(", ")}
+            </p>
+          )}
+          {away.length > 0 && (
+            <p>
+              <span className="font-semibold">At another cohort this week:</span> {away.map((a) => `${a.name} (with ${cohortName(a.host)})`).join(", ")}
+            </p>
+          )}
+        </Callout>
+      )}
       <nav className="mb-5 flex flex-wrap gap-1" aria-label="Week sections">
         {tabs.map(([key, label]) => (
           <Link

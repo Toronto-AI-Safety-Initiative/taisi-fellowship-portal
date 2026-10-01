@@ -30,6 +30,7 @@ Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
 - **Button links:** `Portal Settings`, one row per name in `SETTINGS` (`src/lib/schema.ts`). An empty feedback link means the built-in form.
 - **Written by the portal:** `Reading Logs`, `Notes`, `Cohort Visits`, the `Week N attendance` columns on `Fellows`, and rows in `participant feedback form`, `facilitator feedback form` and `anonymous feedback`. The first three are upserted on their `Key` column.
 - **Attendance:** facilitators mark their own fellows in `Week N attendance`. Adding a fellow from another cohort writes a `Cohort Visits` row and sets that fellow's column to "Attended different cohort". Week 0 has no session and no column.
+- **One-week moves:** the admin People tab's Move button puts a fellow in another cohort's session for one week: a `Cohort Visits` row with `Planned` ticked, shown as a dashed → in their week column. The host facilitator's week page says "Joining this week", the home facilitator's says "At another cohort this week", and the fellow's page and top bar show the host cohort's time and place. The host ticks "Came" in attendance, which clears `Planned` and sets the fellow's column to "Attended different cohort".
 
 ## Auth
 

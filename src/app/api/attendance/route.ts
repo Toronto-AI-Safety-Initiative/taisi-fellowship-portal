@@ -7,6 +7,9 @@ import { ATTENDANCE, ATTENDANCE_FIELDS, F, T, VISITED, type AttendanceStatus } f
 // Attendance is written to the fellow's own "Week N attendance" column. A
 // fellow from another cohort is added as a visitor: a Cohort Visits row says
 // where they went, and their own column reads "Attended different cohort".
+// An admin can also move a fellow to another cohort for one week ahead of
+// time: the row is marked Planned, and their own column is left alone until
+// the host facilitator marks them as having come.
 
 async function target(viewer: Viewer, body: Record<string, unknown>) {
   const cohort = viewer.cohorts.find((c) => c.id === body.cohort);
@@ -37,12 +40,19 @@ export const PUT = withViewer(
   { role: ["facilitator", "admin"] },
 );
 
-// Add a visiting fellow for one week.
+// Add a visiting fellow for one week. `planned` (admins only) moves them
+// there ahead of the session, replacing any other move for that week.
 export const POST = withViewer(
   async (viewer, body) => {
     const t = await target(viewer, body);
     if (!t) return fail(400, "Pick a fellow to add.");
     if (t.fellow.cohortIds.includes(t.cohort.id)) return fail(409, `${t.fellow.name} is already in this cohort.`);
+    const planned = body.planned === true;
+    if (planned && viewer.account.role !== "admin") return fail(403, "Only admins can move a fellow ahead of time.");
+    if (planned) {
+      const others = (await getVisits()).filter((v) => v.fellowId === t.fellow.id && v.week === t.week && v.cohortId !== t.cohort.id);
+      await remove(T.visits, others.map((v) => v.id));
+    }
     await upsert(T.visits, F.visits.key, [
       {
         [F.visits.key]: visitKey(t.cohort.id, t.week, t.fellow.id),
@@ -51,9 +61,28 @@ export const POST = withViewer(
         [F.visits.cohort]: [t.cohort.id],
         [F.visits.week]: t.week,
         [F.visits.addedBy]: viewer.person.name,
+        [F.visits.planned]: planned,
       },
     ]);
-    await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: VISITED satisfies AttendanceStatus } }]);
+    if (!planned) await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: VISITED satisfies AttendanceStatus } }]);
+    expire("visits", "roster");
+    return NextResponse.json({ ok: true });
+  },
+  { role: ["facilitator", "admin"] },
+);
+
+// The host marks a fellow who was moved here as having come (or not).
+export const PATCH = withViewer(
+  async (viewer, body) => {
+    const t = await target(viewer, body);
+    if (!t) return fail(400, "Pick a visitor.");
+    const rows = (await getVisits()).filter((v) => v.cohortId === t.cohort.id && v.week === t.week && v.fellowId === t.fellow.id);
+    if (!rows.length) return fail(404, `${t.fellow.name} isn't down to visit this week.`);
+    const came = body.came === true;
+    await update(T.visits, rows.map((v) => ({ id: v.id, fields: { [F.visits.planned]: !came } })));
+    if (came || t.fellow.attendance[t.week] === VISITED) {
+      await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: came ? VISITED : null } }]);
+    }
     expire("visits", "roster");
     return NextResponse.json({ ok: true });
   },

@@ -160,8 +160,16 @@ const TABLES = [
   {
     name: "Cohort Visits",
     description:
-      "A fellow who sat in on another cohort's session. Their own Week N attendance reads \"Attended different cohort\"; this row says which cohort.",
-    fields: [text("Name"), key, link("Fellow", "Fellows"), link("Cohort", "Cohorts"), num("Week"), text("Added by")],
+      "A fellow who sat in on another cohort's session, or was moved there for one week. Once they've come, their own Week N attendance reads \"Attended different cohort\"; this row says which cohort.",
+    fields: [
+      text("Name"),
+      key,
+      link("Fellow", "Fellows"),
+      link("Cohort", "Cohorts"),
+      num("Week"),
+      text("Added by"),
+      check("Planned", "Moved here for this week by an admin, ahead of the session. Cleared once the host facilitator marks them as having come."),
+    ],
   },
 ];
 

@@ -5,8 +5,10 @@ import { useState } from "react";
 import { send } from "@/lib/client";
 import type { AttendanceStatus } from "@/lib/schema";
 
-type Member = { id: string; name: string; status: AttendanceStatus | "" };
-type Other = { id: string; name: string; home: string };
+// `away` names the cohort a fellow was moved to for this week.
+type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string };
+// `planned` is a fellow moved here ahead of time who hasn't been marked as come.
+type Other = { id: string; name: string; home: string; planned?: boolean };
 
 // The Airtable choices, with shorter labels for the buttons.
 const OPTIONS: { value: AttendanceStatus; label: string; on: string }[] = [
@@ -63,6 +65,16 @@ export default function Attendance({
     router.refresh();
   }
 
+  async function toggleCame(person: Other) {
+    setError("");
+    setBusy(person.id);
+    const result = await send("PATCH", "/api/attendance", { cohort: cohortId, week, fellow: person.id, came: !!person.planned });
+    setBusy("");
+    if (!result.ok) return setError(result.error);
+    setGuests((g) => g.map((x) => (x.id === person.id ? { ...x, planned: !x.planned } : x)));
+    router.refresh();
+  }
+
   async function removeGuest(person: Other) {
     setError("");
     const result = await send("DELETE", "/api/attendance", { cohort: cohortId, week, fellow: person.id });
@@ -95,8 +107,8 @@ export default function Attendance({
           <li key={m.id} className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[15px] font-semibold">
               {m.name}
-              {status[m.id] === "Attended different cohort" && (
-                <span className="ml-2 text-[13px] font-normal text-muted">at another cohort this week</span>
+              {(m.away || status[m.id] === "Attended different cohort") && (
+                <span className="ml-2 text-[13px] font-normal text-muted">at {m.away || "another cohort"} this week</span>
               )}
             </span>
             <div className={`flex flex-wrap gap-1.5 ${pending[m.id] ? "opacity-60" : ""}`} role="group" aria-label={`Attendance for ${m.name}`}>
@@ -123,7 +135,7 @@ export default function Attendance({
       <div className="mt-8">
         <h3 className="text-[15px] font-semibold">Visiting this week</h3>
         <p className="mt-1 text-[14px] text-text-secondary">
-          Fellows from another cohort who came to your session. Their own record shows they attended a different cohort.
+          Fellows from another cohort at your session this week. Once marked as come, their own record shows they attended a different cohort.
         </p>
         {guests.length > 0 && (
           <ul className="card mt-3 px-4">
@@ -133,9 +145,20 @@ export default function Attendance({
                   <span className="font-semibold">{g.name}</span>
                   {g.home && <span className="ml-2 text-[13px] text-muted">from {g.home}</span>}
                 </span>
-                <button type="button" className="text-[13px] font-semibold text-accent hover:underline" onClick={() => removeGuest(g)}>
-                  Remove
-                </button>
+                <span className="flex shrink-0 items-center gap-3">
+                  <button
+                    type="button"
+                    aria-pressed={!g.planned}
+                    disabled={busy === g.id}
+                    onClick={() => toggleCame(g)}
+                    className={`border px-2.5 py-1.5 text-[13px] font-semibold transition-colors ${!g.planned ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+                  >
+                    Came
+                  </button>
+                  <button type="button" className="text-[13px] font-semibold text-accent hover:underline" onClick={() => removeGuest(g)}>
+                    Remove
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

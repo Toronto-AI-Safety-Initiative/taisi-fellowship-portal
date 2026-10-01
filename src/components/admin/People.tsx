@@ -25,6 +25,9 @@ export type PersonRow = {
   // sat in on another cohort.
   attendance: Record<number, AttendanceStatus | "">;
   visited: Record<number, string>;
+  // Fellows only: weeks an admin has moved them to another cohort for, not
+  // yet marked as come by that cohort's facilitator.
+  moves: { week: number; cohortId: string; label: string }[];
   // Emails the organizers sent them, newest first.
   sent: SentEmail[];
 };
@@ -70,6 +73,8 @@ export default function People({
   const open = (p: PersonRow) => setViewing((v) => (v?.id === p.id ? null : p));
   const [details, setDetails] = useState<CohortGroup | null>(null);
   const [editing, setEditing] = useState<PersonRow | null>(null);
+  const [moving, setMoving] = useState<PersonRow | null>(null);
+  const cohorts = groups.flatMap((g) => (g.cohort ? [{ id: g.id, label: g.label, meeting: g.meeting }] : []));
   const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
   const fellows = everyone.filter((p) => p.role === "fellow" && !p.status);
   const facilitators = everyone.filter((p) => p.role === "facilitator");
@@ -156,6 +161,7 @@ export default function People({
                     .join(", ")
                 }
                 onStatus={setEditing}
+                onMove={setMoving}
                 onOpen={open}
                 onEmails={setReading}
               />
@@ -188,7 +194,7 @@ export default function People({
                     {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
                   </div>
                 </div>
-                <PeopleTable rows={shown} onStatus={setEditing} onOpen={open} onEmails={setReading} />
+                <PeopleTable rows={shown} onStatus={setEditing} onMove={setMoving} onOpen={open} onEmails={setReading} />
               </section>
             );
           })}
@@ -221,6 +227,17 @@ export default function People({
         )}
       </Sheet>
 
+      <Sheet open={!!moving} onClose={() => setMoving(null)} title={moving ? `Move ${moving.name} for one week` : ""}>
+        {moving && (
+          <MoveForm
+            key={moving.id}
+            person={moving}
+            cohorts={cohorts.filter((c) => !groups.some((g) => g.id === c.id && g.people.some((p) => p.id === moving.id)))}
+            onDone={() => setMoving(null)}
+          />
+        )}
+      </Sheet>
+
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? editing.name : ""} subtitle={editing?.status ? `Currently: ${editing.status}` : "Currently in the fellowship"}>
         {editing && <StatusForm key={editing.id} person={editing} onDone={() => setEditing(null)} />}
       </Sheet>
@@ -233,12 +250,14 @@ function PeopleTable({
   rows,
   cohortOf,
   onStatus,
+  onMove,
   onOpen,
   onEmails,
 }: {
   rows: PersonRow[];
   cohortOf?: (id: string) => string;
   onStatus: (p: PersonRow) => void;
+  onMove: (p: PersonRow) => void;
   onOpen: (p: PersonRow) => void;
   onEmails: (p: PersonRow) => void;
 }) {
@@ -297,9 +316,17 @@ function PeopleTable({
               <td className="py-2 pr-4">{p.role === "fellow" ? p.confirmed ? <Done /> : <Missing /> : null}</td>
               {WEEKS.map((w) => {
                 const status = p.role === "fellow" ? p.attendance[w] : "";
+                const move = p.role === "fellow" ? p.moves.find((m) => m.week === w) : undefined;
                 return (
                   <td key={w} className="py-2 text-center">
-                    {status ? (
+                    {move && !status ? (
+                      <span
+                        title={`Moved to ${move.label} for this week`}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-dashed border-accent text-[12px] font-semibold text-accent"
+                      >
+                        →
+                      </span>
+                    ) : status ? (
                       <span
                         title={p.visited[w] ? `Went to ${p.visited[w]}` : status}
                         className={`inline-flex h-6 w-6 items-center justify-center rounded text-[12px] font-semibold ${MARK[status].style}`}
@@ -315,6 +342,11 @@ function PeopleTable({
                 );
               })}
               <td className="py-2 pl-3 text-right">
+                {p.role === "fellow" && !p.status && (
+                  <button type="button" onClick={() => onMove(p)} className="mr-3 text-[13px] font-semibold text-muted hover:text-accent">
+                    Move
+                  </button>
+                )}
                 {p.role === "fellow" && (
                   <button
                     type="button"
@@ -380,6 +412,72 @@ function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void 
         </button>
       </div>
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+    </div>
+  );
+}
+
+// Puts a fellow in another cohort's session for one week. Their facilitator
+// sees them as away, the host sees them as joining, and their own page shows
+// where to go. The host marks them as come from the attendance list.
+function MoveForm({ person, cohorts, onDone }: { person: PersonRow; cohorts: { id: string; label: string; meeting: string }[]; onDone: () => void }) {
+  const router = useRouter();
+  const [week, setWeek] = useState<number | "">("");
+  const [cohort, setCohort] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function call(method: "POST" | "DELETE", body: Record<string, unknown>) {
+    setBusy(true);
+    setError("");
+    const result = await send(method, "/api/attendance", body);
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    onDone();
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-5">
+      {person.moves.length > 0 && (
+        <ul className="space-y-1.5 text-[14px]">
+          {person.moves.map((m) => (
+            <li key={m.week} className="flex items-center justify-between gap-3">
+              <span>
+                Week {m.week}: {m.label}
+              </span>
+              <button
+                type="button"
+                className="text-[13px] font-semibold text-accent hover:underline"
+                disabled={busy}
+                onClick={() => call("DELETE", { cohort: m.cohortId, week: m.week, fellow: person.id })}
+              >
+                Undo
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Chips label="Week" options={WEEKS} value={week} onChange={setWeek} format={(w) => `Week ${w}`} size="sm" />
+      <Chips
+        label="Cohort"
+        options={cohorts.map((c) => c.id)}
+        value={cohort}
+        onChange={setCohort}
+        format={(id) => {
+          const c = cohorts.find((x) => x.id === id)!;
+          return c.meeting ? `${c.label} (${c.meeting})` : c.label;
+        }}
+        size="sm"
+      />
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={busy || week === "" || !cohort}
+        onClick={() => call("POST", { cohort, week, fellow: person.id, planned: true })}
+      >
+        {busy ? "Saving…" : "Move"}
+      </button>
+      {error && <p className="text-[13px] text-danger">{error}</p>}
     </div>
   );
 }

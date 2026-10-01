@@ -76,7 +76,9 @@ export type Reading = {
 export const forTrack = (r: Reading, track: string) => !track || !r.tracks?.length || r.tracks.includes(track);
 
 export type ReadingLog = { readingId: string; rating: number | null; minutes: number | null; done: boolean };
-export type Visit = { id: string; fellowId: string; cohortId: string; week: number };
+// A fellow at another cohort's session for one week. Planned means an admin
+// moved them there ahead of time and the host hasn't marked them as come yet.
+export type Visit = { id: string; fellowId: string; cohortId: string; week: number; planned: boolean };
 export type Reminder = { id: string; title: string; message: string; link: string; audience: string; cohortId: string; created: string };
 
 const emailsOf = (...values: unknown[]) =>
@@ -434,7 +436,7 @@ export async function getNote(personId: string, week: number) {
 
 export async function getVisits(): Promise<Visit[]> {
   const rows = await list(T.visits, {
-    fields: [F.visits.fellow, F.visits.cohort, F.visits.week],
+    fields: [F.visits.fellow, F.visits.cohort, F.visits.week, F.visits.planned],
     cache: { revalidate: 60, tags: ["visits"] },
   });
   return rows.map((r) => ({
@@ -442,6 +444,7 @@ export async function getVisits(): Promise<Visit[]> {
     fellowId: ids(r.fields[F.visits.fellow])[0] || "",
     cohortId: ids(r.fields[F.visits.cohort])[0] || "",
     week: num(r.fields[F.visits.week]) ?? -1,
+    planned: r.fields[F.visits.planned] === true,
   }));
 }
 
