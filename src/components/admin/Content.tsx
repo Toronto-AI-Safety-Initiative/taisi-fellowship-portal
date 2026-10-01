@@ -15,7 +15,7 @@ import { CURRICULA, WEEK_NUMBERS } from "@/lib/schema";
 const SECTIONS = ["Core", "Optional", "Recommended", "Extra"];
 
 // A reading as it matters for "has the draft changed since publishing".
-const shape = (r: Reading) => [r.id, r.title, r.url, r.section, r.time, r.note, r.partOf, r.tag ?? "", (r.tracks ?? []).join()].join("\u0001");
+const shape = (r: Reading) => [r.id, r.title, r.url, r.section, r.time, r.note, r.partOf, r.tag ?? "", (r.tracks ?? []).join(), r.heading ?? "", r.insteadOf ?? ""].join("\u0001");
 function changedSinceLive(week: Week | undefined, readings: Reading[]) {
   if (!week?.live) return false;
   const live = week.live;
@@ -24,6 +24,8 @@ function changedSinceLive(week: Week | undefined, readings: Reading[]) {
     live.goals !== week.goals ||
     (live.govTitle ?? "") !== week.govTitle ||
     (live.govGoals ?? "") !== week.govGoals ||
+    (live.nextWeek ?? "") !== week.nextWeek ||
+    (live.govNextWeek ?? "") !== week.govNextWeek ||
     live.guide !== week.guide ||
     live.readings.map(shape).join("\u0002") !== readings.map(shape).join("\u0002")
   );
@@ -69,7 +71,7 @@ export default function AdminContent({ weeks, readings }: { weeks: Week[]; readi
       </div>
 
       <PublishBar key={`pub-${selected}`} number={selected} week={week} changed={changedSinceLive(week, inWeek)} />
-      <WeekForm key={`${selected}:${JSON.stringify([week?.title, week?.goals, week?.govTitle, week?.govGoals, week?.guide])}`} number={selected} week={week} />
+      <WeekForm key={`${selected}:${JSON.stringify([week?.title, week?.goals, week?.govTitle, week?.govGoals, week?.nextWeek, week?.govNextWeek, week?.guide])}`} number={selected} week={week} />
 
       <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -192,6 +194,8 @@ function WeekForm({ number, week }: { number: number; week?: Week }) {
     goals: week?.goals ?? "",
     govTitle: week?.govTitle ?? "",
     govGoals: week?.govGoals ?? "",
+    nextWeek: week?.nextWeek ?? "",
+    govNextWeek: week?.govNextWeek ?? "",
     guide: week?.guide ?? "",
   });
   const { state, error, run, setState } = useSave();
@@ -219,6 +223,8 @@ function WeekForm({ number, week }: { number: number; week?: Week }) {
         <input className="field mt-1" value={f.govTitle} onChange={(e) => set("govTitle", e.target.value)} />
       </label>
       <Area label="Governance intro" hint="For governance cohorts. Empty means the same intro." value={f.govGoals} onChange={(v) => set("govGoals", v)} rows={5} />
+      <Area label="A peek at next week" hint="Shown at the bottom, marked subject to change." value={f.nextWeek} onChange={(v) => set("nextWeek", v)} rows={4} />
+      <Area label="Governance peek at next week" hint="For governance cohorts. Empty means the same." value={f.govNextWeek} onChange={(v) => set("govNextWeek", v)} rows={4} />
       <Area label="Facilitator guide" hint="Only facilitators see this." value={f.guide} onChange={(v) => set("guide", v)} rows={12} />
       <p className="mt-2 text-[12px] text-muted">Formatting: **bold**, - bullet lists, ### headings, [link text](https://…).</p>
       <div className="mt-4 flex items-center gap-3">
@@ -384,7 +390,7 @@ function AiCheck({ week, readings }: { week: number; readings: Reading[] }) {
   );
 }
 
-type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string; tracks: string[]; tag: string };
+type Draft = { title: string; url: string; section: string; time: string; note: string; partOf: string; tracks: string[]; tag: string; heading: string; insteadOf: string };
 
 function ReadingFields({ d, set, others }: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void; others: Reading[] }) {
   return (
@@ -409,7 +415,11 @@ function ReadingFields({ d, set, others }: { d: Draft; set: <K extends keyof Dra
         <span className="text-[13px] font-semibold">Tag</span>
         <input className="field mt-1" placeholder="e.g. Recommended" value={d.tag} onChange={(e) => set("tag", e.target.value)} />
       </label>
-      <label className="block sm:col-span-2">
+      <label className="block">
+        <span className="text-[13px] font-semibold">Heading</span>
+        <input className="field mt-1" placeholder="e.g. Inner misalignment" value={d.heading} onChange={(e) => set("heading", e.target.value)} />
+      </label>
+      <label className="block sm:col-span-3">
         <span className="text-[13px] font-semibold">Note</span>
         <input className="field mt-1" placeholder="Optional line under the link" value={d.note} onChange={(e) => set("note", e.target.value)} />
       </label>
@@ -446,6 +456,18 @@ function ReadingFields({ d, set, others }: { d: Draft; set: <K extends keyof Dra
           />
         </div>
       )}
+      {others.length > 0 && (
+        <div className="sm:col-span-3">
+          <Chips
+            label="Instead of"
+            size="sm"
+            options={["", ...others.map((r) => r.id)]}
+            value={d.insteadOf}
+            onChange={(v) => set("insteadOf", v)}
+            format={(id) => (id ? others.find((r) => r.id === id)?.title ?? "" : "Not a stand-in")}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -461,6 +483,8 @@ function ReadingRow({ reading, order, index, others }: { reading: Reading; order
     partOf: reading.partOf,
     tracks: reading.tracks,
     tag: reading.tag,
+    heading: reading.heading,
+    insteadOf: reading.insteadOf,
   });
   const { state, error, run } = useSave();
 

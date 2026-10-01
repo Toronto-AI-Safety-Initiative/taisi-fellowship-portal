@@ -8,6 +8,7 @@ import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
 import { MemoBox, MemoEditor } from "@/components/Memo";
 import NextMeeting from "@/components/NextMeeting";
+import { NextWeek, NextWeekLink } from "@/components/NextWeek";
 import NotesPanel from "@/components/NotesPanel";
 import Onboarding from "@/components/Onboarding";
 import PortalLayout from "@/components/PortalLayout";
@@ -42,6 +43,7 @@ import {
   type Week,
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
+import { opensOn, shortDate, torontoToday } from "@/lib/schedule";
 import { ATTENDANCE_FIELDS, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
@@ -79,8 +81,12 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const cohort = isFellow
     ? viewer.cohorts[0] ?? null
     : viewer.cohorts.find((c) => c.id === params.cohort) ?? viewer.cohorts[0] ?? null;
-  // Each track can have its own title and intro for a week.
-  const visible = live.weeks.map((w) => weekForTrack(w, cohort?.track ?? ""));
+  // Each track can have its own title and intro for a week. Fellows get a
+  // week from the day of their cohort's session before it.
+  const today = torontoToday();
+  const opens = (n: number) => (isFellow && cohort ? opensOn(cohort.meeting.first, n) : null);
+  const locked = (n: number) => (opens(n) ?? "") > today;
+  const visible = live.weeks.map((w) => weekForTrack(w, cohort?.track ?? "")).filter((w) => !locked(w.number));
   const available = visible.map((w) => w.number);
   const current = cohort?.currentWeek ?? null;
   const week = pickWeek(params.week, available, current);
@@ -102,7 +108,16 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p && { pin: p }) })}`;
   const tabs = WEEK_NUMBERS.map((n) => {
     const w = visible.find((x) => x.number === n);
-    return { number: n, title: w?.title ?? "", available: !!w, href: href(n) };
+    // Locked and unpublished weeks still show their topic.
+    const draft = content.weeks.find((x) => x.number === n);
+    const opening = locked(n) ? opens(n) : null;
+    return {
+      number: n,
+      title: w?.title ?? (draft ? weekForTrack(draft, cohort?.track ?? "").title : ""),
+      available: !!w,
+      href: href(n),
+      opens: opening ? shortDate(opening) : "",
+    };
   });
 
   // The feedback button's check is for the cohort's current session week.
@@ -236,6 +251,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         ) : isFellow ? (
           <>
             <WeekHeading week={weekInfo} />
+            {weekInfo.nextWeek.trim() && <NextWeekLink />}
             {visiting && (
               <Callout>
                 <span className="font-semibold">This week you&apos;re meeting with {cohortName(visiting)}</span>: {meetingTime(visiting)}
@@ -245,6 +261,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             <Goals week={weekInfo} />
             <MemoBox text={memo.text} author={memo.author} />
             <Readings key={week} readings={readings} logs={logs} editable />
+            {weekInfo.nextWeek.trim() && <NextWeek text={weekInfo.nextWeek} />}
           </>
         ) : (
           <FacilitatorWeek
@@ -390,6 +407,7 @@ async function FacilitatorWeek({
           <div className="mb-2 flex justify-end px-1 text-[13px] font-semibold">
             <PinLink {...pinFor("readings")} />
           </div>
+          {week.nextWeek.trim() && <NextWeekLink />}
           <Goals week={week} />
           {cohort && editable ? (
             <MemoEditor key={`${cohort.id}:${week.number}`} cohortId={cohort.id} week={week.number} initial={memo} />
@@ -397,6 +415,7 @@ async function FacilitatorWeek({
             <MemoBox text={memo} author="" />
           )}
           <Readings key={week.number} readings={readings} logs={logs} editable={editable} />
+          {week.nextWeek.trim() && <NextWeek text={week.nextWeek} />}
         </section>
       );
     }

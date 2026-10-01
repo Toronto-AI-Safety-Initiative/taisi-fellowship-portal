@@ -141,6 +141,7 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
     comments: "",
     poorTopic: "",
     grasped: "",
+    diveDeeper: "",
     includeName: false,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -173,6 +174,11 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
       <Text label="Improvement suggestions" value={f.suggestions} onChange={(v) => set("suggestions", v)} />
       <Text label="Which topic do you think you currently have a poor understanding of, if any?" value={f.poorTopic} onChange={(v) => set("poorTopic", v)} />
       <Text label="Which topic do you think you grasped well?" value={f.grasped} onChange={(v) => set("grasped", v)} />
+      <Text
+        label="Are there any concepts that were mentioned that you'd like to dive deeper into or understand better?"
+        value={f.diveDeeper}
+        onChange={(v) => set("diveDeeper", v)}
+      />
       <Text label="Additional comments" value={f.comments} onChange={(v) => set("comments", v)} />
       <Footer busy={busy} error={error} disabled={f.overall === null} />
     </form>

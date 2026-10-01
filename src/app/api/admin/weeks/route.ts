@@ -15,6 +15,8 @@ export const PUT = withViewer(
       [F.weeks.goals]: text(body.goals, 50000),
       [F.weeks.govTitle]: text(body.govTitle, 200).trim(),
       [F.weeks.govGoals]: text(body.govGoals, 50000),
+      [F.weeks.nextWeek]: text(body.nextWeek, 50000),
+      [F.weeks.govNextWeek]: text(body.govNextWeek, 50000),
       [F.weeks.guide]: text(body.guide, 100000),
     };
     const week = (await getContent()).weeks.find((w) => w.number === number);

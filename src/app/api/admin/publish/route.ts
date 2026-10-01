@@ -23,6 +23,8 @@ export const POST = withViewer(
         goals: week.goals,
         govTitle: week.govTitle,
         govGoals: week.govGoals,
+        nextWeek: week.nextWeek,
+        govNextWeek: week.govNextWeek,
         guide: week.guide,
         readings: content.readings.filter((r) => r.week === number),
       };

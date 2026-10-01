@@ -1,6 +1,8 @@
 import Link from "next/link";
 
-export type WeekTab = { number: number; title: string; available: boolean; href: string };
+// `opens` is when a locked week opens, like "Oct 3", if known. Locked weeks
+// show a lock and their topic.
+export type WeekTab = { number: number; title: string; available: boolean; href: string; opens?: string };
 
 // Weeks down the side on wide screens, across the top on phones.
 export default function WeekMenu({ weeks, selected, current }: { weeks: WeekTab[]; selected: number; current: number | null }) {
@@ -17,7 +19,17 @@ export default function WeekMenu({ weeks, selected, current }: { weeks: WeekTab[
                   <span className="rounded-full bg-amber-mist px-1.5 py-px text-[10.5px] font-semibold text-plum-deep">now</span>
                 )}
               </span>
-              <span className="block truncate text-[12.5px] font-normal">{w.available ? w.title || " " : "Coming soon"}</span>
+              {w.available ? (
+                <span className="block truncate text-[12.5px] font-normal">{w.title || " "}</span>
+              ) : (
+                <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-normal" title={w.opens ? `Opens ${w.opens}` : "Locked"}>
+                  <svg width="11" height="12" viewBox="0 0 11 12" role="img" aria-label="Locked" className="shrink-0">
+                    <rect x="1" y="5" width="9" height="6.5" rx="1.5" fill="currentColor" />
+                    <path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                  </svg>
+                  <span className="truncate">{w.title || w.opens}</span>
+                </span>
+              )}
             </>
           );
           const base = "block min-w-[128px] rounded-xl px-3 py-2 lg:min-w-0";

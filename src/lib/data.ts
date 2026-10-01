@@ -50,6 +50,9 @@ export type Week = {
   // The governance track's own title and intro, when it differs.
   govTitle: string;
   govGoals: string;
+  // A peek at next week, and the governance track's own.
+  nextWeek: string;
+  govNextWeek: string;
   prompts: string;
   guide: string;
   // What fellows and facilitators see: a copy of the week and its readings
@@ -57,13 +60,25 @@ export type Week = {
   live: LiveWeek | null;
   publishedAt: string;
 };
-export type LiveWeek = { title: string; goals: string; govTitle?: string; govGoals?: string; guide: string; readings: Reading[] };
+export type LiveWeek = {
+  title: string;
+  goals: string;
+  govTitle?: string;
+  govGoals?: string;
+  nextWeek?: string;
+  govNextWeek?: string;
+  guide: string;
+  readings: Reading[];
+};
 
 // A week as a track sees it: the governance track gets its own title and
 // intro where they're set. No track (an admin's view) gets the main ones.
-export function weekForTrack<W extends { title: string; goals: string; govTitle: string; govGoals: string }>(w: W, track: string): W {
+export function weekForTrack<W extends { title: string; goals: string; govTitle: string; govGoals: string; nextWeek: string; govNextWeek: string }>(
+  w: W,
+  track: string,
+): W {
   if (track !== GOVERNANCE_TRACK) return w;
-  return { ...w, title: w.govTitle || w.title, goals: w.govGoals || w.goals };
+  return { ...w, title: w.govTitle || w.title, goals: w.govGoals || w.goals, nextWeek: w.govNextWeek || w.nextWeek };
 }
 // `partOf` is the reading this one belongs to (e.g. one video in a series),
 // or "" for a reading of its own. `tracks` is which application tracks it's
@@ -80,6 +95,10 @@ export type Reading = {
   partOf: string;
   tracks: string[];
   tag: string;
+  // A small heading it sits under within its section, and the reading it
+  // can be read instead of (it's listed under that one).
+  heading: string;
+  insteadOf: string;
 };
 
 // Whether a reading is for a track. No track (e.g. an admin's view) shows all.
@@ -226,6 +245,8 @@ export const getContent = cache(async () => {
       goals: str(r.fields[F.weeks.goals]),
       govTitle: str(r.fields[F.weeks.govTitle]).trim(),
       govGoals: str(r.fields[F.weeks.govGoals]),
+      nextWeek: str(r.fields[F.weeks.nextWeek]),
+      govNextWeek: str(r.fields[F.weeks.govNextWeek]),
       prompts: str(r.fields[F.weeks.prompts]),
       guide: str(r.fields[F.weeks.guide]),
       live: parseLive(str(r.fields[F.weeks.live])),
@@ -245,6 +266,8 @@ export const getContent = cache(async () => {
         partOf: ids(r.fields[F.readings.partOf])[0] ?? "",
         tracks: (Array.isArray(r.fields[F.readings.tracks]) ? (r.fields[F.readings.tracks] as unknown[]) : []).map(choice).filter(Boolean),
         tag: str(r.fields[F.readings.tag]).trim(),
+        heading: str(r.fields[F.readings.heading]).trim(),
+        insteadOf: ids(r.fields[F.readings.insteadOf])[0] ?? "",
       },
       order: num(r.fields[F.readings.order]) ?? Number.MAX_SAFE_INTEGER,
     }))
@@ -289,11 +312,13 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
         goals: w.live.goals,
         govTitle: w.live.govTitle ?? "",
         govGoals: w.live.govGoals ?? "",
+        nextWeek: w.live.nextWeek ?? "",
+        govNextWeek: w.live.govNextWeek ?? "",
         guide: w.live.guide,
         draft: false,
       });
       // Copies published before readings had tracks count as every track.
-      readings.push(...w.live.readings.map((r) => ({ ...r, tracks: r.tracks ?? [], tag: r.tag ?? "", week: w.number })));
+      readings.push(...w.live.readings.map((r) => ({ ...r, tracks: r.tracks ?? [], tag: r.tag ?? "", heading: r.heading ?? "", insteadOf: r.insteadOf ?? "", week: w.number })));
     } else if (includeUnpublished) {
       weeks.push({ ...w, draft: true });
       readings.push(...content.readings.filter((r) => r.week === w.number));
@@ -527,6 +552,7 @@ export type SessionFeedback = {
   facilitatorWell: string;
   poorTopic: string;
   grasped: string;
+  diveDeeper: string;
 };
 export type FacilitatorReport = {
   id: string;
@@ -581,6 +607,7 @@ export async function getFeedback() {
         facilitatorWell: str(r.fields[f.facilitatorWell]),
         poorTopic: str(r.fields[f.poorTopic]),
         grasped: str(r.fields[f.grasped]),
+        diveDeeper: str(r.fields[f.diveDeeper]),
       })),
     ) satisfies SessionFeedback[],
     reports: newestFirst(

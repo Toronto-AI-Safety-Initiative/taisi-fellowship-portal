@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { NextWeek } from "@/components/NextWeek";
 import Markdown from "@/components/Markdown";
 import Readings from "@/components/Readings";
 import TaisiMark from "@/components/TaisiMark";
@@ -65,6 +66,7 @@ export default async function Curriculum({ params }: { params: Promise<{ track: 
             <div className="mt-5">
               <Readings readings={readings.filter((r) => r.week === w.number && forTrack(r, curriculum.track))} logs={[]} editable={false} />
             </div>
+            {w.nextWeek.trim() && <NextWeek text={w.nextWeek} />}
           </section>
         ))}
       </main>

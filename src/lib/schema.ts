@@ -99,6 +99,9 @@ export const F = {
     // Replace Title and Goals for governance cohorts; empty means the same.
     govTitle: "fld2rvuqdE9ysGPSV",
     govGoals: "fldhWnhxPU85YhHSm",
+    // A peek at next week, at the bottom of the page.
+    nextWeek: "fldo30ENSeFQVdXtr",
+    govNextWeek: "fld4kjj6ZTnb7qMNv",
   },
   readings: {
     title: "fldzmP5nk8RuHuI1w",
@@ -111,6 +114,10 @@ export const F = {
     partOf: "fldbH5Yk6KMZflSNC",
     tracks: "fldIMAjNTkUCPZEu5",
     tag: "fld4DrzXtKS9i0Hwc",
+    // A small heading within the section, and the reading this one can be
+    // read instead of.
+    heading: "fldSgIsr6BEmJSpcJ",
+    insteadOf: "fldyE9Nk6FJAeQgQl",
   },
   accounts: {
     email: "fldvMQXCpFxrrSoKY",
@@ -174,6 +181,7 @@ export const F = {
     facilitatorWell: "fldK3gPQ1MrAbWKXq",
     poorTopic: "fldH3xn9pYrFipfbf",
     grasped: "fldPIm8vspuGMwGMu",
+    diveDeeper: "fldzeOlxn8GMAxHbo",
   },
   facilitatorReport: {
     name: "fldl6kSATinAHAF4d",

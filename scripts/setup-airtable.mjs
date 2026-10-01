@@ -47,6 +47,8 @@ const TABLES = [
       rich("Goals", "Shown above the readings. Markdown."),
       text("Governance title", "Replaces Title for AI Governance and Safety cohorts. Empty means the same title."),
       rich("Governance goals", "Replaces Goals for AI Governance and Safety cohorts. Empty means the same text."),
+      rich("Next week", "A peek at next week, shown at the bottom of the page as subject to change."),
+      rich("Governance next week", "Replaces Next week for AI Governance and Safety cohorts. Empty means the same."),
       rich("Reflection prompts", "Optional prompts shown beside the reflections table. Markdown."),
       rich("Facilitator guide", "Only facilitators see this. Markdown."),
       long("Live", "The published version fellows and facilitators see, written by the admin view's Publish button. Don't edit by hand."),

@@ -42,6 +42,7 @@ export const POST = withViewer(async (viewer, body) => {
           [F.sessionFeedback.facilitatorWell]: text(body.facilitatorWell).trim(),
           [F.sessionFeedback.poorTopic]: text(body.poorTopic).trim(),
           [F.sessionFeedback.grasped]: text(body.grasped).trim(),
+          [F.sessionFeedback.diveDeeper]: text(body.diveDeeper).trim(),
           [F.sessionFeedback.food]: int(body.food, 1, 5),
           [F.sessionFeedback.workedWell]: text(body.workedWell).trim(),
           [F.sessionFeedback.notSoWell]: text(body.notSoWell).trim(),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Reading, ReadingLog } from "@/lib/data";
 import { send, useAutosave, type SaveState } from "@/lib/client";
 import Markdown from "./Markdown";
@@ -15,15 +15,18 @@ function Tag({ text }: { text: string }) {
 const SECTION_TAGS: Record<string, string> = { Core: "Required" };
 
 // The week's readings, grouped by section in the order set in the admin
-// view. Fellows can mark each one done, rate it, and log how long it took;
+// view, with small headings within a section where readings have one.
+// Readings that can be read instead of another are listed under it, open.
+// Fellows can mark each one done, rate it, and log how long it took;
 // facilitators see the list alone.
 export default function Readings({ readings, logs, editable }: { readings: Reading[]; logs: ReadingLog[]; editable: boolean }) {
   // Parts of a reading (like the videos in a series) are listed under it,
   // not on their own.
   const ids = new Set(readings.map((r) => r.id));
   const partsOf = (id: string) => readings.filter((r) => r.partOf === id);
+  const standInsFor = (id: string) => readings.filter((r) => r.insteadOf === id);
   const sections: { name: string; items: Reading[] }[] = [];
-  for (const r of readings.filter((x) => !x.partOf || !ids.has(x.partOf))) {
+  for (const r of readings.filter((x) => (!x.partOf || !ids.has(x.partOf)) && (!x.insteadOf || !ids.has(x.insteadOf)))) {
     const section = sections.find((s) => s.name === r.section);
     if (section) section.items.push(r);
     else sections.push({ name: r.section, items: [r] });
@@ -44,13 +47,19 @@ export default function Readings({ readings, logs, editable }: { readings: Readi
             {sectionTime(s.items, partsOf) && <span className="tracking-normal normal-case">· {sectionTime(s.items, partsOf)}</span>}
           </h3>
           <ul className="space-y-2">
-            {s.items.map((r) =>
-              partsOf(r.id).length ? (
-                <ReadingGroup key={r.id} reading={r} parts={partsOf(r.id)} logs={byReading} editable={editable} />
-              ) : (
-                <ReadingItem key={r.id} reading={r} log={byReading.get(r.id)} editable={editable} />
-              ),
-            )}
+            {s.items.map((r, i) => (
+              <Fragment key={r.id}>
+                {r.heading && r.heading !== s.items[i - 1]?.heading && (
+                  <li className={`text-[13px] font-semibold text-text-secondary ${i ? "pt-3" : ""}`}>{r.heading}</li>
+                )}
+                {partsOf(r.id).length ? (
+                  <ReadingGroup reading={r} parts={partsOf(r.id)} logs={byReading} editable={editable} />
+                ) : (
+                  <ReadingItem reading={r} log={byReading.get(r.id)} editable={editable} />
+                )}
+                {standInsFor(r.id).length > 0 && <StandIns items={standInsFor(r.id)} logs={byReading} editable={editable} />}
+              </Fragment>
+            ))}
           </ul>
         </section>
       ))}
@@ -83,6 +92,27 @@ function sectionTime(items: Reading[], partsOf: (id: string) => Reading[]) {
   const low = times.reduce((a, t) => a + t[0], 0);
   const high = times.reduce((a, t) => a + t[1], 0);
   return low === high ? duration(low) : `${duration(low)} to ${duration(high)}`;
+}
+
+// Readings that can be read instead of the one above them. Open to start
+// with, and not counted in the section's time.
+function StandIns({ items, logs, editable }: { items: Reading[]; logs: Map<string, ReadingLog>; editable: boolean }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <li className="sm:ml-5">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+        {items.length === 1 ? "Or look at this instead" : items.length === 2 ? "Or look at either of these instead" : "Or look at any one of these instead"}
+        <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
+          <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      </button>
+      <ul className={`mt-2 space-y-2 border-l-2 border-line pl-3 ${open ? "" : "hidden"}`}>
+        {items.map((r) => (
+          <ReadingItem key={r.id} reading={r} log={logs.get(r.id)} editable={editable} />
+        ))}
+      </ul>
+    </li>
+  );
 }
 
 // A reading made of parts: a tile for the whole, which opens to show a full

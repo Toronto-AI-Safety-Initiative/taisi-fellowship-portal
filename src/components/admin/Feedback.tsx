@@ -81,6 +81,7 @@ export default function AdminFeedback({
                   ["Suggestions", r.suggestions],
                   ["Topic understood poorly", r.poorTopic],
                   ["Topic grasped well", r.grasped],
+                  ["Concepts to dive deeper into", r.diveDeeper],
                   ["Anything else", r.comments],
                 ]}
               />
