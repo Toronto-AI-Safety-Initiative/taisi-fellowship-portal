@@ -319,9 +319,9 @@ function PeopleTable({
                 const move = p.role === "fellow" ? p.moves.find((m) => m.week === w) : undefined;
                 return (
                   <td key={w} className="py-2 text-center">
-                    {move && !status ? (
+                    {move && status !== "Attended different cohort" ? (
                       <span
-                        title={`Moved to ${move.label} for this week`}
+                        title={`Moved to ${move.label} for this week${status ? ` (${status} until marked present there)` : ""}`}
                         className="inline-flex h-6 w-6 items-center justify-center rounded border border-dashed border-accent text-[12px] font-semibold text-accent"
                       >
                         →

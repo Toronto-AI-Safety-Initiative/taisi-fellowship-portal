@@ -7,7 +7,7 @@ import type { AttendanceStatus } from "@/lib/schema";
 
 // `away` names the cohort a fellow was moved to for this week.
 type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string };
-// `planned` is a fellow moved here ahead of time who hasn't been marked as come.
+// `planned` is a visitor the host hasn't marked present yet.
 type Other = { id: string; name: string; home: string; planned?: boolean };
 
 // The Airtable choices, with shorter labels for the buttons.
@@ -60,7 +60,7 @@ export default function Attendance({
     const result = await send("POST", "/api/attendance", { cohort: cohortId, week, fellow: person.id });
     setBusy("");
     if (!result.ok) return setError(result.error);
-    setGuests((g) => [...g, person]);
+    setGuests((g) => [...g, { ...person, planned: true }]);
     setQuery("");
     router.refresh();
   }
@@ -135,7 +135,7 @@ export default function Attendance({
       <div className="mt-8">
         <h3 className="text-[15px] font-semibold">Visiting this week</h3>
         <p className="mt-1 text-[14px] text-text-secondary">
-          Fellows from another cohort at your session this week. Once marked as come, their own record shows they attended a different cohort.
+          Fellows from another cohort at your session this week. Once marked present, their own record shows they attended a different cohort.
         </p>
         {guests.length > 0 && (
           <ul className="card mt-3 px-4">
@@ -153,7 +153,7 @@ export default function Attendance({
                     onClick={() => toggleCame(g)}
                     className={`border px-2.5 py-1.5 text-[13px] font-semibold transition-colors ${!g.planned ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
                   >
-                    Came
+                    Present
                   </button>
                   <button type="button" className="text-[13px] font-semibold text-accent hover:underline" onClick={() => removeGuest(g)}>
                     Remove
