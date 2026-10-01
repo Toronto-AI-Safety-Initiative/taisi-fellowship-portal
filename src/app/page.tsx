@@ -119,13 +119,18 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p && { pin: p }) })}`;
   const tabs = WEEK_NUMBERS.map((n) => {
     const w = visible.find((x) => x.number === n);
-    // Locked and unpublished weeks still show their topic.
+    // Locked and unpublished weeks still show their topic to fellows.
+    // Facilitators see "Coming soon" on weeks not released yet, and can open
+    // them once there's something to prepare from.
     const draft = content.weeks.find((x) => x.number === n);
     const opening = locked(n) ? opens(n) : null;
+    const unreleased = !isFellow && !!w?.draft;
+    const hasContent = !!w && (!!w.goals.trim() || !!w.guide.trim() || live.readings.some((r) => r.week === n));
     return {
       number: n,
       title: w?.title ?? (draft ? weekForTrack(draft, cohort?.track ?? "").title : ""),
-      available: !!w,
+      available: !!w && (!unreleased || hasContent),
+      soon: unreleased,
       locked: !!opening,
       href: href(n),
       opens: opening ? shortDate(opening) : "",

@@ -2,7 +2,8 @@ import Link from "next/link";
 
 // `opens` is when a locked week opens, like "Oct 3", if known. Locked weeks
 // show a lock and their topic.
-export type WeekTab = { number: number; title: string; available: boolean; href: string; opens?: string; locked?: boolean };
+// `soon` marks a week facilitators can't see released yet: "Coming soon".
+export type WeekTab = { number: number; title: string; available: boolean; href: string; opens?: string; locked?: boolean; soon?: boolean };
 
 // Weeks down the side on wide screens, across the top on phones.
 export default function WeekMenu({ weeks, selected, current }: { weeks: WeekTab[]; selected: number; current: number | null }) {
@@ -19,7 +20,9 @@ export default function WeekMenu({ weeks, selected, current }: { weeks: WeekTab[
                   <span className="rounded-full bg-amber-mist px-1.5 py-px text-[10.5px] font-semibold text-plum-deep">now</span>
                 )}
               </span>
-              {w.available ? (
+              {w.soon ? (
+                <span className="block truncate text-[12.5px] font-normal">Coming soon</span>
+              ) : w.available ? (
                 <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-normal">
 
                   {w.locked && <Lock />}
