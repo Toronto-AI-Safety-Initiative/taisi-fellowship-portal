@@ -137,6 +137,15 @@ export const F = {
     rating: "fldkwrjKwYP6d7zcI",
     minutes: "fldP2qd7G8cawPxFi",
     done: "fldqRNzZScBWKRaSx",
+    // When it was first and last marked read, and last unmarked.
+    firstRead: "fldq1F8fCNP7kYAGT",
+    lastRead: "fldjj2Abx5jNwOVZL",
+    lastUnread: "fldFi1zr2VqEpEXLu",
+    // From the ⋯ menu: a flagged problem, and feedback on the reading.
+    problem: "fldQ8n8dhWFfaEjUI",
+    feedback: "fldOkFIO05HhzO2gz",
+    agree: "fldrLQ8dPxs1RmRTc",
+    understanding: "fldbkP0lxEJcQ78uz",
   },
   notes: {
     name: "fldPsH4qxxfv4Bdlk",

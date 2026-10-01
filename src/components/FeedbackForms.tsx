@@ -164,10 +164,10 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
       </label>
       <WeekSelect value={f.week} weeks={weeks} onChange={(v) => set("week", v)} />
       <Scale label="Overall session rating" max={10} value={f.overall} onChange={(v) => set("overall", v)} required />
-      <Scale label="Facilitation rating" max={10} value={f.facilitation} onChange={(v) => set("facilitation", v)} />
+      <Scale label="Facilitation rating" max={10} value={f.facilitation} onChange={(v) => set("facilitation", v)} required />
       <Text label="What could your facilitator have done better?" value={f.facilitatorBetter} onChange={(v) => set("facilitatorBetter", v)} />
       <Text label="Is there anything your facilitator did that worked really well?" value={f.facilitatorWell} onChange={(v) => set("facilitatorWell", v)} />
-      <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} />
+      <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} required />
       <Select label="Preparation time" options={FELLOW_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
       <Text label="What worked well" value={f.workedWell} onChange={(v) => set("workedWell", v)} />
       <Text label="What was done not so well?" value={f.notSoWell} onChange={(v) => set("notSoWell", v)} />
@@ -180,7 +180,7 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
         onChange={(v) => set("diveDeeper", v)}
       />
       <Text label="Additional comments" value={f.comments} onChange={(v) => set("comments", v)} />
-      <Footer busy={busy} error={error} disabled={f.overall === null} />
+      <Footer busy={busy} error={error} disabled={f.overall === null || f.facilitation === null || f.food === null} />
     </form>
   );
 }
@@ -234,7 +234,7 @@ function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProp
       )}
       <WeekSelect value={f.week} weeks={weeks} onChange={(v) => set("week", v)} />
       <Scale label="Overall session rating" max={10} value={f.overall} onChange={(v) => set("overall", v)} required />
-      <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} />
+      <Scale label="Food" max={5} value={f.food} onChange={(v) => set("food", v)} required />
       <Select label="Preparation time" options={FACILITATOR_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
       <Text label="Comments" value={f.comments} onChange={(v) => set("comments", v)} />
       <Text label="Activity guide" value={f.guide} onChange={(v) => set("guide", v)} />
@@ -242,7 +242,7 @@ function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProp
       <Text label="Which topic do you think you currently have a poor understanding of, if any?" value={f.poorTopic} onChange={(v) => set("poorTopic", v)} />
       <Text label="Which topic do you think you grasped well?" value={f.grasped} onChange={(v) => set("grasped", v)} />
       <Text label="Anything else you'd like to share?" value={f.anythingElse} onChange={(v) => set("anythingElse", v)} />
-      <Footer busy={busy} error={error} disabled={f.overall === null} />
+      <Footer busy={busy} error={error} disabled={f.overall === null || f.food === null} />
     </form>
   );
 }

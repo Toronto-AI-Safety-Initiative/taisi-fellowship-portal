@@ -29,6 +29,10 @@ export const POST = withViewer(async (viewer, body) => {
   if (kind === "session" && role === "fellow") {
     const overall = int(body.overall, 1, 10);
     if (overall === null) return fail(400, "Rate the session overall.");
+    const facilitation = int(body.facilitation, 1, 10);
+    const food = int(body.food, 1, 5);
+    if (facilitation === null) return fail(400, "Rate the facilitation.");
+    if (food === null) return fail(400, "Rate the food.");
     const prep = FELLOW_PREP_TIMES.includes(String(body.prepTime)) ? String(body.prepTime) : undefined;
     await create(
       T.sessionFeedback,
@@ -37,13 +41,13 @@ export const POST = withViewer(async (viewer, body) => {
           [F.sessionFeedback.date]: new Date().toISOString(),
           [F.sessionFeedback.week]: `Week ${week}`,
           [F.sessionFeedback.overall]: overall,
-          [F.sessionFeedback.facilitation]: int(body.facilitation, 1, 10),
+          [F.sessionFeedback.facilitation]: facilitation,
           [F.sessionFeedback.facilitatorBetter]: text(body.facilitatorBetter).trim(),
           [F.sessionFeedback.facilitatorWell]: text(body.facilitatorWell).trim(),
           [F.sessionFeedback.poorTopic]: text(body.poorTopic).trim(),
           [F.sessionFeedback.grasped]: text(body.grasped).trim(),
           [F.sessionFeedback.diveDeeper]: text(body.diveDeeper).trim(),
-          [F.sessionFeedback.food]: int(body.food, 1, 5),
+          [F.sessionFeedback.food]: food,
           [F.sessionFeedback.workedWell]: text(body.workedWell).trim(),
           [F.sessionFeedback.notSoWell]: text(body.notSoWell).trim(),
           [F.sessionFeedback.suggestions]: text(body.suggestions).trim(),
@@ -71,6 +75,8 @@ export const POST = withViewer(async (viewer, body) => {
     if (!cohort) return fail(400, "Pick a cohort.");
     const overall = int(body.overall, 1, 10);
     if (overall === null) return fail(400, "Rate the session overall.");
+    const food = int(body.food, 1, 5);
+    if (food === null) return fail(400, "Rate the food.");
     const prep = FACILITATOR_PREP_TIMES.includes(String(body.prepTime)) ? String(body.prepTime) : undefined;
     await create(
       T.facilitatorReport,
@@ -80,7 +86,7 @@ export const POST = withViewer(async (viewer, body) => {
           [F.facilitatorReport.cohort]: [cohort.id],
           [F.facilitatorReport.week]: `Week ${week}`,
           [F.facilitatorReport.overall]: overall,
-          [F.facilitatorReport.food]: int(body.food, 1, 5),
+          [F.facilitatorReport.food]: food,
           [F.facilitatorReport.comments]: text(body.comments).trim(),
           [F.facilitatorReport.guide]: text(body.guide).trim(),
           [F.facilitatorReport.support]: text(body.support).trim(),

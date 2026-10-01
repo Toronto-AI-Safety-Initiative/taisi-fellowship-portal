@@ -104,7 +104,17 @@ export type Reading = {
 // Whether a reading is for a track. No track (e.g. an admin's view) shows all.
 export const forTrack = (r: Reading, track: string) => !track || !r.tracks?.length || r.tracks.includes(track);
 
-export type ReadingLog = { readingId: string; rating: number | null; minutes: number | null; done: boolean };
+export type ReadingLog = {
+  readingId: string;
+  rating: number | null;
+  minutes: number | null;
+  done: boolean;
+  // From the ⋯ menu: a flagged problem, and feedback with two 1 to 5 scales.
+  problem: boolean;
+  feedback: string;
+  agree: number | null;
+  understanding: number | null;
+};
 // A fellow at another cohort's session for one week. Planned means an admin
 // moved them there ahead of time and the host hasn't marked them as come yet.
 export type Visit = { id: string; fellowId: string; cohortId: string; week: number; planned: boolean };
@@ -452,7 +462,7 @@ export async function getPeopleActivity() {
 // facilitator.
 export async function getReadingLogs(personId: string): Promise<ReadingLog[]> {
   const rows = await list(T.readingLogs, {
-    fields: [F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done],
+    fields: [F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done, F.readingLogs.problem, F.readingLogs.feedback, F.readingLogs.agree, F.readingLogs.understanding],
     filter: `LEFT({Key}, 18) = ${formulaString(`${personId}:`)}`,
     cache: "none",
   });
@@ -461,6 +471,10 @@ export async function getReadingLogs(personId: string): Promise<ReadingLog[]> {
     rating: num(r.fields[F.readingLogs.rating]),
     minutes: num(r.fields[F.readingLogs.minutes]),
     done: r.fields[F.readingLogs.done] === true,
+    problem: r.fields[F.readingLogs.problem] === true,
+    feedback: str(r.fields[F.readingLogs.feedback]),
+    agree: num(r.fields[F.readingLogs.agree]),
+    understanding: num(r.fields[F.readingLogs.understanding]),
   }));
 }
 
@@ -580,7 +594,7 @@ export async function getFeedback() {
     list(T.facilitatorReport, { fields: Object.values(F.facilitatorReport), cache: "none" }),
     list(T.anonymousFeedback, { fields: [F.anonymousFeedback.notes], cache: "none" }),
     list(T.readingLogs, {
-      fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done],
+      fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done, F.readingLogs.problem, F.readingLogs.feedback, F.readingLogs.agree, F.readingLogs.understanding],
       cache: "none",
     }),
   ]);
@@ -639,6 +653,10 @@ export async function getFeedback() {
       rating: num(r.fields[F.readingLogs.rating]),
       minutes: num(r.fields[F.readingLogs.minutes]),
       done: r.fields[F.readingLogs.done] === true,
+      problem: r.fields[F.readingLogs.problem] === true,
+      feedback: str(r.fields[F.readingLogs.feedback]),
+      agree: num(r.fields[F.readingLogs.agree]),
+      understanding: num(r.fields[F.readingLogs.understanding]),
     })) satisfies ReadingLogRow[],
   };
 }

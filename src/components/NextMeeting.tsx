@@ -61,8 +61,19 @@ function describe(meeting: Meeting) {
 }
 
 // The next session, then where: the room or building, and the street
-// address, which links to a map.
-export default function NextMeeting({ meeting, location, address = "" }: { meeting: Meeting; location: string; address?: string }) {
+// address, which links to a map. `oneTime` names the cohort a fellow is
+// joining for this week only.
+export default function NextMeeting({
+  meeting,
+  location,
+  address = "",
+  oneTime = "",
+}: {
+  meeting: Meeting;
+  location: string;
+  address?: string;
+  oneTime?: string;
+}) {
   const [info, setInfo] = useState<ReturnType<typeof describe>>(null);
   useEffect(() => {
     const tick = () => setInfo(describe(meeting));
@@ -76,6 +87,9 @@ export default function NextMeeting({ meeting, location, address = "" }: { meeti
     <span className="flex items-center gap-2 text-[13px] text-text-secondary">
       {info && <span className={`h-2 w-2 rounded-full ${info.live ? "bg-live shadow-[0_0_0_3px_rgba(46,158,91,0.18)]" : "bg-black/20"}`} aria-hidden />}
       <span>
+        {oneTime && (
+          <span className="mr-1.5 rounded-full bg-accent/10 px-2 text-[11.5px] leading-[18px] font-semibold text-accent">This week only: {oneTime}</span>
+        )}
         {info?.text}
         {place && (
           <>

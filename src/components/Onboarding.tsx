@@ -130,7 +130,7 @@ export default function Onboarding({
   );
 }
 
-function Todo({ done, title, detail, children }: { done: boolean; title: string; detail?: string; children?: React.ReactNode }) {
+export function Todo({ done, title, detail, children }: { done: boolean; title: string; detail?: string; children?: React.ReactNode }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-start gap-3">

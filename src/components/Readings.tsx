@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { Reading, ReadingLog } from "@/lib/data";
 import { send, useAutosave, type SaveState } from "@/lib/client";
 import Markdown from "./Markdown";
+import Sheet from "./Sheet";
 
 // A reading's own tag, set per reading in the admin view.
 function Tag({ text }: { text: string }) {
@@ -249,16 +250,32 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
             )}
             {draft.done ? "Read" : "Mark read"}
           </button>
-          <TimeMenu minutes={draft.minutes} onChange={(minutes) => setDraft((d) => ({ ...d, minutes }))} title={reading.title} />
+          <ReadingMenu reading={reading} log={log} minutes={draft.minutes} onChange={(minutes) => setDraft((d) => ({ ...d, minutes }))} />
         </div>
       )}
     </li>
   );
 }
 
-// The ⋯ menu: log (or clear) how long the reading took.
-function TimeMenu({ minutes, onChange, title }: { minutes: number | null; onChange: (m: number | null) => void; title: string }) {
+// The ⋯ menu: log (or clear) how long the reading took, give feedback on the
+// reading, or flag a problem with it.
+function ReadingMenu({ reading, log, minutes, onChange }: { reading: Reading; log?: ReadingLog; minutes: number | null; onChange: (m: number | null) => void }) {
+  const title = reading.title;
   const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState(log?.problem ?? false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [menuError, setMenuError] = useState("");
+
+  async function toggleProblem() {
+    const next = !problem;
+    setProblem(next);
+    setMenuError("");
+    const result = await send("PATCH", "/api/logs", { reading: reading.id, problem: next });
+    if (!result.ok) {
+      setProblem(!next);
+      setMenuError(result.error);
+    }
+  }
   const [value, setValue] = useState(minutes === null ? "" : String(minutes));
   const ref = useRef<HTMLDivElement>(null);
 
@@ -330,9 +347,123 @@ function TimeMenu({ minutes, onChange, title }: { minutes: number | null; onChan
               </button>
             )}
           </div>
+          <div className="mt-3 space-y-1 border-t border-line pt-2.5">
+            <button
+              type="button"
+              className="block w-full py-1 text-left text-[13px] font-semibold text-text-secondary hover:text-accent"
+              onClick={() => {
+                setOpen(false);
+                setFeedbackOpen(true);
+              }}
+            >
+              Give feedback on this reading
+            </button>
+            <button
+              type="button"
+              aria-pressed={problem}
+              onClick={toggleProblem}
+              className={`flex w-full items-center justify-between gap-2 py-1 text-left text-[13px] font-semibold ${problem ? "text-danger" : "text-text-secondary hover:text-accent"}`}
+            >
+              Report a problem with this reading
+              <span
+                aria-hidden
+                className={`flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${problem ? "justify-end bg-danger" : "justify-start bg-black/15"}`}
+              >
+                <span className="h-3 w-3 rounded-full bg-white" />
+              </span>
+            </button>
+            {menuError && <p className="text-[12px] text-danger">{menuError}</p>}
+          </div>
         </form>
       )}
+      <Sheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} title="Feedback on this reading" subtitle={title}>
+        {feedbackOpen && <ReadingFeedback reading={reading} log={log} onDone={() => setFeedbackOpen(false)} />}
+      </Sheet>
     </div>
+  );
+}
+
+// Feedback on one reading, saved on the person's log for it.
+function ReadingFeedback({ reading, log, onDone }: { reading: Reading; log?: ReadingLog; onDone: () => void }) {
+  const [text, setText] = useState(log?.feedback ?? "");
+  const [agree, setAgree] = useState<number | null>(log?.agree ?? null);
+  const [understanding, setUnderstanding] = useState<number | null>(log?.understanding ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  if (sent)
+    return (
+      <div>
+        <p className="text-[15px]">Thanks, that&apos;s been saved.</p>
+        <button type="button" className="btn btn-secondary mt-5" onClick={onDone}>
+          Close
+        </button>
+      </div>
+    );
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError("");
+        const result = await send("PATCH", "/api/logs", { reading: reading.id, feedback: text, agree, understanding });
+        setBusy(false);
+        if (result.ok) setSent(true);
+        else setError(result.error);
+      }}
+    >
+      <label className="block">
+        <span className="text-sm font-semibold">Feedback on this reading</span>
+        <textarea className="field mt-1.5" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <OneToFive
+        label="How much do you agree or disagree with the claims made in the reading?"
+        low="Strongly disagree"
+        high="Strongly agree"
+        value={agree}
+        onChange={setAgree}
+      />
+      <OneToFive label="How much do you think this improved your understanding?" low="Not at all" high="A lot" value={understanding} onChange={setUnderstanding} />
+      <div>
+        {error && (
+          <p className="mb-3 text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={busy || (!text.trim() && agree === null && understanding === null)}>
+          {busy ? "Saving…" : "Send"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function OneToFive({ label, low, high, value, onChange }: { label: string; low: string; high: string; value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-semibold">
+        {label}
+        <span className="ml-1.5 font-normal text-muted">optional</span>
+      </legend>
+      <div className="mt-1.5 flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={value === n}
+            onClick={() => onChange(value === n ? null : n)}
+            className={`h-9 w-9 border text-[14px] font-semibold tabular-nums ${value === n ? "border-accent bg-accent text-white" : "border-line text-text-secondary hover:border-accent hover:text-accent"}`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex w-[196px] justify-between text-[11.5px] text-muted">
+        <span>{low}</span>
+        <span>{high}</span>
+      </div>
+    </fieldset>
   );
 }
 

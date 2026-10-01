@@ -17,3 +17,12 @@ export function opensOn(firstMeeting: string, week: number): string | null {
 
 // "Oct 3"
 export const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
+
+// The week of a cohort's most recent session (or week 1 before the first),
+// for defaulting the session feedback form. Null without a first meeting.
+export function sessionWeek(firstMeeting: string, today: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstMeeting)) return null;
+  if (today < firstMeeting) return 1;
+  const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${firstMeeting}T12:00:00Z`)) / 864e5);
+  return Math.min(6, Math.floor(days / 7) + 1);
+}

@@ -10,7 +10,7 @@ import { MemoBox, MemoEditor } from "@/components/Memo";
 import NextMeeting from "@/components/NextMeeting";
 import { NextWeek, NextWeekLink } from "@/components/NextWeek";
 import NotesPanel from "@/components/NotesPanel";
-import Onboarding from "@/components/Onboarding";
+import Onboarding, { Todo } from "@/components/Onboarding";
 import PortalLayout from "@/components/PortalLayout";
 import Readings from "@/components/Readings";
 import PreviewFrame from "@/components/PreviewFrame";
@@ -43,7 +43,7 @@ import {
   type Week,
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
-import { opensOn, shortDate, torontoToday } from "@/lib/schedule";
+import { opensOn, sessionWeek, shortDate, torontoToday } from "@/lib/schedule";
 import { ATTENDANCE_FIELDS, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
@@ -83,10 +83,21 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     : viewer.cohorts.find((c) => c.id === params.cohort) ?? viewer.cohorts[0] ?? null;
   // Each track can have its own title and intro for a week. Fellows get a
   // week from the day of their cohort's session before it.
+  // A fellow moved to another cohort for a week gets it on whichever
+  // schedule opens it first. Previews can open locked weeks, still marked.
   const today = torontoToday();
-  const opens = (n: number) => (isFellow && cohort ? opensOn(cohort.meeting.first, n) : null);
+  const hostFor = (n: number) => {
+    const v = isFellow ? visits.find((x) => x.fellowId === viewer.person.id && x.week === n) : undefined;
+    return v ? roster.cohorts.find((c) => c.id === v.cohortId) : undefined;
+  };
+  const opens = (n: number) => {
+    if (!isFellow || !cohort) return null;
+    const dates = [opensOn(cohort.meeting.first, n), hostFor(n) ? opensOn(hostFor(n)!.meeting.first, n) : null];
+    if (dates.includes(null)) return null;
+    return (dates as string[]).sort()[0];
+  };
   const locked = (n: number) => (opens(n) ?? "") > today;
-  const visible = live.weeks.map((w) => weekForTrack(w, cohort?.track ?? "")).filter((w) => !locked(w.number));
+  const visible = live.weeks.map((w) => weekForTrack(w, cohort?.track ?? "")).filter((w) => viewer.preview || !locked(w.number));
   const available = visible.map((w) => w.number);
   const current = cohort?.currentWeek ?? null;
   const week = pickWeek(params.week, available, current);
@@ -115,6 +126,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       number: n,
       title: w?.title ?? (draft ? weekForTrack(draft, cohort?.track ?? "").title : ""),
       available: !!w,
+      locked: !!opening,
       href: href(n),
       opens: opening ? shortDate(opening) : "",
     };
@@ -122,7 +134,18 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
 
   // The feedback button's check is for the cohort's current session week.
   const sessionWeeks = Object.keys(ATTENDANCE_FIELDS).map(Number);
-  const feedbackWeek = current !== null && sessionWeeks.includes(current) ? current : sessionWeeks.includes(week) ? week : 1;
+  // The week of the most recent session (with the cohort a fellow is visiting
+  // that week, if any), else the cohort's current week.
+  const lastSession = cohort ? sessionWeek(cohort.meeting.first, today) : null;
+  const sessionNow = lastSession !== null ? sessionWeek((hostFor(lastSession) ?? cohort!).meeting.first, today) : null;
+  const feedbackWeek =
+    sessionNow !== null && sessionWeeks.includes(sessionNow)
+      ? sessionNow
+      : current !== null && sessionWeeks.includes(current)
+        ? current
+        : sessionWeeks.includes(week)
+          ? week
+          : 1;
   const sent = isFellow
     ? (viewer.person as Fellow).feedbackWeeks.includes(feedbackWeek)
     : cohort && !isAdmin
@@ -142,7 +165,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   // the top bar shows its next meeting while that's their current week.
   const visitFor = (w: number | null) => (isFellow ? visits.find((v) => v.fellowId === viewer.person.id && v.week === w) : undefined);
   const hostOf = (v: Visit | undefined) => (v ? roster.cohorts.find((c) => c.id === v.cohortId) : undefined);
-  const meetingWith = hostOf(visitFor(current)) ?? cohort;
+  const visitingNow = hostOf(visitFor(current));
+  const meetingWith = visitingNow ?? cohort;
   const visiting = hostOf(visitFor(week));
 
   const owner = viewer.preview || isAdmin ? cohort?.facilitatorNames[0] ?? "" : viewer.person.name;
@@ -167,7 +191,14 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
               : "Facilitator"
         }
       >
-        {meetingWith && <NextMeeting meeting={meetingWith.meeting} location={meetingWith.location} address={meetingWith.address} />}
+        {meetingWith && (
+          <NextMeeting
+            meeting={meetingWith.meeting}
+            location={meetingWith.location}
+            address={meetingWith.address}
+            oneTime={visitingNow ? cohortName(visitingNow) : ""}
+          />
+        )}
         {viewer.preview && (
           <a href="/preview/exit" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             Exit preview
@@ -234,7 +265,16 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         weeks={<WeekMenu weeks={tabs} selected={week} current={current} />}
         notes={isAdmin ? undefined : <NotesPanel key={week} week={week} initial={note.notes} />}
       >
-        {isFellow && (
+        {/* From week 2 on, the one thing to do is the session feedback. */}
+        {isFellow && week >= 2 && ATTENDANCE_FIELDS[week] && weekInfo && (
+          <section className="card mb-5 px-5 py-4">
+            <ul>
+              <Todo done={(viewer.person as Fellow).feedbackWeeks.includes(week)} title="Fill out the session feedback at the end of your session" />
+            </ul>
+          </section>
+        )}
+        {/* The "Get started" checklist belongs to the first weeks. */}
+        {isFellow && week <= 1 && (
           <Onboarding
             confirmed={(viewer.person as Fellow).confirmed || !!confirmation}
             initial={confirmation?.answers ?? { name: viewer.person!.name, email: viewer.account.email }}
