@@ -103,7 +103,9 @@ export const DELETE = withViewer(
     if (!t) return fail(400, "Pick a visitor to remove.");
     const rows = (await getVisits()).filter((v) => v.cohortId === t.cohort.id && v.week === t.week && v.fellowId === t.fellow.id);
     await remove(T.visits, rows.map((v) => v.id));
-    if (t.fellow.attendance[t.week] === VISITED) {
+    // An admin undoing a move also clears the "Absent with warning" it set.
+    const status = t.fellow.attendance[t.week];
+    if (status === VISITED || (status === WARNED && viewer.account.role === "admin" && rows.some((v) => v.planned))) {
       await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: null } }]);
     }
     expire("visits", "roster");

@@ -9,6 +9,8 @@ import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
 import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
+import Sessions from "@/components/admin/Sessions";
+import { torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
 import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
@@ -18,6 +20,7 @@ export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
 const TABS = [
   ["people", "People"],
+  ["sessions", "Sessions"],
   ["plan", "Make cohorts"],
   ["feedback", "Feedback"],
   ["content", "Readings and guides"],
@@ -98,6 +101,24 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         ]}
       />
     );
+  } else if (tab === "sessions") {
+    const visits = await getVisits();
+    body = (
+      <Sessions
+        today={torontoToday()}
+        cohorts={roster.cohorts.map((c) => ({
+          id: c.id,
+          label: c.label,
+          facilitators: c.facilitatorNames.join(", "),
+          time: c.meeting.start && c.meeting.end ? `${c.meeting.start} to ${c.meeting.end}` : c.meeting.start,
+          first: c.meeting.first,
+        }))}
+        fellows={roster.fellows
+          .filter((f) => !f.status && roster.cohorts.some((c) => c.id === f.cohortIds[0]))
+          .map((f) => ({ id: f.id, name: f.name, home: f.cohortIds[0], attendance: f.attendance }))}
+        visits={visits.map((v) => ({ fellowId: v.fellowId, cohortId: v.cohortId, week: v.week, planned: v.planned }))}
+      />
+    );
   } else if (tab === "feedback") {
     const [feedback, content] = await Promise.all([getFeedback(), getContent()]);
     body = (
@@ -160,8 +181,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     );
   }
 
-  // Make cohorts uses the whole width of the window.
-  const width = tab === "plan" ? "max-w-[1800px]" : "max-w-[1200px]";
+  // Make cohorts and Sessions use the whole width of the window.
+  const width = tab === "plan" || tab === "sessions" ? "max-w-[1800px]" : "max-w-[1200px]";
 
   return (
     <>

@@ -40,7 +40,7 @@ type Filter = (typeof FILTERS)[number];
 const FILTER_LABEL: Record<Filter, string> = { noAccount: "No account yet", notConfirmed: "Not confirmed yet" };
 const WEEKS = Object.keys(ATTENDANCE_FIELDS).map(Number);
 
-const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
+export const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
   "Fully present": { short: "P", style: "bg-accent text-white" },
   "Left early": { short: "L", style: "bg-amber-mist text-plum-deep" },
   "Absent with warning": { short: "A", style: "bg-black/[0.08] text-text" },

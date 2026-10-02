@@ -15,6 +15,13 @@ export function opensOn(firstMeeting: string, week: number): string | null {
   return new Date(Date.parse(`${firstMeeting}T12:00:00Z`) + 7 * (week - 2) * 864e5).toISOString().slice(0, 10);
 }
 
+// The date of a cohort's session for a week, counted weekly from its first
+// meeting. Null without a first meeting.
+export function sessionDate(firstMeeting: string, week: number): string | null {
+  if (week < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(firstMeeting)) return null;
+  return new Date(Date.parse(`${firstMeeting}T12:00:00Z`) + 7 * (week - 1) * 864e5).toISOString().slice(0, 10);
+}
+
 // "Oct 3"
 export const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
 
