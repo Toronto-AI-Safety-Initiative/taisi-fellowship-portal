@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 
 // A modal built on <dialog>, which brings focus trapping and Escape for free.
 // With `guard` set (a form with unsaved answers), closing it first asks
-// whether to go back to the form or close and start over.
+// whether to go back to the form or close and start over. With `panel` set
+// it opens beside the page instead of over it, so the page stays usable.
 export default function Sheet({
   open,
   onClose,
   title,
   subtitle,
   guard = false,
+  panel = false,
   children,
 }: {
   open: boolean;
@@ -18,6 +20,7 @@ export default function Sheet({
   title: string;
   subtitle?: string;
   guard?: boolean;
+  panel?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -35,14 +38,21 @@ export default function Sheet({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      if (panel) dialog.show();
+      else dialog.showModal();
+    }
     if (!open && dialog.open) dialog.close();
-  }, [open]);
+  }, [open, panel]);
 
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={panel ? "sheet sheet-panel" : "sheet"}
+      onKeyDown={(e) => {
+        // A panel isn't modal, so Escape doesn't close it on its own.
+        if (panel && e.key === "Escape") requestClose();
+      }}
       onClose={(e) => {
         // Not the confirm prompt inside closing.
         if (e.target === ref.current) onClose();
@@ -54,7 +64,8 @@ export default function Sheet({
         setAsking(true);
       }}
       onClick={(e) => {
-        if (e.target === ref.current) requestClose();
+        // A click on the backdrop. A panel has none.
+        if (e.target === ref.current && !panel) requestClose();
       }}
     >
       <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-1">

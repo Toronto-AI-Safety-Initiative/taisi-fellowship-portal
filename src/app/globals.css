@@ -277,6 +277,17 @@ dialog.sheet {
   overflow-y: auto;
   box-shadow: 0 24px 60px rgba(27, 6, 48, 0.28);
 }
+/* Beside the page rather than over it (see Sheet's `panel`). */
+dialog.sheet.sheet-panel {
+  position: fixed;
+  inset: 12px 12px auto auto;
+  z-index: 50;
+  margin: 0;
+  width: min(460px, calc(100vw - 24px));
+  height: calc(100dvh - 24px);
+  max-height: none;
+  box-shadow: 0 18px 48px rgba(27, 6, 48, 0.24);
+}
 dialog.sheet::backdrop {
   background: rgba(27, 6, 48, 0.55);
 }

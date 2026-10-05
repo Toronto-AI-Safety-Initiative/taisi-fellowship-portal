@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Chips from "@/components/Chips";
+import Sheet from "@/components/Sheet";
 import { MARK } from "@/components/admin/People";
 import { send } from "@/lib/client";
 import { sessionDate } from "@/lib/schedule";
@@ -18,7 +20,8 @@ const dayDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateStri
 
 // Who is coming to each upcoming session, week by week. Dragging a fellow to
 // another cohort in the same week moves them there for that week only;
-// dragging them back to their own cohort undoes it.
+// dragging them back to their own cohort undoes it. Tapping a fellow does the
+// same from a list, for phones. Small screens show one week at a time.
 export default function Sessions({ cohorts, fellows, visits, today }: { cohorts: SessionCohort[]; fellows: SessionFellow[]; visits: SessionVisit[]; today: string }) {
   const router = useRouter();
   // Moves made here, shown straight away: "week:fellow" to the cohort they're in.
@@ -26,6 +29,8 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
   const [dragging, setDragging] = useState<{ fellow: string; week: number } | null>(null);
   const [over, setOver] = useState("");
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState<{ fellow: SessionFellow; week: number } | null>(null);
+  const [shownWeek, setShownWeek] = useState<number | "">("");
   useEffect(() => setMoved({}), [visits]);
 
   const label = (id: string) => cohorts.find((c) => c.id === id)?.label ?? "another cohort";
@@ -60,15 +65,25 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
   }
 
   if (!weeks.length) return <p className="text-[14px] text-muted">No upcoming sessions.</p>;
+  const current = shownWeek === "" ? weeks[0].week : shownWeek;
+  // Where a fellow can go in a week: any session still to come, or back to
+  // their own cohort.
+  const choices = (f: SessionFellow, week: number) =>
+    (weeks.find((w) => w.week === week)?.sessions ?? []).filter((s) => !s.past || s.id === f.home);
 
   return (
     <div>
-      <p className="text-[14px] text-text-secondary">Drag a fellow to another cohort to move them there for that week. Drag them back to undo.</p>
+      <p className="text-[14px] text-text-secondary">
+        Drag or tap a fellow to move them to another cohort for that week. Move them back to their own cohort to undo.
+      </p>
+      <div className="mt-4 lg:hidden">
+        <Chips size="sm" options={weeks.map((w) => w.week)} value={current} onChange={setShownWeek} format={(w) => `Week ${w}`} />
+      </div>
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
       {weeks.map(({ week, sessions }) => (
-        <section key={week} className="mt-8 first:mt-6">
-          <p className="text-[16px] font-semibold">Week {week}</p>
-          <div className="mt-2 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <section key={week} className={`mt-6 lg:mt-8 ${week === current ? "" : "hidden lg:block"}`}>
+          <p className="hidden text-[16px] font-semibold lg:block">Week {week}</p>
+          <div className="grid items-start gap-3 sm:grid-cols-2 lg:mt-2 lg:grid-cols-3 2xl:grid-cols-6">
             {sessions.map((s) => {
               const here = fellows.filter((f) => at(f, week) === s.id).sort((a, b) => Number(a.home !== s.id) - Number(b.home !== s.id) || a.name.localeCompare(b.name));
               const away = fellows.filter((f) => f.home === s.id && at(f, week) !== s.id).sort((a, b) => a.name.localeCompare(b.name));
@@ -123,8 +138,9 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
                             setDragging(null);
                             setOver("");
                           }}
+                          onClick={() => !fixed && setPicked({ fellow: f, week })}
                           title={visiting ? `From ${label(f.home)}, this week only` : status || undefined}
-                          className={`flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1 text-[13.5px] ${
+                          className={`flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 text-[14px] lg:py-1 lg:text-[13.5px] ${
                             visiting ? "border-dashed border-accent text-accent" : "border-line bg-card"
                           } ${fixed ? "" : "cursor-grab active:cursor-grabbing"}`}
                         >
@@ -159,6 +175,24 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
           </div>
         </section>
       ))}
+
+      <Sheet open={!!picked} onClose={() => setPicked(null)} title={picked ? picked.fellow.name : ""} subtitle={picked ? `Week ${picked.week}, from ${label(picked.fellow.home)}` : ""}>
+        {picked && (
+          <Chips
+            label="Cohort"
+            options={choices(picked.fellow, picked.week).map((s) => s.id)}
+            value={at(picked.fellow, picked.week)}
+            onChange={(id) => {
+              setPicked(null);
+              void move(picked.fellow, picked.week, id);
+            }}
+            format={(id) => {
+              const s = choices(picked.fellow, picked.week).find((x) => x.id === id)!;
+              return `${s.label} (${dayDate(s.date)}${s.time ? `, ${s.time}` : ""})${id === picked.fellow.home ? ", own cohort" : ""}`;
+            }}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }

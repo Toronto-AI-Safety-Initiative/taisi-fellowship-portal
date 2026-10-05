@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { send } from "@/lib/client";
 import { FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES } from "@/lib/schema";
 import Chips from "./Chips";
@@ -81,24 +81,51 @@ export default function FeedbackButtons({
         </>
       )}
 
-      <Sheet open={open === "session"} onClose={close} title="Session feedback">
+      <Sheet panel open={open === "session"} onClose={close} title="Session feedback">
         <SessionForm cohortId={cohortId} week={week} weeks={weeks} onDone={close} onSent={onSent} />
       </Sheet>
       <Sheet
+        panel
         open={open === "anonymous"}
         onClose={close}
         title="Anonymous feedback"
       >
         <AnonymousForm onDone={close} />
       </Sheet>
-      <Sheet open={open === "report"} onClose={close} title="Session report">
+      <Sheet panel open={open === "report"} onClose={close} title="Session report">
         <ReportForm cohortId={cohortId} cohorts={cohorts} week={week} weeks={weeks} onDone={close} onSent={onSent} />
       </Sheet>
     </>
   );
 }
 
-function useSubmit(onDone: () => void, onSent?: () => void) {
+// Answers so far, kept in this browser until they're sent, so closing the
+// form or reloading the page doesn't lose them.
+function useDraft<T>(key: string, initial: T) {
+  const storageKey = `portal:draft:${key}`;
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) return typeof initial === "object" ? { ...initial, ...JSON.parse(saved) } : JSON.parse(saved);
+    } catch {}
+    return initial;
+  });
+  const changed = JSON.stringify(value) !== JSON.stringify(initial);
+  useEffect(() => {
+    try {
+      if (changed) localStorage.setItem(storageKey, JSON.stringify(value));
+      else localStorage.removeItem(storageKey);
+    } catch {}
+  }, [storageKey, value, changed]);
+  const clear = () => {
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {}
+  };
+  return [value, setValue, clear] as const;
+}
+
+function useSubmit(onDone: () => void, onSent?: () => void, onOk?: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -108,6 +135,7 @@ function useSubmit(onDone: () => void, onSent?: () => void) {
     const result = await send("POST", "/api/feedback", body);
     setBusy(false);
     if (result.ok) {
+      onOk?.();
       setDone(true);
       onSent?.();
     } else setError(result.error);
@@ -126,8 +154,7 @@ function useSubmit(onDone: () => void, onSent?: () => void) {
 type FormProps = { cohortId: string | null; week: number; weeks: number[]; onDone: () => void; onSent: () => void };
 
 function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
-  const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent);
-  const [f, setF] = useState({
+  const [f, setF, clear] = useDraft(`session:${cohortId}:${week}`, {
     week,
     overall: null as number | null,
     facilitation: null as number | null,
@@ -144,6 +171,7 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
     diveDeeper: "",
     includeName: false,
   });
+  const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent, clear);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   if (done) return thanks;
 
@@ -186,8 +214,8 @@ function SessionForm({ cohortId, week, weeks, onDone, onSent }: FormProps) {
 }
 
 function AnonymousForm({ onDone }: { onDone: () => void }) {
-  const { busy, error, done, submit, thanks } = useSubmit(onDone);
-  const [message, setMessage] = useState("");
+  const [message, setMessage, clear] = useDraft("anonymous", "");
+  const { busy, error, done, submit, thanks } = useSubmit(onDone, undefined, clear);
   if (done) return thanks;
   return (
     <form
@@ -204,8 +232,7 @@ function AnonymousForm({ onDone }: { onDone: () => void }) {
 }
 
 function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProps & { cohorts: { id: string; label: string }[] }) {
-  const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent);
-  const [f, setF] = useState({
+  const [f, setF, clear] = useDraft(`report:${cohortId}:${week}`, {
     cohort: cohortId ?? "",
     week,
     overall: null as number | null,
@@ -218,6 +245,7 @@ function ReportForm({ cohortId, cohorts, week, weeks, onDone, onSent }: FormProp
     poorTopic: "",
     grasped: "",
   });
+  const { busy, error, done, submit, thanks } = useSubmit(onDone, onSent, clear);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   if (done) return thanks;
 
