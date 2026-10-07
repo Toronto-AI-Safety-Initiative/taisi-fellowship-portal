@@ -131,7 +131,7 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
         />
       </div>
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
-      <div className="mt-5 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className="mt-5 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.sessions.map((s) => {
           const week = shown.week;
           const here = fellows.filter((f) => at(f, week) === s.id).sort((a, b) => Number(a.home !== s.id) - Number(b.home !== s.id) || a.name.localeCompare(b.name));

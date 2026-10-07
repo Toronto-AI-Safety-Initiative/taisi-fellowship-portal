@@ -218,8 +218,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     );
   }
 
-  // Make cohorts and Sessions use the whole width of the window.
-  const width = tab === "plan" || tab === "sessions" ? "max-w-[1800px]" : "max-w-[1200px]";
+  // Make cohorts uses the whole width of the window.
+  const width = tab === "plan" ? "max-w-[1800px]" : "max-w-[1200px]";
 
   return (
     <>
