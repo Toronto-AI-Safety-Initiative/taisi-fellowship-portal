@@ -15,6 +15,11 @@ const REPLY_TO = process.env.EMAIL_REPLY_TO || "";
 const NOREPLY_FROM = process.env.EMAIL_NOREPLY_FROM || "TAISI Fellowship <no-reply@taisi.ca>";
 const FALLBACK_FROM = process.env.EMAIL_FALLBACK_FROM || "TAISI Fellowship <admin@taisi.ca>";
 
+// Real email only goes out from Vercel (or with EMAIL_LIVE=1). Anywhere else,
+// like a local test server that happens to have the SMTP login in its
+// environment, emails are printed to the log instead.
+const LIVE = process.env.VERCEL === "1" || process.env.EMAIL_LIVE === "1";
+
 // Thrown when a live site has no email set up, so the person is told the
 // link wasn't sent rather than told to check their inbox.
 export class EmailNotConfigured extends Error {}
@@ -50,9 +55,9 @@ export async function sendSetupEmail({
     : "Confirm this is your email and choose a password for the fellowship portal.";
   const first = name.trim().split(/\s+/)[0];
 
-  if (!USER || !process.env.SMTP_PASS) {
-    if (process.env.NODE_ENV === "production") throw new EmailNotConfigured("SMTP_USER or SMTP_PASS is not set");
-    // Local development without email set up: the link goes to the log.
+  if (!LIVE || !USER || !process.env.SMTP_PASS) {
+    if (LIVE) throw new EmailNotConfigured("SMTP_USER or SMTP_PASS is not set");
+    // Not on Vercel: the link goes to the log.
     console.log(`[email to ${to}] ${subject}\n${link}`);
     return;
   }
@@ -82,8 +87,8 @@ export async function sendEmail({ to, cc, subject, paragraphs, noReply = false }
 <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
 ${paragraphs.map((p) => `  <p style="margin: 0 0 16px;">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
 </div>`;
-  if (!USER || !process.env.SMTP_PASS) {
-    if (process.env.NODE_ENV === "production") throw new EmailNotConfigured("SMTP_USER or SMTP_PASS is not set");
+  if (!LIVE || !USER || !process.env.SMTP_PASS) {
+    if (LIVE) throw new EmailNotConfigured("SMTP_USER or SMTP_PASS is not set");
     console.log(`[email to ${to}${cc ? `, cc ${cc}` : ""}] ${subject}\n${text}`);
     return { html };
   }

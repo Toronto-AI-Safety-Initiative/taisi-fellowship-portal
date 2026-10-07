@@ -14,6 +14,7 @@ Everything is stored in the **F26 Intro** Airtable base (`app16GwTflH97nQy5`).
 ## Commands
 
 - `npm run dev` / `npm run build` (build is the type check; no tests)
+- Real email only goes out on Vercel (`VERCEL=1`) or with `EMAIL_LIVE=1`; everywhere else emails are printed to the log, even if `SMTP_USER`/`SMTP_PASS` are set (`~/.claude/taisi-secrets.env` has them, so loading it before a local server used to send real email).
 - `.env.local` needs `AIRTABLE_PAT` and `SESSION_SECRET` (see `.env.example`). The PAT lives at `~/.claude/taisi-secrets.env`. Without `SMTP_USER`/`SMTP_PASS` (a Zoho mailbox and its app password), sign-up links are printed to the dev server log instead of emailed.
 - `node scripts/setup-airtable.mjs` creates the portal's tables and fields in a base (idempotent). Use it when cloning the base for a new term, then update the IDs in `src/lib/schema.ts`.
 
