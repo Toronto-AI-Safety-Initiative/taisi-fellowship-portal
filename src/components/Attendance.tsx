@@ -8,7 +8,8 @@ import type { AttendanceStatus } from "@/lib/schema";
 
 // `away` names the cohort a fellow was moved to for this week. `left` is
 // "Dropped out" or "Declined": they're listed, greyed, with nothing to mark.
-type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string; left?: string };
+// `note` is what they told the portal about this week, like "can't make it".
+type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string; left?: string; note?: string };
 // `planned` is a visitor the host hasn't marked present yet.
 type Other = { id: string; name: string; home: string; planned?: boolean };
 
@@ -118,6 +119,7 @@ export default function Attendance({
               {(m.away || status[m.id] === "Attended different cohort") && (
                 <span className="ml-2 text-[13px] font-normal text-muted">at {m.away || "another cohort"} this week</span>
               )}
+              {m.note && !m.away && <span className="block text-[13px] font-normal text-text-secondary">Told us: {m.note}</span>}
             </span>
             <div className={`flex flex-wrap gap-1.5 ${pending[m.id] ? "opacity-60" : ""}`} role="group" aria-label={`Attendance for ${m.name}`}>
               {OPTIONS.map((o) => {

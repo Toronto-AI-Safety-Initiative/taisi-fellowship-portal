@@ -6,9 +6,10 @@ import { send } from "@/lib/client";
 import { FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES } from "@/lib/schema";
 import Chips, { Star } from "./Chips";
 import Menu from "./Menu";
+import SessionSwitch, { type MyRequest, type SwitchWeek } from "./SessionSwitch";
 import Sheet from "./Sheet";
 
-type Kind = "session" | "anonymous" | "report";
+type Kind = "session" | "anonymous" | "report" | "switch";
 
 // The top bar's form button, and the More menu beside it (the handbook for
 // facilitators, anonymous feedback, sign out). Each form writes one row to
@@ -26,7 +27,10 @@ export default function FeedbackButtons({
   sent,
   cohorts = [],
   handbook = false,
+  switcher,
 }: {
+  // Fellows: their upcoming sessions, for "Miss or switch a session".
+  switcher?: { weeks: SwitchWeek[]; requests: MyRequest[]; capacity: number };
   // A facilitator's cohorts, so the session report can say which one.
   cohorts?: { id: string; label: string }[];
   role: "fellow" | "facilitator";
@@ -74,6 +78,7 @@ export default function FeedbackButtons({
       )}
       <Menu
         items={[
+          ...(switcher ? [{ label: "Miss or switch a session", onSelect: () => setOpen("switch") }] : []),
           ...(handbook ? [{ label: "Facilitation handbook", href: "/handbook" }] : []),
           links.anonymous
             ? { label: "Anonymous feedback", href: links.anonymous, external: true }
@@ -84,6 +89,11 @@ export default function FeedbackButtons({
       <Sheet panel open={open === "session"} onClose={close} title="Session feedback">
         <SessionForm key={`session:${cohortId}:${week}`} cohortId={cohortId} week={week} weeks={weeks} onSent={onSent} />
       </Sheet>
+      {switcher && (
+        <Sheet panel open={open === "switch"} onClose={close} title="Miss or switch a session">
+          <SessionSwitch {...switcher} />
+        </Sheet>
+      )}
       <Sheet panel open={open === "anonymous"} onClose={close} title="Anonymous feedback">
         <AnonymousForm />
       </Sheet>

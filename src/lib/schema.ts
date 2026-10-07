@@ -22,6 +22,7 @@ export const T = {
   applicants: "tbla2aXFFH1UzLLFK",
   signupRequests: "tblpF9opbgpNvXGoN",
   sentEmails: "tblFzSpMzowHOAdPa",
+  requests: "tblPh8LV40Ecjq7Zr",
   confirmations: "tbldFtdeNLu6SGhQv",
 } as const;
 
@@ -220,6 +221,21 @@ export const F = {
     memo: "fldOPQbkNWX56zt5F",
     facilitator: "fldyT8keBpXj3G3rQ",
   },
+  // A fellow asking to miss a session or switch cohorts for one week.
+  requests: {
+    name: "fldn837WxieU3KN36",
+    fellow: "fldYEExhpbPQq8xRj",
+    week: "fld3xsoM0cSB8fW6H",
+    date: "fld5pwTswtrKX3dP0",
+    from: "fldLeWn2T3Ds5uy9h",
+    to: "fldbZhhdHgZPYPeP5",
+    kind: "flddrNeu9sCYi88bQ",
+    status: "fldufPvPLPlcQ48qe",
+    reason: "fldHXdLljl7L5xxq2",
+    tellFacilitator: "fldlTSyhfLgkeUvzp",
+    decidedBy: "fld0qBDyYx4Ng64W7",
+    decidedAt: "fldJC1QTEkzzPEDYN",
+  },
   sentEmails: {
     subject: "fldaDuPC7gIjUWaKT",
     to: "fldrNPJECiTmSradk",
@@ -350,6 +366,19 @@ export const CURRICULA = [
   },
 ] as const;
 export const GOVERNANCE_TRACK = CURRICULA[1].track;
+
+// Session requests. "Can't make it" means they'll miss their own session
+// either way; "Only if I can switch" means they come to their own unless the
+// switch goes through. A switch to a cohort with space waits for an admin
+// (Pending); to a full cohort it's an intention (Waiting), which turns into
+// an automatic swap if someone there asks for theirs. Missing a session
+// without switching is just noted.
+export const REQUEST_KINDS = ["Can't make it", "Only if I can switch"] as const;
+export const REQUEST_STATUSES = ["Pending", "Waiting", "Approved", "Declined", "Withdrawn", "Noted"] as const;
+export type RequestKind = (typeof REQUEST_KINDS)[number];
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+// Most fellows at one session, visitors included.
+export const CAPACITY = 10;
 
 export const WEEKDAYS = [
   "Monday",

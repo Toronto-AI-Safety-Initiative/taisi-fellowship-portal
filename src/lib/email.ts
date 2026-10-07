@@ -9,6 +9,11 @@ const PORT = Number(process.env.SMTP_PORT || 465);
 const USER = process.env.SMTP_USER || "";
 const FROM = process.env.EMAIL_FROM || `TAISI Fellowship <${USER}>`;
 const REPLY_TO = process.env.EMAIL_REPLY_TO || "";
+// Notices nobody should reply to, like a decided session request. Zoho only
+// sends from the SMTP mailbox or addresses it may send as, so if it refuses
+// this one the email goes from FALLBACK_FROM (then FROM) instead.
+const NOREPLY_FROM = process.env.EMAIL_NOREPLY_FROM || "TAISI Fellowship <no-reply@taisi.ca>";
+const FALLBACK_FROM = process.env.EMAIL_FALLBACK_FROM || "TAISI Fellowship <admin@taisi.ca>";
 
 // Thrown when a live site has no email set up, so the person is told the
 // link wasn't sent rather than told to check their inbox.
@@ -67,4 +72,31 @@ export async function sendSetupEmail({
   <p style="margin: 24px 0 0; color: #666; font-size: 14px;">TAISI</p>
 </div>`,
   });
+}
+
+// Any other email from the portal, as plain paragraphs. Locally without
+// SMTP set up, it goes to the log instead.
+export async function sendEmail({ to, cc, subject, paragraphs, noReply = false }: { to: string; cc?: string; subject: string; paragraphs: string[]; noReply?: boolean }) {
+  const text = paragraphs.join("\n\n");
+  const html = `
+<div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
+${paragraphs.map((p) => `  <p style="margin: 0 0 16px;">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
+</div>`;
+  if (!USER || !process.env.SMTP_PASS) {
+    if (process.env.NODE_ENV === "production") throw new EmailNotConfigured("SMTP_USER or SMTP_PASS is not set");
+    console.log(`[email to ${to}${cc ? `, cc ${cc}` : ""}] ${subject}\n${text}`);
+    return { html };
+  }
+  const message = { to, ...(cc && { cc }), ...(!noReply && REPLY_TO && { replyTo: REPLY_TO }), subject, text, html };
+  const senders = noReply ? [NOREPLY_FROM, FALLBACK_FROM, FROM] : [FROM];
+  for (const [i, from] of senders.entries()) {
+    try {
+      await mailer().sendMail({ ...message, from });
+      break;
+    } catch (err) {
+      if (i === senders.length - 1) throw err;
+      console.error(`sending as ${from} was refused, trying the next address`, err);
+    }
+  }
+  return { html };
 }

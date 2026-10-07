@@ -15,11 +15,13 @@ import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
 import Sessions from "@/components/admin/Sessions";
 import TabMenu from "@/components/admin/TabMenu";
+import RequestList from "@/components/RequestList";
+import { describe, getRequests, recent } from "@/lib/requests";
 import { torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
 import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
-import { CURRICULA, SETTINGS } from "@/lib/schema";
+import { CAPACITY, CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
@@ -112,8 +114,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       />
     );
   } else if (tab === "sessions") {
-    const visits = await getVisits();
+    const [visits, requests] = await Promise.all([getVisits(), getRequests()]);
+    const today = torontoToday();
     body = (
+      <>
+      <section className="mb-8">
+        <h2 className="mb-2 text-[16px] font-semibold">Requests to miss or switch a session</h2>
+        <RequestList
+          capacity={CAPACITY}
+          empty="No requests yet."
+          rows={describe(requests.filter((r) => recent(r, today)), { fellows: roster.fellows, cohorts: roster.cohorts, visits, requests }, () => true)}
+        />
+      </section>
       <Sessions
         today={torontoToday()}
         cohorts={roster.cohorts.map((c) => ({
@@ -128,6 +140,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           .map((f) => ({ id: f.id, name: f.name, home: f.cohortIds[0], attendance: f.attendance }))}
         visits={visits.map((v) => ({ fellowId: v.fellowId, cohortId: v.cohortId, week: v.week, planned: v.planned }))}
       />
+      </>
     );
   } else if (tab === "feedback") {
     const [feedback, content] = await Promise.all([getFeedback(), getContent()]);

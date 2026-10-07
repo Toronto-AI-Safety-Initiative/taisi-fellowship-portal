@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 // A modal built on <dialog>, which brings focus trapping and Escape for free.
 // With `guard` set (a form with unsaved answers), closing it first asks
 // whether to go back to the form or close and start over. With `panel` set
 // it opens beside the page instead of over it, so the page stays usable.
+// Rendered at the end of <body>, so a parent's blur or transform (the top bar
+// has one) can't trap it.
 export default function Sheet({
   open,
   onClose,
@@ -30,6 +33,8 @@ export default function Sheet({
   const askRef = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState(false);
   const requestClose = () => (guard ? setAsking(true) : onClose());
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     const ask = askRef.current;
@@ -46,9 +51,10 @@ export default function Sheet({
       else dialog.showModal();
     }
     if (!open && dialog.open) dialog.close();
-  }, [open, panel]);
+  }, [open, panel, mounted]);
 
-  return (
+  if (!mounted) return null;
+  return createPortal(
     <dialog
       ref={ref}
       className={panel ? "sheet sheet-panel" : small ? "sheet !w-[min(400px,calc(100vw-24px))]" : "sheet"}
@@ -134,6 +140,7 @@ export default function Sheet({
           </div>
         </div>
       </dialog>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

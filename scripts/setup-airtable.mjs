@@ -175,6 +175,24 @@ const TABLES = [
       check("Planned", "Not marked present by the host facilitator yet. Cleared once they are."),
     ],
   },
+  {
+    name: "Session Requests",
+    description: "Fellows asking to miss a session or switch to another cohort for one week, from the portal. Admins approve on the Sessions tab.",
+    fields: [
+      text("Name"),
+      link("Fellow", "Fellows"),
+      num("Week"),
+      { name: "Date", type: "date", options: { dateFormat: { name: "iso" } } },
+      link("From cohort", "Cohorts"),
+      link("To cohort", "Cohorts"),
+      select("Kind", ["Can't make it", "Only if I can switch"]),
+      select("Status", ["Pending", "Waiting", "Approved", "Declined", "Withdrawn", "Noted"]),
+      long("Reason"),
+      check("Tell facilitator"),
+      text("Decided by"),
+      { name: "Decided at", type: "dateTime", options: { dateFormat: { name: "iso" }, timeFormat: { name: "24hour" }, timeZone: "America/Toronto" } },
+    ],
+  },
 ];
 
 const ATTENDANCE = ["Fully present", "Left early", "Absent with warning", "Absent without warning", "Attended different cohort"];

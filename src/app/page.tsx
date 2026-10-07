@@ -47,8 +47,10 @@ import {
   type Week,
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
-import { opensOn, sessionWeek, shortDate, torontoToday } from "@/lib/schedule";
-import { ATTENDANCE_FIELDS, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
+import RequestList from "@/components/RequestList";
+import { describe, getRequests, headcounts, isOpen, recent, sessionLine, type SessionRequest } from "@/lib/requests";
+import { opensOn, sessionDate, sessionWeek, shortDate, torontoToday } from "@/lib/schedule";
+import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
 
@@ -166,6 +168,40 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const doc = cohort?.sessionDoc || settings["Shared doc"];
 
   const memo = cohort ? await getMemo(cohort.id, week) : { text: "", author: "" };
+
+  // A fellow's upcoming sessions, with every other cohort meeting that week
+  // and how full each is, for "Miss or switch a session".
+  let switcher: Parameters<typeof FeedbackButtons>[0]["switcher"];
+  if (isFellow && cohort) {
+    const requests = await getRequests();
+    const switchWeeks = sessionWeeks.flatMap((n) => {
+      const date = sessionDate(cohort.meeting.first, n);
+      if (!date || date < today) return [];
+      const counts = headcounts(roster.cohorts, roster.fellows, visits, requests, n);
+      const zero = { expected: 0, joining: 0, leaving: 0 };
+      return [
+        {
+          week: n,
+          label: `Week ${n} · ${shortDate(date)}`,
+          own: { name: cohortName(cohort), line: sessionLine(cohort, n), ...(counts.get(cohort.id) ?? zero) },
+          options: roster.cohorts
+            .filter((c) => c.id !== cohort.id && (sessionDate(c.meeting.first, n) ?? "") >= today)
+            .sort((a, b) => (sessionDate(a.meeting.first, n) ?? "").localeCompare(sessionDate(b.meeting.first, n) ?? "") || a.meeting.start.localeCompare(b.meeting.start))
+            .map((c) => ({ id: c.id, name: cohortName(c), line: sessionLine(c, n), track: c.track ? trackShort(c.track) : "", ...(counts.get(c.id) ?? zero) })),
+        },
+      ];
+    });
+    switcher = {
+      capacity: CAPACITY,
+      weeks: switchWeeks,
+      requests: requests
+        .filter((r) => r.fellowId === viewer.person.id && r.status !== "Withdrawn" && switchWeeks.some((x) => x.week === r.week))
+        .map((r) => {
+          const to = roster.cohorts.find((c) => c.id === r.toId);
+          return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", reason: r.reason };
+        }),
+    };
+  }
   const [logs, note] = isAdmin
     ? [[], { notes: "", guide: "" }]
     : await Promise.all([getReadingLogs(viewer.person.id), getNote(viewer.person.id, week)]);
@@ -243,6 +279,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         ) : (
           <FeedbackButtons
             handbook={!isFellow}
+            switcher={switcher}
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
             cohorts={isFellow ? [] : viewer.cohorts.map((c) => ({ id: c.id, label: c.label }))}
@@ -327,6 +364,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             fellows={roster.fellows}
             cohorts={roster.cohorts}
             visits={visits}
+            requests={isFellow ? [] : await getRequests()}
             tab={tab}
             pins={pins}
             link={(t, p) => href(week, t, cohort?.id, p)}
@@ -404,6 +442,7 @@ async function FacilitatorWeek({
   fellows,
   cohorts,
   visits,
+  requests,
   tab,
   pins,
   link,
@@ -419,6 +458,7 @@ async function FacilitatorWeek({
   fellows: Fellow[];
   cohorts: Cohort[];
   visits: Visit[];
+  requests: SessionRequest[];
   tab: string;
   pins: string[];
   link: (tab: string, pins: string[]) => string;
@@ -426,6 +466,29 @@ async function FacilitatorWeek({
   // Fellows from elsewhere at this cohort's session this week, and this
   // cohort's own fellows who are at another cohort's.
   const thisWeek = visits.filter((v) => v.week === week.number);
+  // Fellows of this cohort who said they can't make this week's session, or
+  // asked to switch out of it. The reason shows only if they chose to tell
+  // their facilitator.
+  const notices = cohort
+    ? requests
+        .filter((r) => r.fromId === cohort.id && r.week === week.number && (r.kind === "Can't make it" ? r.status !== "Withdrawn" : isOpen(r)))
+        .flatMap((r) => {
+          const f = members.find((m) => m.id === r.fellowId);
+          if (!f) return [];
+          const to = cohorts.find((c) => c.id === r.toId);
+          const note =
+            r.kind === "Can't make it"
+              ? `can't make it${r.status === "Approved" && to ? `, joining ${cohortName(to)}` : ""}`
+              : `asked to switch to ${to ? cohortName(to) : "another cohort"}, waiting for an admin`;
+          return [{ id: f.id, name: f.name, note, reason: r.tellFacilitator ? r.reason : "" }];
+        })
+    : [];
+  const noteFor = (id: string) => {
+    const n = notices.find((x) => x.id === id);
+    return n ? (n.reason ? `${n.note}: "${n.reason}"` : n.note) : "";
+  };
+  const cantMake = notices.filter((n) => n.note.startsWith("can't"));
+  const switching = notices.filter((n) => !n.note.startsWith("can't"));
   const joining = cohort
     ? thisWeek.filter((v) => v.cohortId === cohort.id).flatMap((v) => {
         const f = fellows.find((x) => x.id === v.fellowId);
@@ -471,8 +534,28 @@ async function FacilitatorWeek({
       return <CohortPeople people={members.map((m) => ({ id: m.id, name: m.name, left: m.status, background: backgrounds.get(m.id) }))} />;
     }
     if (name === "feedback") return <FacilitatorFeedback rows={await getFacilitatorFeedback(cohort.id)} />;
-    if (!ATTENDANCE_FIELDS[week.number]) return <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>;
+    // Requests to leave or join this cohort, for any week still to come.
+    const mine = requests.filter((r) => (r.fromId === cohort.id || r.toId === cohort.id) && recent(r, torontoToday()));
+    const requestList = mine.length > 0 && (
+      <section className="mb-8">
+        <h3 className="mb-2 text-[15px] font-semibold">Requests to miss or switch a session</h3>
+        <RequestList
+          capacity={CAPACITY}
+          empty=""
+          rows={describe(mine, { fellows, cohorts, visits, requests }, (r) => r.tellFacilitator)}
+        />
+      </section>
+    );
+    if (!ATTENDANCE_FIELDS[week.number])
+      return (
+        <>
+          {requestList}
+          <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>
+        </>
+      );
     return (
+      <>
+      {requestList}
       <Attendance
         key={`${cohort.id}:${week.number}`}
         cohortId={cohort.id}
@@ -483,6 +566,7 @@ async function FacilitatorWeek({
           status: m.attendance[week.number] ?? "",
           left: m.status,
           away: away.find((a) => a.id === m.id)?.host.label ?? "",
+          note: noteFor(m.id),
         }))}
         visitors={joining.map((v) => ({ id: v.fellowId, name: v.name, home: v.home?.label ?? "", planned: v.planned }))}
         candidates={fellows
@@ -490,6 +574,7 @@ async function FacilitatorWeek({
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((f) => ({ id: f.id, name: f.name, home: cohortLabel(f) }))}
       />
+      </>
     );
   }
 
@@ -504,7 +589,7 @@ async function FacilitatorWeek({
     <>
       {/* People and Feedback are the same whatever week is open. */}
       {!weekless && <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />}
-      {!weekless && (joining.length > 0 || away.length > 0) && (
+      {!weekless && (joining.length > 0 || away.length > 0 || notices.length > 0) && (
         <Callout>
           {joining.length > 0 && (
             <p>
@@ -515,6 +600,20 @@ async function FacilitatorWeek({
           {away.length > 0 && (
             <p>
               <span className="font-semibold">At another cohort this week:</span> {away.map((a) => `${a.name} (with ${cohortName(a.host)})`).join(", ")}
+            </p>
+          )}
+          {cantMake.filter((n) => !away.some((a) => a.id === n.id)).length > 0 && (
+            <p>
+              <span className="font-semibold">Can&apos;t make it this week:</span>{" "}
+              {cantMake
+                .filter((n) => !away.some((a) => a.id === n.id))
+                .map((n) => (n.reason ? `${n.name} ("${n.reason}")` : n.name))
+                .join(", ")}
+            </p>
+          )}
+          {switching.length > 0 && (
+            <p>
+              <span className="font-semibold">Asking to switch out this week:</span> {switching.map((n) => `${n.name} (${n.note.replace(", waiting for an admin", "")})`).join(", ")}
             </p>
           )}
         </Callout>
