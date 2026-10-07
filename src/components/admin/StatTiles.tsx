@@ -37,7 +37,7 @@ export default function StatTiles({ metrics }: { metrics: Metric[] }) {
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="flex flex-wrap items-stretch gap-2.5">
         {shown.map((k, i) => {
           const m = byKey.get(k)!;
           return (
@@ -55,10 +55,10 @@ export default function StatTiles({ metrics }: { metrics: Metric[] }) {
                 if (dragging && dragging !== k) move(dragging, i);
                 setDragging("");
               }}
-              className={`card relative px-4 py-3 ${editing ? "cursor-grab ring-1 ring-line active:cursor-grabbing" : ""} ${dragging === k ? "opacity-50" : ""}`}
+              className={`card relative min-w-[170px] flex-1 px-4 py-2.5 ${editing ? "cursor-grab ring-1 ring-line active:cursor-grabbing" : ""} ${dragging === k ? "opacity-50" : ""}`}
             >
-              <p className="text-[24px] font-semibold tabular-nums">{m.value}</p>
-              <p className="text-[13px] text-text-secondary">{m.label}</p>
+              <p className="text-[20px] leading-tight font-semibold tabular-nums">{m.value}</p>
+              <p className="text-[12.5px] leading-snug text-text-secondary">{m.label}</p>
               {editing && (
                 <div className="mt-2 flex items-center gap-3 text-[12.5px] font-semibold">
                   <button type="button" className="text-muted hover:text-accent disabled:opacity-30" disabled={i === 0} onClick={() => move(k, i - 1)} aria-label={`Move ${m.label} earlier`}>
@@ -100,7 +100,7 @@ export default function StatTiles({ metrics }: { metrics: Metric[] }) {
           </div>
         </div>
       )}
-      <div className="mt-2 flex justify-end gap-4">
+      <div className="mt-1.5 flex justify-end gap-4">
         {editing && (
           <button type="button" className="text-[12.5px] font-semibold text-muted hover:text-accent" onClick={() => store(DEFAULT)}>
             Reset

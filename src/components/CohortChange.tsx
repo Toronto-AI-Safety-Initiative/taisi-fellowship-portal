@@ -5,7 +5,7 @@ import { useState } from "react";
 import { send } from "@/lib/client";
 
 export type CohortOption = { id: string; name: string; line: string; track: string; members: number };
-export type CohortRequest = { id: string; status: string; toName: string; reason: string } | null;
+export type CohortRequest = { id: string; status: string; toName: string; reason: string; sent: string } | null;
 
 // "Change cohort", from the More menu: asking to move to another cohort for
 // good. An admin decides, and the fellow gets an email either way.
@@ -52,6 +52,7 @@ export default function CohortChange({ current, options, request, capacity }: { 
               {request.status === "Pending" ? "Waiting for approval" : request.status}
             </span>
           </p>
+          {request.sent && <p className="mt-0.5 text-[12.5px] text-muted">Sent {request.sent}</p>}
           {request.reason && <p className="mt-1 text-[13px] text-text-secondary">{request.reason}</p>}
           {open && (
             <button type="button" className="mt-1.5 text-[13px] font-semibold text-accent hover:underline" onClick={() => withdraw(request.id)}>

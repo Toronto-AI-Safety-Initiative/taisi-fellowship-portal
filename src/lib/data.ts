@@ -735,6 +735,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (preview && (localDemo() || account?.role === "admin")) {
     if (preview === "admin" && localDemo()) return adminViewer({ ...PREVIEW_ACCOUNT, email: "demo@taisi.ca", role: "admin" });
     if (preview === "fellow" || preview === "facilitator") return previewViewer(preview);
+    if (preview.startsWith("facilitator:")) return previewViewer("facilitator", preview.slice("facilitator:".length));
   }
   if (!account) return null;
   if (account.role === "admin") return adminViewer(account);
@@ -788,8 +789,15 @@ export const DEMO_FELLOWS: Fellow[] = ["Ada Okafor", "Ben Tremblay", "Chloe Nguy
 
 const PREVIEW_ACCOUNT: Account = { id: "demo", email: "demo", role: "fellow", personId: "", hash: "", dismissed: [] };
 
-async function previewViewer(role: "fellow" | "facilitator"): Promise<Viewer> {
+// `asId` previews that facilitator with their own cohorts (their private
+// notes and guide edits stay hidden; see the cohort page).
+async function previewViewer(role: "fellow" | "facilitator", asId = ""): Promise<Viewer> {
   const roster = await getRoster();
+  const real = asId ? roster.facilitators.find((f) => f.id === asId) : undefined;
+  if (real) {
+    const theirs = roster.cohorts.filter((c) => real.cohortIds.includes(c.id));
+    return { account: { ...PREVIEW_ACCOUNT, role: "facilitator", personId: real.id }, person: real, cohorts: theirs, preview: true };
+  }
   const cohorts = roster.cohorts.slice(0, 1);
   const person: Person | Fellow =
     role === "fellow"

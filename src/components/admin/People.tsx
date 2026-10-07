@@ -298,7 +298,12 @@ function PeopleTable({
                     {p.name}
                   </button>
                 ) : (
-                  <span className="font-medium">{p.name}</span>
+                  <>
+                    <span className="font-medium">{p.name}</span>
+                    <a href={`/preview/facilitator?as=${p.id}`} className="ml-2 text-[12.5px] font-semibold text-accent hover:underline" title={`See the portal as ${p.name} sees it. Nothing done there is saved.`}>
+                      Preview
+                    </a>
+                  </>
                 )}
                 <span
                   className={`ml-2 rounded-full px-1.5 text-[11px] leading-[18px] font-medium ${

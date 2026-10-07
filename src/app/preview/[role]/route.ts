@@ -16,7 +16,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ role
   const roles = localDemo() ? ["fellow", "facilitator", "admin"] : ["fellow", "facilitator"];
   if (!allowed || !roles.includes(role)) return new NextResponse("Not found", { status: 404 });
   const response = NextResponse.redirect(new URL("/", request.url));
-  response.cookies.set(PREVIEW_COOKIE, role, {
+  // `?as=` previews a particular facilitator: their cohorts, as they see them.
+  const as = new URL(request.url).searchParams.get("as") ?? "";
+  const value = role === "facilitator" && /^rec[A-Za-z0-9]{14}$/.test(as) ? `facilitator:${as}` : role;
+  response.cookies.set(PREVIEW_COOKIE, value, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

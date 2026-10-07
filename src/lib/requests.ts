@@ -217,8 +217,12 @@ export type RequestRow = {
   status: RequestStatus;
   reason: string;
   decided: string;
+  sent: string;
   toCount: Headcount | null;
 };
+// "Oct 7, 3:42 pm", in Toronto.
+export const sentAt = (iso: string) =>
+  iso ? new Date(iso).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).replace(/\./g, "") : "";
 export function describe(rows: SessionRequest[], ctx: { fellows: Fellow[]; cohorts: Cohort[]; visits: Visit[]; requests: SessionRequest[] }, reasonFor: (r: SessionRequest) => boolean): RequestRow[] {
   const label = (id: string) => {
     const c = ctx.cohorts.find((x) => x.id === id);
@@ -236,6 +240,7 @@ export function describe(rows: SessionRequest[], ctx: { fellows: Fellow[]; cohor
       kind: r.kind,
       status: r.status,
       reason: reasonFor(r) ? r.reason : "",
+      sent: sentAt(r.created),
       decided: r.decidedBy
         ? `${r.decidedBy}${r.decidedAt ? `, ${new Date(r.decidedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" })}` : ""}`
         : "",

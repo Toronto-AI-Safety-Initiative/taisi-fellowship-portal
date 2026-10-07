@@ -47,6 +47,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const tab = TABS.some(([key]) => key === requested) ? requested! : "people";
   const roster = await getRoster();
   const unassigned = roster.fellows.filter((f) => !f.cohortIds.length && !f.status).length;
+  // Requests waiting for a decision, shown as a red count on the Sessions tab.
+  const waiting = (await getRequests()).filter((r) => r.status === "Pending" || r.status === "Waiting").length;
 
   let body: React.ReactNode;
   if (tab === "people") {
@@ -244,9 +246,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               href={`/admin?tab=${key}`}
               scroll={false}
               aria-current={tab === key ? "page" : undefined}
-              className={`shrink-0 rounded-[10px] px-3 py-1.5 text-[14px] font-semibold ${tab === key ? "bg-accent text-white" : "text-text-secondary hover:text-accent"}`}
+              className={`relative shrink-0 rounded-[10px] px-3 py-1.5 text-[14px] font-semibold ${tab === key ? "bg-accent text-white" : "text-text-secondary hover:text-accent"}`}
             >
               {label}
+              {key === "sessions" && waiting > 0 && (
+                <span
+                  aria-label={`${waiting} ${waiting === 1 ? "request" : "requests"} waiting`}
+                  title={`${waiting} ${waiting === 1 ? "request" : "requests"} waiting for a decision`}
+                  className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] leading-none font-bold text-white ring-2 ring-paper"
+                >
+                  {waiting}
+                </span>
+              )}
             </Link>
           ))}
           <TabMenu tabs={MORE_TABS} current={tab} />

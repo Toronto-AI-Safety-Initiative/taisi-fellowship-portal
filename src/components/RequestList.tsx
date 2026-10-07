@@ -37,6 +37,7 @@ export default function RequestList({ rows, capacity, empty, admin = false }: { 
                 <p>
                   <span className="font-semibold">{r.name}</span>
                   <span className="ml-2 text-[13px] text-muted">{r.when}</span>
+                  {r.sent && <span className="ml-2 text-[12.5px] text-muted">· sent {r.sent}</span>}
                 </p>
                 <p className="text-text-secondary">
                   {r.to ? (

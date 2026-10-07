@@ -48,7 +48,7 @@ import {
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
 import RequestList from "@/components/RequestList";
-import { describe, getRequests, headcounts, isOpen, recent, sessionLine, type SessionRequest } from "@/lib/requests";
+import { describe, getRequests, headcounts, isOpen, recent, sentAt, sessionLine, type SessionRequest } from "@/lib/requests";
 import { opensOn, sessionDate, sessionWeek, shortDate, torontoToday } from "@/lib/schedule";
 import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
 
@@ -207,7 +207,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         .map((r) => {
           const to = roster.cohorts.find((c) => c.id === r.toId);
           const toDate = to ? sessionDate(to.meeting.first, r.week) : null;
-          return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", toWhen: toDate ? `Week ${r.week} · ${shortDate(toDate)}` : "", reason: r.reason };
+          return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", toWhen: toDate ? `Week ${r.week} · ${shortDate(toDate)}` : "", reason: r.reason, sent: sentAt(r.created) };
         }),
     };
   }
@@ -224,7 +224,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     cohortChange = {
       current: cohortName(cohort),
       capacity: CAPACITY,
-      request: latest && recentEnough ? { id: latest.id, status: latest.status, toName: toOf(latest.toId) ? cohortName(toOf(latest.toId)!) : "another cohort", reason: latest.reason } : null,
+      request: latest && recentEnough ? { id: latest.id, status: latest.status, toName: toOf(latest.toId) ? cohortName(toOf(latest.toId)!) : "another cohort", reason: latest.reason, sent: sentAt(latest.created) } : null,
       options: roster.cohorts
         .filter((c) => c.id !== cohort.id)
         .map((c) => ({
@@ -237,7 +237,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     };
     if (cohortChange.request) permanent = { toName: cohortChange.request.toName, status: cohortChange.request.status };
   }
-  const [logs, note] = isAdmin
+  // A preview of a real facilitator doesn't show their private notes or edits.
+  const [logs, note] = isAdmin || viewer.preview
     ? [[], { notes: "", guide: "" }]
     : await Promise.all([getReadingLogs(viewer.person.id), getNote(viewer.person.id, week)]);
 
@@ -264,7 +265,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         role={isAdmin ? "admin" : isFellow ? "fellow" : "facilitator"}
         subtitle={
           viewer.preview
-            ? `Preview as a ${isFellow ? "fellow" : "facilitator"}. Nothing here is saved.`
+            ? `Preview as ${viewer.person.name.startsWith("Preview ") ? `a ${isFellow ? "fellow" : "facilitator"}` : viewer.person.name}. Nothing here is saved.`
             : isAdmin
             ? "Admin view of this cohort's page"
             : isFellow
