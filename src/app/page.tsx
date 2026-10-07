@@ -479,7 +479,7 @@ async function FacilitatorWeek({
           const note =
             r.kind === "Can't make it"
               ? `can't make it${r.status === "Approved" && to ? `, joining ${cohortName(to)}` : ""}`
-              : `asked to switch to ${to ? cohortName(to) : "another cohort"}, waiting for an admin`;
+              : `requested a switch to ${to ? cohortName(to) : "another cohort"}, waiting for an admin`;
           return [{ id: f.id, name: f.name, note, reason: r.tellFacilitator ? r.reason : "" }];
         })
     : [];
@@ -613,7 +613,7 @@ async function FacilitatorWeek({
           )}
           {switching.length > 0 && (
             <p>
-              <span className="font-semibold">Asking to switch out this week:</span> {switching.map((n) => `${n.name} (${n.note.replace(", waiting for an admin", "")})`).join(", ")}
+              <span className="font-semibold">Requested a switch out this week:</span> {switching.map((n) => `${n.name} (${n.note.replace(", waiting for an admin", "")})`).join(", ")}
             </p>
           )}
         </Callout>

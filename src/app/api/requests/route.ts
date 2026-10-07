@@ -66,7 +66,7 @@ export const POST = withViewer(
           paragraphs: [
             `${fellow.name} told the portal they can't make your session on ${dayDate(date)} (week ${week}).`,
             ...(reason ? [`Their reason: ${reason}`] : []),
-            to ? `They've asked to join ${to.label} that week instead.` : "They haven't asked to switch to another cohort.",
+            to ? `They've asked to join ${to.label} that week instead.` : "They haven't requested a switch to another cohort.",
             "Their attendance for that week is marked \"Absent with warning\".",
             "TAISI",
           ],

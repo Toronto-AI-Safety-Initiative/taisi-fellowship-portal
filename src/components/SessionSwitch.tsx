@@ -79,7 +79,7 @@ export default function SessionSwitch({ weeks, requests, capacity }: { weeks: Sw
       {existing.map((r) => (
         <div key={r.id} className="rounded-xl bg-paper px-4 py-3 text-[14px]">
           <p>
-            <span className="font-semibold">{r.status === "Noted" ? "You said you can't make it" : r.toName ? `You asked to switch to ${r.toName}` : r.kind}</span>
+            <span className="font-semibold">{r.status === "Noted" ? "You said you can't make it" : r.toName ? `You requested a switch to ${r.toName}` : r.kind}</span>
             <span className={`ml-2 rounded-full px-2 text-[12px] leading-[20px] font-semibold ${r.status === "Approved" ? "bg-live/15 text-live" : r.status === "Declined" ? "bg-danger/10 text-danger" : "bg-black/[0.06] text-text-secondary"}`}>
               {r.status === "Pending" || r.status === "Waiting" ? "Waiting for an admin" : r.status}
             </span>
@@ -170,7 +170,7 @@ export default function SessionSwitch({ weeks, requests, capacity }: { weeks: Sw
                 <p className="mb-2 text-[12.5px] text-muted">Sending replaces your earlier request for this week.</p>
               )}
               <button type="button" className="btn btn-primary" disabled={busy || (kind === "Only if I can switch" && !to)} onClick={submit}>
-                {busy ? "Sending…" : to ? "Ask to switch" : "Let us know"}
+                {busy ? "Sending…" : to ? "Request switch" : "Let us know"}
               </button>
             </div>
           )}
