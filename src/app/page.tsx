@@ -107,8 +107,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const weekInfo = visible.find((w) => w.number === week);
   // Readings for the cohort's track (and those for every track).
   const readings = live.readings.filter((r) => r.week === week && forTrack(r, cohort?.track ?? ""));
+  // Fellows who dropped out or declined stay listed for their facilitator,
+  // after everyone else, marked as not participating.
   let members = cohort
-    ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id) && !f.status).sort((a, b) => a.name.localeCompare(b.name))
+    ? roster.fellows.filter((f) => f.cohortIds.includes(cohort.id)).sort((a, b) => Number(!!a.status) - Number(!!b.status) || a.name.localeCompare(b.name))
     : [];
   // The local facilitator demo fills an empty cohort with stand-in names so
   // the attendance screen can be tried.
@@ -464,7 +466,7 @@ async function FacilitatorWeek({
     if (!cohort) return <p className="text-[15px] text-muted">You aren&apos;t linked to a cohort in Airtable yet.</p>;
     if (name === "people") {
       const backgrounds = await getBackgrounds();
-      return <CohortPeople people={members.map((m) => ({ id: m.id, name: m.name, background: backgrounds.get(m.id) }))} />;
+      return <CohortPeople people={members.map((m) => ({ id: m.id, name: m.name, left: m.status, background: backgrounds.get(m.id) }))} />;
     }
     if (name === "feedback") return <FacilitatorFeedback rows={await getFacilitatorFeedback(cohort.id)} />;
     if (!ATTENDANCE_FIELDS[week.number]) return <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>;
@@ -477,11 +479,12 @@ async function FacilitatorWeek({
           id: m.id,
           name: m.name,
           status: m.attendance[week.number] ?? "",
+          left: m.status,
           away: away.find((a) => a.id === m.id)?.host.label ?? "",
         }))}
         visitors={joining.map((v) => ({ id: v.fellowId, name: v.name, home: v.home?.label ?? "", planned: v.planned }))}
         candidates={fellows
-          .filter((f) => !f.cohortIds.includes(cohort.id))
+          .filter((f) => !f.cohortIds.includes(cohort.id) && !f.status)
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((f) => ({ id: f.id, name: f.name, home: cohortLabel(f) }))}
       />

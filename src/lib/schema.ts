@@ -38,6 +38,8 @@ export const F = {
     // The fellow's row in Confirmation Form.
     confirmation: "fldk8sBVrdZaXTKq1",
     status: "fld1DlcQ9NedODAzj",
+    // Why they dropped out or declined, if known. Only admins see it.
+    statusReason: "fldtMRkBmr04Lwur9",
   },
   applicants: {
     schoolEmail: "fld8Q9YmTp9eBuFBC",

@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LeftBadge } from "@/components/CohortPeople";
 import { send } from "@/lib/client";
 import type { AttendanceStatus } from "@/lib/schema";
 
-// `away` names the cohort a fellow was moved to for this week.
-type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string };
+// `away` names the cohort a fellow was moved to for this week. `left` is
+// "Dropped out" or "Declined": they're listed, greyed, with nothing to mark.
+type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string; left?: string };
 // `planned` is a visitor the host hasn't marked present yet.
 type Other = { id: string; name: string; home: string; planned?: boolean };
 
@@ -83,8 +85,9 @@ export default function Attendance({
     router.refresh();
   }
 
-  const counts = OPTIONS.map((o) => ({ ...o, n: members.filter((m) => status[m.id] === o.value).length })).filter((o) => o.n);
-  const unmarked = members.filter((m) => !status[m.id]).length;
+  const active = members.filter((m) => !m.left);
+  const counts = OPTIONS.map((o) => ({ ...o, n: active.filter((m) => status[m.id] === o.value).length })).filter((o) => o.n);
+  const unmarked = active.filter((m) => !status[m.id]).length;
   const q = query.trim().toLowerCase();
   const matches = q ? candidates.filter((c) => !guests.some((g) => g.id === c.id) && c.name.toLowerCase().includes(q)).slice(0, 6) : [];
 
@@ -103,7 +106,12 @@ export default function Attendance({
       )}
 
       <ul className="card mt-3 px-4">
-        {members.map((m) => (
+        {members.map((m) => m.left ? (
+          <li key={m.id} className="flex flex-wrap items-center gap-2 border-b border-line py-3 opacity-60 last:border-b-0">
+            <span className="text-[15px] font-semibold">{m.name}</span>
+            <LeftBadge status={m.left} />
+          </li>
+        ) : (
           <li key={m.id} className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[15px] font-semibold">
               {m.name}

@@ -188,6 +188,7 @@ const EXTRA_FIELDS = {
     link("Applicant", "Applicants"),
     ...[1, 2, 3, 4, 5, 6].map((n) => select(`Week ${n} attendance`, ATTENDANCE)),
     select("Status", ["Dropped out", "Declined"]),
+    long("Status reason"),
     { name: "Feedback given", type: "multipleSelects", options: { choices: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Week ${n}` })) }, description: "Weeks they sent session feedback. Only marks that they did; the feedback itself isn't linked to them." },
   ],
   Facilitators: [text("Discord ID", "Their Discord user ID (a number), for the cohort channels.")],

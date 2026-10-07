@@ -33,8 +33,10 @@ export type Fellow = Person & {
   // Filled in the confirmation form.
   confirmed: boolean;
   timetable: string;
-  // "Dropped out" or "Declined", or "" while they're in the fellowship.
+  // "Dropped out" or "Declined", or "" while they're in the fellowship, and
+  // why, if an admin noted it.
   status: string;
+  statusReason: string;
   feedbackWeeks: number[];
   attendance: Record<number, AttendanceStatus | "">;
 };
@@ -163,6 +165,7 @@ export const getRoster = cache(async () => {
       confirmed: ids(r.fields[F.fellows.confirmation]).length > 0,
       timetable: str(r.fields[F.fellows.timetable]).trim(),
       status: choice(r.fields[F.fellows.status]),
+      statusReason: str(r.fields[F.fellows.statusReason]).trim(),
       feedbackWeeks: weekNumbers(r.fields[F.fellows.feedbackGiven]),
       cohortIds: ids(r.fields[F.fellows.cohort]),
       attendance: Object.fromEntries(
@@ -775,6 +778,7 @@ const standIn = (id: string, name: string): Fellow => ({
   confirmed: false,
   timetable: "",
   status: "",
+  statusReason: "",
   feedbackWeeks: [],
   attendance: {},
 });

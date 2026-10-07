@@ -21,6 +21,7 @@ export type PersonRow = {
   account: string; // the email they signed up with, or ""
   confirmed: boolean;
   status: string; // "" while in the fellowship
+  statusReason: string;
   // Fellows only: each week's attendance, and where they went on weeks they
   // sat in on another cohort.
   attendance: Record<number, AttendanceStatus | "">;
@@ -298,6 +299,7 @@ function PeopleTable({
                 >
                   {p.role === "facilitator" ? "Facilitator" : "Fellow"}
                 </span>
+                {p.status && p.statusReason && <span className="mt-0.5 block max-w-[320px] text-[12.5px] text-muted">{p.statusReason}</span>}
                 {p.sent.length > 0 && (
                   <button
                     type="button"
@@ -351,6 +353,7 @@ function PeopleTable({
                   <button
                     type="button"
                     onClick={() => onStatus(p)}
+                    title={p.statusReason || undefined}
                     className={`text-[13px] font-semibold ${p.status ? "text-danger" : "text-muted"} hover:text-accent`}
                   >
                     {p.status || "In"}
@@ -376,9 +379,11 @@ function PeopleTable({
 function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void }) {
   const router = useRouter();
   const [target, setTarget] = useState<string | null>(null);
+  const [reason, setReason] = useState(person.statusReason);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const options = ["", ...FELLOW_STATUSES].filter((s) => s !== person.status);
+  // Choosing their current status again edits the reason.
+  const options = ["", ...FELLOW_STATUSES].filter((s) => s || person.status);
   const label = (s: string) => s || "In the fellowship";
 
   if (target === null) return <Chips label="Change to" options={options} value="" onChange={setTarget} format={label} />;
@@ -386,7 +391,7 @@ function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void 
   async function save() {
     setBusy(true);
     setError("");
-    const result = await send("PATCH", "/api/admin/fellows", { fellow: person.id, status: target });
+    const result = await send("PATCH", "/api/admin/fellows", { fellow: person.id, status: target, reason });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     onDone();
@@ -400,9 +405,16 @@ function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void 
       </p>
       <p className="mt-2 text-[14px] text-text-secondary">
         {target
-          ? "They come off their facilitator's attendance list and the cohort planner. Their cohort and attendance stay on record, and they can still sign in."
+          ? "Their facilitator still sees them, greyed out and marked as not participating, and they come off the cohort planner. Their cohort and attendance stay on record, and they can still sign in."
           : "They go back on their cohort's attendance list and into the cohort planner."}
       </p>
+      {target && (
+        <label className="mt-4 block">
+          <span className="text-sm font-semibold">Reason</span>
+          <span className="ml-1.5 text-[13px] text-muted">optional, only admins see it</span>
+          <textarea className="field mt-1.5" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
       <div className="mt-5 flex gap-3">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
           {busy ? "Saving…" : "Yes, change it"}
