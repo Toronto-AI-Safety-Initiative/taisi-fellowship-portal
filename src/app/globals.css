@@ -347,3 +347,8 @@ dialog.sheet::backdrop {
     animation: none;
   }
 }
+
+/* Diagonal lines, for "hasn't happened yet" in charts. */
+.hatch {
+  background: repeating-linear-gradient(135deg, var(--color-line) 0 2px, transparent 2px 6px);
+}

@@ -7,7 +7,7 @@ import { CohortCard, DocLink } from "@/components/admin/Cohorts";
 import type { Cohort, SentEmail } from "@/lib/data";
 import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
-import StatTiles, { type Metric } from "@/components/admin/StatTiles";
+import StatTiles, { type Metric, type WeekCounts } from "@/components/admin/StatTiles";
 import { send } from "@/lib/client";
 import { ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
 
@@ -61,9 +61,12 @@ export default function People({
   facilitatorList,
   backgrounds,
   extraStats = [],
+  attendanceWeeks = [],
 }: {
-  // More numbers the server worked out, for the tiles at the top.
+  // More numbers the server worked out, for the tiles at the top, and the
+  // attendance chart's weeks.
   extraStats?: Metric[];
+  attendanceWeeks?: WeekCounts[];
   backgrounds: Record<string, Background>;
   requests: SignupRequest[];
   candidates: Candidate[];
@@ -97,6 +100,7 @@ export default function People({
           { key: "discord", value: `${fellows.filter((f) => f.discord).length} of ${fellows.length}`, label: "fellows gave a Discord ID" },
           ...extraStats,
         ]}
+        weeks={attendanceWeeks}
       />
 
       {requests.length > 0 && (
@@ -278,7 +282,7 @@ function PeopleTable({
             {cohortOf && <th className="py-2 pr-4 font-semibold">Cohort</th>}
             <th className="py-2 pr-4 font-semibold">Email</th>
             <th className="py-2 pr-4 font-semibold">Discord</th>
-            <th className="py-2 pr-4 font-semibold">Confirmation form</th>
+            <th className="py-2 pr-4 text-center font-semibold">Confirmation form</th>
             {WEEKS.map((w) => (
               <th key={w} className="w-11 px-1 py-2 text-center font-semibold">
                 W{w}
@@ -332,7 +336,7 @@ function PeopleTable({
               {cohortOf && <td className="py-2 pr-4 text-[13px] text-text-secondary">{cohortOf(p.id) || <span className="text-muted">None</span>}</td>}
               <td className="py-2 pr-4">{p.email ? <Copyable text={p.email} /> : <span className="text-muted">None</span>}</td>
               <td className="py-2 pr-4">{p.discord ? <Copyable text={p.discord} /> : <span className="text-muted">{p.role === "fellow" ? "Not yet" : ""}</span>}</td>
-              <td className="py-2 pr-4">{p.role === "fellow" ? p.confirmed ? <Done /> : <Missing /> : null}</td>
+              <td className="py-2 pr-4 text-center">{p.role === "fellow" ? p.confirmed ? <Done /> : <Missing /> : null}</td>
               {WEEKS.map((w) => {
                 const status = p.role === "fellow" ? p.attendance[w] : "";
                 const move = p.role === "fellow" ? p.moves.find((m) => m.week === w) : undefined;

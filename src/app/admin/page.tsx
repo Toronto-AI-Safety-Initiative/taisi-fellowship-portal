@@ -17,7 +17,7 @@ import Sessions from "@/components/admin/Sessions";
 import TabMenu from "@/components/admin/TabMenu";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, recent } from "@/lib/requests";
-import { sessionWeek, torontoToday } from "@/lib/schedule";
+import { sessionDate, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
 import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
@@ -90,7 +90,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     );
     body = (
       <People
-        extraStats={peopleStats(roster, sessionRequests, torontoToday())}
+        extraStats={peopleStats(roster, sessionRequests, torontoToday()).metrics}
+        attendanceWeeks={peopleStats(roster, sessionRequests, torontoToday()).weeks}
         requests={requests}
         facilitatorList={roster.facilitators.map((f) => ({ id: f.id, name: f.name }))}
         backgrounds={Object.fromEntries(backgrounds)}
@@ -270,31 +271,58 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   );
 }
 
-// Numbers an admin can add to the top of the People tab. "Latest session"
-// is each fellow's own cohort's most recent session.
+// Numbers an admin can add to the top of the People tab, and the attendance
+// chart. A session counts once it has happened: before today, or today if
+// the fellow is already marked for it. Unmarked people are counted apart, so
+// a session that hasn't happened or hasn't been marked doesn't read as
+// absence.
+const CAME = ["Fully present", "Left early", "Attended different cohort"];
 function peopleStats(roster: Awaited<ReturnType<typeof getRoster>>, requests: Awaited<ReturnType<typeof getRequests>>, today: string) {
   const active = roster.fellows.filter((f) => !f.status);
-  const latest = (f: (typeof active)[number]) => {
+  const inCohort = active.flatMap((f) => {
     const c = roster.cohorts.find((x) => x.id === f.cohortIds[0]);
-    if (!c?.meeting.first || c.meeting.first > today) return null;
-    return sessionWeek(c.meeting.first, today);
-  };
-  const withSession = active.flatMap((f) => {
-    const w = latest(f);
-    return w ? [{ f, w }] : [];
+    return c?.meeting.first ? [{ f, first: c.meeting.first }] : [];
   });
-  const came = withSession.filter(({ f, w }) => ["Fully present", "Left early", "Attended different cohort"].includes(f.attendance[w] ?? "")).length;
-  const noWord = withSession.filter(({ f, w }) => f.attendance[w] === "Absent without warning").length;
-  const feedback = withSession.filter(({ f, w }) => f.feedbackWeeks.includes(w)).length;
+  type State = "came" | "absent" | "unmarked" | "upcoming";
+  const stateOf = (f: (typeof active)[number], first: string, w: number): State => {
+    const date = sessionDate(first, w) ?? "";
+    const mark = f.attendance[w] ?? "";
+    const held = date < today || (date === today && mark !== "" && mark !== "Absent with warning");
+    if (!held) return "upcoming";
+    return CAME.includes(mark) ? "came" : mark ? "absent" : "unmarked";
+  };
+  // Each fellow's latest session that has happened.
+  const latest = inCohort.flatMap(({ f, first }) => {
+    const w = [...WEEK_SESSIONS].reverse().find((n) => stateOf(f, first, n) !== "upcoming");
+    return w ? [{ f, first, w, state: stateOf(f, first, w) }] : [];
+  });
+  const came = latest.filter((x) => x.state === "came").length;
+  const unmarked = latest.filter((x) => x.state === "unmarked").length;
+  const noWord = latest.filter(({ f, w }) => f.attendance[w] === "Absent without warning").length;
+  const feedback = latest.filter(({ f, w }) => f.feedbackWeeks.includes(w)).length;
   const open = requests.filter((r) => r.status === "Pending" || r.status === "Waiting");
-  return [
-    { key: "active", value: String(active.length), label: "fellows in the fellowship" },
-    { key: "cohorts", value: String(roster.cohorts.length), label: "cohorts" },
-    { key: "unplaced", value: String(active.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).length), label: "fellows not in a cohort" },
-    { key: "came", value: `${came} of ${withSession.length}`, label: "came to their latest session" },
-    { key: "noWord", value: String(noWord), label: "absent without warning at their latest session" },
-    { key: "feedback", value: `${feedback} of ${withSession.length}`, label: "sent feedback on their latest session" },
-    { key: "openRequests", value: String(open.length), label: "session requests waiting for a decision" },
-    { key: "permanentRequests", value: String(open.filter((r) => r.kind === "Permanent change").length), label: "asking to change cohort" },
-  ];
+  const weeks = WEEK_SESSIONS.map((w) => {
+    const counts = { came: 0, absent: 0, unmarked: 0, upcoming: 0 };
+    for (const { f, first } of inCohort) counts[stateOf(f, first, w)]++;
+    return { week: w, ...counts };
+  });
+  return {
+    metrics: [
+      { key: "active", value: String(active.length), label: "fellows in the fellowship" },
+      { key: "cohorts", value: String(roster.cohorts.length), label: "cohorts" },
+      { key: "unplaced", value: String(active.filter((f) => !roster.cohorts.some((c) => c.id === f.cohortIds[0])).length), label: "fellows not in a cohort" },
+      {
+        key: "came",
+        value: `${came} of ${latest.length - unmarked}`,
+        label: `came to their latest session${unmarked ? ` · ${unmarked} not marked yet` : ""}`,
+      },
+      { key: "noWord", value: String(noWord), label: "absent without warning at their latest session" },
+      { key: "feedback", value: `${feedback} of ${latest.length}`, label: "sent feedback on their latest session" },
+      { key: "openRequests", value: String(open.length), label: "session requests waiting for a decision" },
+      { key: "permanentRequests", value: String(open.filter((r) => r.kind === "Permanent change").length), label: "asking to change cohort" },
+      { key: "attendanceChart", value: "", label: "Attendance by week (chart)" },
+    ],
+    weeks,
+  };
 }
+const WEEK_SESSIONS = [1, 2, 3, 4, 5, 6];
