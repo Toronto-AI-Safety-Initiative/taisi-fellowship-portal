@@ -3,7 +3,7 @@ import { fail, int, text, withViewer } from "@/lib/api";
 import { create, expire, isRecordId, update } from "@/lib/airtable";
 import { getRoster, getVisits, type Fellow } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
-import { approve, decline, dayDate, findLoop, getRequests, isOpen, markAbsent, type SessionRequest } from "@/lib/requests";
+import { approve, approvePermanent, decline, dayDate, findLoop, getRequests, isOpen, markAbsent, type SessionRequest } from "@/lib/requests";
 import { sessionDate, torontoToday } from "@/lib/schedule";
 import { ATTENDANCE_FIELDS, F, T, type RequestKind } from "@/lib/schema";
 
@@ -15,6 +15,34 @@ export const POST = withViewer(
     const fellow = viewer.person as Fellow;
     const home = viewer.cohorts[0];
     if (!home) return fail(400, "You aren't in a cohort yet.");
+
+    // A permanent move: just the request, for an admin to decide.
+    if (body.kind === "Permanent change") {
+      const roster = await getRoster();
+      const to = roster.cohorts.find((c) => c.id === body.to && c.id !== home.id);
+      if (!to) return fail(400, "Pick the cohort you'd like to move to.");
+      const earlier = (await getRequests()).filter((r) => r.fellowId === fellow.id && r.kind === "Permanent change" && isOpen(r));
+      if (earlier.length) await update(T.requests, earlier.map((r) => ({ id: r.id, fields: { [F.requests.status]: "Withdrawn" } })), { typecast: true });
+      await create(
+        T.requests,
+        [
+          {
+            [F.requests.name]: `${fellow.name} to ${to.label} permanently`,
+            [F.requests.fellow]: [fellow.id],
+            [F.requests.week]: 0,
+            [F.requests.date]: torontoToday(),
+            [F.requests.from]: [home.id],
+            [F.requests.to]: [to.id],
+            [F.requests.kind]: "Permanent change",
+            [F.requests.status]: "Pending",
+            [F.requests.reason]: text(body.reason, 2000).trim(),
+          },
+        ],
+        { typecast: true },
+      );
+      await expire("requests");
+      return NextResponse.json({ ok: true, status: "Pending", loop: 0 });
+    }
     const week = int(body.week, 1, 6);
     // Every request is for a session they can't make, switching or not.
     const kind: RequestKind = "Can't make it";
@@ -117,10 +145,12 @@ export const PATCH = withViewer(
     const r = (await getRequests()).find((x) => x.id === body.id);
     if (!r || !isOpen(r) || !r.toId) return fail(404, "That request was already decided or withdrawn.");
     const facilitator = viewer.account.role === "facilitator";
+    if (facilitator && r.kind === "Permanent change") return fail(403, "Admins decide permanent changes.");
     if (facilitator && !viewer.cohorts.some((c) => c.id === r.fromId || c.id === r.toId)) return fail(403, "That request isn't for your cohort.");
     const [roster, visits] = await Promise.all([getRoster(), getVisits()]);
     const by = facilitator ? `${viewer.person.name} (facilitator)` : `${viewer.account.email} (admin)`;
-    if (body.decision === "approve") await approve([r], by, { fellows: roster.fellows, cohorts: roster.cohorts, visits });
+    if (body.decision === "approve" && r.kind === "Permanent change") await approvePermanent(r, by, roster);
+    else if (body.decision === "approve") await approve([r], by, { fellows: roster.fellows, cohorts: roster.cohorts, visits });
     else if (body.decision === "decline") await decline(r, by, roster);
     else return fail(400, "Approve or decline.");
     return NextResponse.json({ ok: true });

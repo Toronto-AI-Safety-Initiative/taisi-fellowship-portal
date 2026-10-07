@@ -6,10 +6,11 @@ import { send } from "@/lib/client";
 import { FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES } from "@/lib/schema";
 import Chips, { Star } from "./Chips";
 import Menu from "./Menu";
+import CohortChange, { type CohortOption, type CohortRequest } from "./CohortChange";
 import SessionSwitch, { type MyRequest, type SwitchWeek } from "./SessionSwitch";
 import Sheet from "./Sheet";
 
-type Kind = "session" | "anonymous" | "report" | "switch";
+type Kind = "session" | "anonymous" | "report" | "switch" | "cohort";
 
 // The top bar's form button, and the More menu beside it (the handbook for
 // facilitators, anonymous feedback, sign out). Each form writes one row to
@@ -28,7 +29,10 @@ export default function FeedbackButtons({
   cohorts = [],
   handbook = false,
   switcher,
+  cohortChange,
 }: {
+  // Fellows: the other cohorts, for "Change cohort".
+  cohortChange?: { current: string; options: CohortOption[]; request: CohortRequest; capacity: number };
   // Fellows: their upcoming sessions, for "Miss or switch a session".
   switcher?: { weeks: SwitchWeek[]; requests: MyRequest[]; capacity: number };
   // A facilitator's cohorts, so the session report can say which one.
@@ -79,6 +83,7 @@ export default function FeedbackButtons({
       <Menu
         items={[
           ...(switcher ? [{ label: "Miss or switch a session", onSelect: () => setOpen("switch") }] : []),
+          ...(cohortChange ? [{ label: "Change cohort", onSelect: () => setOpen("cohort") }] : []),
           ...(handbook ? [{ label: "Facilitation handbook", href: "/handbook" }] : []),
           links.anonymous
             ? { label: "Anonymous feedback", href: links.anonymous, external: true }
@@ -92,6 +97,11 @@ export default function FeedbackButtons({
       {switcher && (
         <Sheet panel open={open === "switch"} onClose={close} title="Miss or switch a session">
           <SessionSwitch {...switcher} />
+        </Sheet>
+      )}
+      {cohortChange && (
+        <Sheet panel open={open === "cohort"} onClose={close} title="Change cohort">
+          <CohortChange {...cohortChange} />
         </Sheet>
       )}
       <Sheet panel open={open === "anonymous"} onClose={close} title="Anonymous feedback">

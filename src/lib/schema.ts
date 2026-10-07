@@ -371,8 +371,10 @@ export const GOVERNANCE_TRACK = CURRICULA[1].track;
 // fellow misses their own session and may ask to switch. "Only if I can
 // switch" is left for older rows. A switch waits for an admin or facilitator
 // (Pending) unless it closes a loop of switches; missing a session without
-// switching is just noted.
-export const REQUEST_KINDS = ["Can't make it", "Only if I can switch"] as const;
+// switching is just noted. "Permanent change" asks to move to another cohort
+// for good (Week is 0); only admins decide those, and approving one changes
+// the fellow's Cohort.
+export const REQUEST_KINDS = ["Can't make it", "Only if I can switch", "Permanent change"] as const;
 export const REQUEST_STATUSES = ["Pending", "Waiting", "Approved", "Declined", "Withdrawn", "Noted"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];

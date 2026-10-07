@@ -7,6 +7,7 @@ import { CohortCard, DocLink } from "@/components/admin/Cohorts";
 import type { Cohort, SentEmail } from "@/lib/data";
 import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
+import StatTiles, { type Metric } from "@/components/admin/StatTiles";
 import { send } from "@/lib/client";
 import { ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
 
@@ -59,7 +60,10 @@ export default function People({
   groups,
   facilitatorList,
   backgrounds,
+  extraStats = [],
 }: {
+  // More numbers the server worked out, for the tiles at the top.
+  extraStats?: Metric[];
   backgrounds: Record<string, Background>;
   requests: SignupRequest[];
   candidates: Candidate[];
@@ -85,12 +89,16 @@ export default function People({
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat value={`${fellows.filter((f) => f.confirmed).length} of ${fellows.length}`} label="fellows filled out the confirmation form" />
-        <Stat value={`${fellows.filter((f) => f.account).length} of ${fellows.length}`} label="fellows have an account" />
-        <Stat value={`${facilitators.filter((f) => f.account).length} of ${facilitators.length}`} label="facilitators have an account" />
-        <Stat value={String(left)} label="dropped out or declined" />
-      </div>
+      <StatTiles
+        metrics={[
+          { key: "confirmed", value: `${fellows.filter((f) => f.confirmed).length} of ${fellows.length}`, label: "fellows filled out the confirmation form" },
+          { key: "fellowAccounts", value: `${fellows.filter((f) => f.account).length} of ${fellows.length}`, label: "fellows have an account" },
+          { key: "facilitatorAccounts", value: `${facilitators.filter((f) => f.account).length} of ${facilitators.length}`, label: "facilitators have an account" },
+          { key: "left", value: String(left), label: "dropped out or declined" },
+          { key: "discord", value: `${fellows.filter((f) => f.discord).length} of ${fellows.length}`, label: "fellows gave a Discord ID" },
+          ...extraStats,
+        ]}
+      />
 
       {requests.length > 0 && (
         <section className="mt-8">
@@ -523,14 +531,6 @@ function CopyButton({ text, label, small = false }: { text: string; label: strin
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="card px-4 py-3">
-      <p className="text-[24px] font-semibold tabular-nums">{value}</p>
-      <p className="text-[13px] text-text-secondary">{label}</p>
-    </div>
-  );
-}
 
 const Done = ({ title }: { title?: string }) => (
   <span className="text-live" title={title}>

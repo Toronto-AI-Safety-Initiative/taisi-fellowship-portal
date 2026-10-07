@@ -8,7 +8,8 @@ import type { RequestRow } from "@/lib/requests";
 // Session requests for admins (all of them) and facilitators (their
 // cohort's): open ones with Approve and Decline, then what was decided and
 // by whom.
-export default function RequestList({ rows, capacity, empty }: { rows: RequestRow[]; capacity: number; empty: string }) {
+// Facilitators (`admin` false) see permanent changes but can't decide them.
+export default function RequestList({ rows, capacity, empty, admin = false }: { rows: RequestRow[]; capacity: number; empty: string; admin?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -41,7 +42,7 @@ export default function RequestList({ rows, capacity, empty }: { rows: RequestRo
                   {r.to ? (
                     <>
                       {r.from} → {r.to}
-                      <span className="text-muted"> · {r.kind === "Can't make it" ? "can't make their own" : "only if the switch works"}</span>
+                      <span className="text-muted"> · {r.permanent ? "permanent change" : r.kind === "Can't make it" ? "can't make their own" : "only if the switch works"}</span>
                     </>
                   ) : (
                     <>Can&apos;t make it, not switching</>
@@ -49,7 +50,7 @@ export default function RequestList({ rows, capacity, empty }: { rows: RequestRo
                 </p>
                 {r.toCount && open && (
                   <p className={`text-[12.5px] ${full ? "text-danger" : "text-muted"}`}>
-                    {r.to} has {r.toCount.expected} of {capacity}
+                    {r.to} has {r.toCount.expected} of {capacity}{r.permanent ? " fellows" : " expected"}
                     {r.toCount.joining > 1 && `, ${r.toCount.joining - 1} others asking to join`}
                     {r.toCount.leaving > 0 && `, ${r.toCount.leaving} asking to leave`}
                   </p>
@@ -57,7 +58,9 @@ export default function RequestList({ rows, capacity, empty }: { rows: RequestRo
                 {r.reason && <p className="mt-0.5 text-[13px] text-text-secondary">&ldquo;{r.reason}&rdquo;</p>}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {open && r.to ? (
+                {open && r.to && r.permanent && !admin ? (
+                  <span className="text-right text-[12.5px] text-muted">Waiting for an admin</span>
+                ) : open && r.to ? (
                   <>
                     <button type="button" className="btn btn-primary px-3 py-1.5 text-[13px]" disabled={!!busy} onClick={() => decide(r.id, "approve")}>
                       {busy === r.id ? "Saving…" : "Approve"}

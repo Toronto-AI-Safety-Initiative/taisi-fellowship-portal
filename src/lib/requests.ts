@@ -184,11 +184,31 @@ export async function decline(r: SessionRequest, by: string, ctx: { fellows: Fel
   await expire("requests");
 }
 
+// Moves a fellow to another cohort for good, and tells them.
+export async function approvePermanent(r: SessionRequest, by: string, ctx: { fellows: Fellow[]; cohorts: Cohort[] }) {
+  const fellow = ctx.fellows.find((f) => f.id === r.fellowId);
+  const to = ctx.cohorts.find((c) => c.id === r.toId);
+  if (!fellow || !to) return;
+  await update(T.fellows, [{ id: fellow.id, fields: { [F.fellows.cohort]: [to.id] } }]);
+  await update(T.requests, [{ id: r.id, fields: { [F.requests.status]: "Approved", [F.requests.decidedBy]: by, [F.requests.decidedAt]: new Date().toISOString() } }], { typecast: true });
+  const day = to.meeting.day ? `${to.meeting.day}s` : "";
+  await emailFellow(fellow, `You're moving to ${facilitatorOf(to)}`, [
+    `Hi ${fellow.name.split(" ")[0]},`,
+    `Your request is approved: from now on you're in ${facilitatorOf(to)}.`,
+    `They meet ${[day, to.meeting.start && to.meeting.end ? `${clock(to.meeting.start)} to ${clock(to.meeting.end)}` : "", [to.location, to.address].filter(Boolean).join(", ")].filter(Boolean).join(", ")}.`,
+    `Your portal shows your new cohort now.`,
+    `This is an automatic email, so replies aren't read.`,
+    `TAISI`,
+  ]);
+  await expire("requests", "roster");
+}
+
 // Requests as the admin and facilitator lists show them, open ones first:
 // who, which week, from and to where, how full the cohort they'd join is,
 // and who decided. `reasonFor` says whether this viewer may see the reason.
 export type RequestRow = {
   id: string;
+  permanent: boolean;
   name: string;
   when: string;
   from: string;
@@ -208,8 +228,9 @@ export function describe(rows: SessionRequest[], ctx: { fellows: Fellow[]; cohor
     .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.date.localeCompare(b.date) || a.created.localeCompare(b.created))
     .map((r) => ({
       id: r.id,
+      permanent: r.kind === "Permanent change",
       name: ctx.fellows.find((f) => f.id === r.fellowId)?.name ?? "Someone",
-      when: `Week ${r.week} · ${dayDate(r.date)}`,
+      when: r.kind === "Permanent change" ? `Permanent, asked ${dayDate(r.created.slice(0, 10))}` : `Week ${r.week} · ${dayDate(r.date)}`,
       from: label(r.fromId),
       to: label(r.toId),
       kind: r.kind,
@@ -218,10 +239,18 @@ export function describe(rows: SessionRequest[], ctx: { fellows: Fellow[]; cohor
       decided: r.decidedBy
         ? `${r.decidedBy}${r.decidedAt ? `, ${new Date(r.decidedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" })}` : ""}`
         : "",
-      toCount: r.toId ? (headcounts(ctx.cohorts, ctx.fellows, ctx.visits, ctx.requests, r.week).get(r.toId) ?? null) : null,
+      toCount: !r.toId
+        ? null
+        : r.kind === "Permanent change"
+          ? {
+              expected: ctx.fellows.filter((f) => !f.status && f.cohortIds[0] === r.toId).length,
+              joining: ctx.requests.filter((x) => isOpen(x) && x.kind === "Permanent change" && x.toId === r.toId).length,
+              leaving: ctx.requests.filter((x) => isOpen(x) && x.kind === "Permanent change" && x.fromId === r.toId).length,
+            }
+          : (headcounts(ctx.cohorts, ctx.fellows, ctx.visits, ctx.requests, r.week).get(r.toId) ?? null),
     }));
 }
 
 // Worth listing: sessions still to come, or decided in the last two weeks.
 export const recent = (r: SessionRequest, today: string) =>
-  r.status !== "Withdrawn" && (r.date >= today || (!!r.decidedAt && Date.now() - Date.parse(r.decidedAt) < 14 * 864e5));
+  r.status !== "Withdrawn" && ((r.kind === "Permanent change" && isOpen(r)) || r.date >= today || (!!r.decidedAt && Date.now() - Date.parse(r.decidedAt) < 14 * 864e5));

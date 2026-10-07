@@ -203,13 +203,39 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       capacity: CAPACITY,
       weeks: switchWeeks,
       requests: requests
-        .filter((r) => r.fellowId === viewer.person.id && r.status !== "Withdrawn" && switchWeeks.some((x) => x.week === r.week))
+        .filter((r) => r.fellowId === viewer.person.id && r.status !== "Withdrawn" && r.kind !== "Permanent change" && switchWeeks.some((x) => x.week === r.week))
         .map((r) => {
           const to = roster.cohorts.find((c) => c.id === r.toId);
           const toDate = to ? sessionDate(to.meeting.first, r.week) : null;
           return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", toWhen: toDate ? `Week ${r.week} · ${shortDate(toDate)}` : "", reason: r.reason };
         }),
     };
+  }
+  // "Change cohort": every other cohort, with how many fellows it has, and
+  // their latest request to move for good.
+  let cohortChange: Parameters<typeof FeedbackButtons>[0]["cohortChange"];
+  let permanent: { toName: string; status: string } | null = null;
+  if (isFellow && cohort) {
+    const latest = (await getRequests())
+      .filter((r) => r.fellowId === viewer.person.id && r.kind === "Permanent change" && r.status !== "Withdrawn")
+      .sort((a, b) => b.created.localeCompare(a.created))[0];
+    const toOf = (id: string) => roster.cohorts.find((c) => c.id === id);
+    const recentEnough = latest && (latest.status === "Pending" || Date.now() - Date.parse(latest.decidedAt || latest.created) < 14 * 864e5);
+    cohortChange = {
+      current: cohortName(cohort),
+      capacity: CAPACITY,
+      request: latest && recentEnough ? { id: latest.id, status: latest.status, toName: toOf(latest.toId) ? cohortName(toOf(latest.toId)!) : "another cohort", reason: latest.reason } : null,
+      options: roster.cohorts
+        .filter((c) => c.id !== cohort.id)
+        .map((c) => ({
+          id: c.id,
+          name: cohortName(c),
+          line: [meetingTime(c), c.location].filter(Boolean).join(", "),
+          track: c.track ? trackShort(c.track) : "",
+          members: roster.fellows.filter((f) => !f.status && f.cohortIds[0] === c.id).length,
+        })),
+    };
+    if (cohortChange.request) permanent = { toName: cohortChange.request.toName, status: cohortChange.request.status };
   }
   const [logs, note] = isAdmin
     ? [[], { notes: "", guide: "" }]
@@ -289,6 +315,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <FeedbackButtons
             handbook={!isFellow}
             switcher={switcher}
+            cohortChange={cohortChange}
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
             cohorts={isFellow ? [] : viewer.cohorts.map((c) => ({ id: c.id, label: c.label }))}
@@ -323,10 +350,22 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         notes={isAdmin ? undefined : <NotesPanel key={week} week={week} initial={note.notes} />}
       >
         {/* What they've told us about upcoming sessions, and where each stands. */}
-        {isFellow && switcher && switcher.requests.length > 0 && (
+        {isFellow && switcher && (switcher.requests.length > 0 || permanent) && (
           <section className="card mb-5 px-5 py-4">
             <p className="text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Your session changes</p>
             <ul className="mt-2 space-y-1.5">
+              {permanent && (
+                <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14.5px]">
+                  <span>
+                    Move to <span className="font-semibold">{permanent.toName}</span> for good
+                  </span>
+                  <span
+                    className={`rounded-full px-2 text-[12px] leading-[20px] font-semibold ${permanent.status === "Approved" ? "bg-live/15 text-live" : permanent.status === "Declined" ? "bg-danger/10 text-danger" : "bg-black/[0.06] text-text-secondary"}`}
+                  >
+                    {permanent.status === "Pending" ? "Waiting for approval" : permanent.status}
+                  </span>
+                </li>
+              )}
               {switcher.requests
                 .slice()
                 .sort((a, b) => a.week - b.week)
