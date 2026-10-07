@@ -31,6 +31,8 @@ html {
 }
 
 body {
+  /* Nothing pans sideways on a phone, even if something is too wide. */
+  overflow-x: clip;
   font-family: var(--font-sans);
   color: var(--color-text);
   background: var(--color-paper);

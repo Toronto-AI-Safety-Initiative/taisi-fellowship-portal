@@ -13,6 +13,7 @@ export default function Sheet({
   subtitle,
   guard = false,
   panel = false,
+  small = false,
   children,
 }: {
   open: boolean;
@@ -21,6 +22,8 @@ export default function Sheet({
   subtitle?: string;
   guard?: boolean;
   panel?: boolean;
+  // A short prompt, like a confirmation.
+  small?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -48,7 +51,7 @@ export default function Sheet({
   return (
     <dialog
       ref={ref}
-      className={panel ? "sheet sheet-panel" : "sheet"}
+      className={panel ? "sheet sheet-panel" : small ? "sheet !w-[min(400px,calc(100vw-24px))]" : "sheet"}
       onKeyDown={(e) => {
         // A panel isn't modal, so Escape doesn't close it on its own.
         if (panel && e.key === "Escape") requestClose();

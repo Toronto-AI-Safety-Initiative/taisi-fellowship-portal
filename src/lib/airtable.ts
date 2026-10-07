@@ -19,8 +19,14 @@ function headers() {
   return { Authorization: `Bearer ${pat}`, "Content-Type": "application/json" };
 }
 
+// Airtable allows 5 requests a second per base and answers 429 past that,
+// so a busy moment waits and tries again rather than failing the page.
 async function send(path: string, init: RequestInit & { next?: { revalidate: number; tags: string[] } }) {
-  const res = await fetch(`${API}/${path}`, { ...init, headers: headers() });
+  let res = await fetch(`${API}/${path}`, { ...init, headers: headers() });
+  for (let wait = 500; res.status === 429 && wait <= 8000; wait *= 2) {
+    await new Promise((r) => setTimeout(r, wait));
+    res = await fetch(`${API}/${path}`, { ...init, headers: headers() });
+  }
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`Airtable ${init.method || "GET"} ${path.split("?")[0]} failed (${res.status}): ${body}`);
@@ -28,7 +34,22 @@ async function send(path: string, init: RequestInit & { next?: { revalidate: num
   return res.json();
 }
 
+// Each page is cached on its own, so a cached first page can carry a
+// "next page" token Airtable has since expired. When it's refused, the whole
+// list is read again fresh.
 export async function list(
+  table: string,
+  options: { fields?: string[]; filter?: string; cache: Cache },
+): Promise<AirRecord[]> {
+  try {
+    return await listPages(table, options);
+  } catch (err) {
+    if (options.cache === "none" || !String(err).includes("LIST_RECORDS_ITERATOR_NOT_AVAILABLE")) throw err;
+    return listPages(table, { ...options, cache: "none" });
+  }
+}
+
+async function listPages(
   table: string,
   { fields, filter, cache }: { fields?: string[]; filter?: string; cache: Cache },
 ): Promise<AirRecord[]> {

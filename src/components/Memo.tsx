@@ -22,11 +22,11 @@ export function MemoEditor({ cohortId, week, initial }: { cohortId: string; week
   const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Folded away or not, remembered on this device.
-  const [open, setOpen] = useState(true);
+  // Folded away unless opened, remembered on this device.
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     try {
-      if (localStorage.getItem("memo-folded") === "1") setOpen(false);
+      if (localStorage.getItem("memo-folded") === "0") setOpen(true);
     } catch {}
   }, []);
   const toggle = () => {
@@ -60,9 +60,11 @@ export function MemoEditor({ cohortId, week, initial }: { cohortId: string; week
           {open ? "Hide" : "Show"}
         </button>
       </div>
+      <p className="mt-0.5 text-[13px] text-muted">
+        Optionally add a memo you&apos;d like fellows to see on their reading page for this week, as they go through the readings.
+      </p>
       {open && (
         <>
-      <p className="text-[12.5px] text-muted">Fellows see this above this week&apos;s readings.</p>
       <textarea id={`memo-${week}`} className="field mt-2" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex items-center gap-3">
         <button type="button" className="btn btn-primary px-3 py-1.5 text-[13px]" disabled={busy || text === saved} onClick={save}>

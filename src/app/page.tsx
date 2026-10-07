@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import Attendance from "@/components/Attendance";
 import CohortPeople from "@/components/CohortPeople";
 import FeedbackButtons from "@/components/FeedbackForms";
+import FacilitatorFeedback from "@/components/FacilitatorFeedback";
 import FacilitatorGuide, { PinLink } from "@/components/FacilitatorGuide";
 import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
 import { MemoBox, MemoEditor } from "@/components/Memo";
+import Menu from "@/components/Menu";
 import NextMeeting from "@/components/NextMeeting";
 import { NextWeek, NextWeekLink } from "@/components/NextWeek";
 import NotesPanel from "@/components/NotesPanel";
@@ -216,11 +218,6 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         ) : (
           <Inbox reminders={inbox} />
         )}
-        {!isFellow && !isAdmin && (
-          <Link href="/handbook" className="px-2 py-1.5 text-[13px] font-semibold text-text-secondary hover:text-accent">
-            Handbook
-          </Link>
-        )}
         {doc ? (
           <a href={doc} target="_blank" rel="noopener noreferrer" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             <DocIcon />
@@ -235,8 +232,11 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             Cohort doc
           </span>
         )}
-        {!isAdmin && (
+        {isAdmin ? (
+          <Menu items={[]} />
+        ) : (
           <FeedbackButtons
+            handbook={!isFellow}
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
             cohorts={isFellow ? [] : viewer.cohorts.map((c) => ({ id: c.id, label: c.label }))}
@@ -469,31 +469,7 @@ async function FacilitatorWeek({
       const backgrounds = await getBackgrounds();
       return <CohortPeople people={members.map((m) => ({ id: m.id, name: m.name, background: backgrounds.get(m.id) }))} />;
     }
-    if (name === "feedback") {
-      const rows = await getFacilitatorFeedback(cohort.id);
-      if (!rows.length) return <p className="text-[15px] text-muted">No feedback from your cohort yet.</p>;
-      return (
-        <ul className="space-y-2.5">
-          {rows.map((r) => (
-            <li key={r.id} className="card px-5 py-4">
-              <p className="text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">{r.week}</p>
-              {r.better && (
-                <div className="mt-2">
-                  <p className="text-[13px] font-semibold">What could your facilitator have done better?</p>
-                  <p className="mt-0.5 text-[14.5px] leading-relaxed whitespace-pre-wrap">{r.better}</p>
-                </div>
-              )}
-              {r.well && (
-                <div className="mt-2">
-                  <p className="text-[13px] font-semibold">Is there anything your facilitator did that worked really well?</p>
-                  <p className="mt-0.5 text-[14.5px] leading-relaxed whitespace-pre-wrap">{r.well}</p>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      );
-    }
+    if (name === "feedback") return <FacilitatorFeedback rows={await getFacilitatorFeedback(cohort.id)} />;
     if (!ATTENDANCE_FIELDS[week.number]) return <p className="text-[15px] text-muted">Week {week.number} has no session, so there&apos;s no attendance to take.</p>;
     return (
       <Attendance

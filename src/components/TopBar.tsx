@@ -1,10 +1,10 @@
 import Link from "next/link";
-import SignOut from "./SignOut";
 import TaisiMark from "./TaisiMark";
 
 // The one bar across the top of every signed-in page: which cohort you're
 // in on the left, and everything you act on (next meeting, inbox, forms,
-// sign out) on the right. `track` and `role` sit beside the title.
+// the More menu with Sign out) on the right. On a phone the title shares
+// its row with the buttons that fit, and the rest wrap underneath. `track` and `role` sit beside the title.
 export default function TopBar({
   title,
   subtitle,
@@ -19,7 +19,7 @@ export default function TopBar({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
+    <header className="z-40 sm:sticky sm:top-0 border-b border-line bg-paper/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <TaisiMark detail="compact" className="h-7 w-7 shrink-0" />
@@ -32,10 +32,7 @@ export default function TopBar({
             {subtitle && <span className="block truncate text-[12.5px] text-muted">{subtitle}</span>}
           </span>
         </Link>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {children}
-          <SignOut />
-        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">{children}</div>
       </div>
     </header>
   );

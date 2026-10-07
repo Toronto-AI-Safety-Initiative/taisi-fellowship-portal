@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 // Three columns: weeks, the page, notes. Either side column folds down to a
 // slim rail for more room, and the choice is remembered on this device.
+// On a phone it's one column; minmax(0, 1fr) keeps that column to the
+// screen's width rather than its widest content.
 const NO_NOTES = {
   open: "lg:grid-cols-[180px_minmax(0,1fr)]",
   closed: "lg:grid-cols-[40px_minmax(0,1fr)]",
@@ -37,11 +39,11 @@ export default function PortalLayout({ weeks, notes, children }: { weeks: React.
 
   return (
     <div
-      className={`mx-auto grid max-w-[1600px] gap-6 px-4 pt-5 pb-24 sm:px-6 lg:gap-7 ${
+      className={`mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)] gap-6 px-4 pt-5 pb-24 sm:px-6 lg:gap-7 ${
         notes ? COLUMNS[`${weeksOpen ? "open" : "closed"}-${notesOpen ? "open" : "closed"}`] : NO_NOTES[weeksOpen ? "open" : "closed"]
       }`}
     >
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         {weeksOpen ? (
           <div>
             <Fold label="Hide weeks" onClick={() => setWeeksOpen(false)} direction="left" className="mb-2 hidden lg:flex" />
@@ -55,7 +57,7 @@ export default function PortalLayout({ weeks, notes, children }: { weeks: React.
       <main className="min-w-0">{children}</main>
 
       {notes && (
-        <aside className="lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)]">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:h-[calc(100dvh-11rem)]">
           {notesOpen ? (
             <div className="flex h-[420px] flex-col lg:h-full">
               <Fold label="Hide notes" onClick={() => setNotesOpen(false)} direction="right" className="mb-2 hidden self-end lg:flex" />

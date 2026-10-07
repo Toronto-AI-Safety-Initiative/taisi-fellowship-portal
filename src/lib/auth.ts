@@ -96,3 +96,9 @@ export function tooMany(key: string, limit: number, windowMs: number) {
   if (attempts.size > 5000) attempts.clear();
   return recent.length > limit;
 }
+
+// Lets whoever sent a feedback form change their answers later: the row it
+// wrote, and the account that wrote it. Kept in their browser with the draft.
+export type EditToken = { table: string; record: string; account: string; exp: number };
+export const signEdit = (t: Omit<EditToken, "exp">) => sign({ purpose: "edit", ...t, exp: Date.now() + 120 * 864e5 });
+export const readEdit = (token: unknown) => (typeof token === "string" ? unsign<EditToken>(token, "edit") : null);

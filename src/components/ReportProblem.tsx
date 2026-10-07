@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { send } from "@/lib/client";
 
-// Pinned to the corner of every page. Only the button (and the form while
+// Pinned to the corner of every page, except on phones, where it would
+// cover the page. Only the button (and the form while
 // it's open) takes clicks, so the folded-away form never covers the page. A small form slides out of the button
 // and sends straight to a GitHub issue; the button then says "Submitted"
 // for a few seconds.
@@ -57,7 +58,7 @@ export default function ReportProblem() {
 
   const sent = state === "sent";
   return (
-    <div ref={box} className="pointer-events-none fixed right-3 bottom-3 z-50 flex flex-col items-end sm:right-5 sm:bottom-5">
+    <div ref={box} className="pointer-events-none fixed right-5 bottom-5 z-50 flex flex-col items-end max-sm:hidden">
       <form
         onSubmit={submit}
         aria-hidden={!open}

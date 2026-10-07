@@ -61,7 +61,8 @@ function describe(meeting: Meeting) {
 }
 
 // The next session, then where: the room or building, and the street
-// address, which links to a map. `oneTime` names the cohort a fellow is
+// address, which links to a map. Phones show the place's name without the
+// street address, to keep the top bar short. `oneTime` names the cohort a fellow is
 // joining for this week only.
 export default function NextMeeting({
   meeting,
@@ -102,7 +103,8 @@ export default function NextMeeting({
                 className="text-muted underline decoration-line underline-offset-2 hover:text-accent"
                 title="Open in Google Maps"
               >
-                {place}
+                {location || address}
+                {location && address && <span className="max-sm:hidden">, {address}</span>}
               </a>
             ) : (
               <span className="text-muted">{place}</span>

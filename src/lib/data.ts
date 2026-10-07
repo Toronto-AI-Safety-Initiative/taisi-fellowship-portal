@@ -679,22 +679,39 @@ export async function getMemo(cohortId: string, week: number) {
 
 // What fellows said about their facilitator, for the facilitator's Feedback
 // tab. Only those two answers and the week: no names or other answers.
-export async function getFacilitatorFeedback(cohortId: string) {
+// Every answer in a cohort's end-of-session feedback, newest first, with the
+// fellow's name only where they chose to include it.
+export type SessionFeedbackRow = {
+  id: string;
+  week: number | null;
+  date: string;
+  name: string;
+  overall: number | null;
+  facilitation: number | null;
+  food: number | null;
+  prepTime: string;
+  answers: Record<string, string>;
+};
+export async function getFacilitatorFeedback(cohortId: string): Promise<SessionFeedbackRow[]> {
   const f = F.sessionFeedback;
+  const texts = { facilitatorBetter: f.facilitatorBetter, facilitatorWell: f.facilitatorWell, workedWell: f.workedWell, notSoWell: f.notSoWell, suggestions: f.suggestions, poorTopic: f.poorTopic, grasped: f.grasped, diveDeeper: f.diveDeeper, comments: f.comments };
   const rows = await list(T.sessionFeedback, {
-    fields: [f.cohort, f.week, f.date, f.facilitatorBetter, f.facilitatorWell],
+    fields: [f.cohort, f.week, f.date, f.name, f.overall, f.facilitation, f.food, f.prepTime, ...Object.values(texts)],
     cache: { revalidate: 60, tags: ["session-feedback"] },
   });
   return rows
     .filter((r) => ids(r.fields[f.cohort]).includes(cohortId))
     .map((r) => ({
       id: r.id,
-      week: choice(r.fields[f.week]),
+      week: Number(/(\d+)/.exec(choice(r.fields[f.week]))?.[1] ?? NaN) || null,
       date: str(r.fields[f.date]) || r.createdTime,
-      better: str(r.fields[f.facilitatorBetter]).trim(),
-      well: str(r.fields[f.facilitatorWell]).trim(),
+      name: str(r.fields[f.name]).trim(),
+      overall: num(r.fields[f.overall]),
+      facilitation: num(r.fields[f.facilitation]),
+      food: num(r.fields[f.food]),
+      prepTime: choice(r.fields[f.prepTime]),
+      answers: Object.fromEntries(Object.entries(texts).map(([k, id]) => [k, str(r.fields[id]).trim()])),
     }))
-    .filter((r) => r.better || r.well)
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 

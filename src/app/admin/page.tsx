@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import AdminContent from "@/components/admin/Content";
 import AdminFeedback from "@/components/admin/Feedback";
 import AdminLinks from "@/components/admin/Links";
+import Menu from "@/components/Menu";
 import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
 import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
 import Sessions from "@/components/admin/Sessions";
+import TabMenu from "@/components/admin/TabMenu";
 import { torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
@@ -18,15 +20,19 @@ import { CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
-const TABS = [
+const MAIN_TABS = [
   ["people", "People"],
   ["sessions", "Sessions"],
-  ["plan", "Make cohorts"],
   ["feedback", "Feedback"],
   ["content", "Readings and guides"],
   ["inbox", "Inbox"],
+] as const;
+// Used less often, so they sit behind the "+" at the end of the tabs.
+const MORE_TABS = [
+  ["plan", "Make cohorts"],
   ["links", "Links"],
 ] as const;
+const TABS = [...MAIN_TABS, ...MORE_TABS];
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const viewer = await getViewer();
@@ -191,16 +197,16 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         subtitle={`${roster.fellows.length} fellows · ${roster.cohorts.length} cohorts${unassigned ? ` · ${unassigned} not in a cohort` : ""}`}
       >
         <span className="hidden px-2 text-[13px] text-muted xl:inline">{viewer.account.email}</span>
-        <a href="/preview/fellow" className="btn btn-secondary px-3 py-1.5 text-[13px]">
-          Preview fellow
-        </a>
-        <a href="/preview/facilitator" className="btn btn-secondary px-3 py-1.5 text-[13px]">
-          Preview facilitator
-        </a>
+        <Menu
+          items={[
+            { label: "Preview as a fellow", href: "/preview/fellow" },
+            { label: "Preview as a facilitator", href: "/preview/facilitator" },
+          ]}
+        />
       </TopBar>
       <nav aria-label="Admin sections">
-        <div className={`mx-auto flex items-center gap-1 overflow-x-auto px-4 pt-5 sm:px-6 ${width}`}>
-          {TABS.map(([key, label]) => (
+        <div className={`mx-auto flex flex-wrap items-center gap-1 px-4 pt-5 sm:px-6 ${width}`}>
+          {MAIN_TABS.map(([key, label]) => (
             <Link
               key={key}
               href={`/admin?tab=${key}`}
@@ -211,6 +217,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               {label}
             </Link>
           ))}
+          <TabMenu tabs={MORE_TABS} current={tab} />
           {/* A tab can put its own actions here, beside the tabs. */}
           <div id="tab-actions" className="ml-auto flex shrink-0 items-center gap-3 pl-4" />
         </div>
