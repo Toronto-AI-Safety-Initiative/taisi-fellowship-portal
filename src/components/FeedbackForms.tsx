@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { send } from "@/lib/client";
 import { FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES } from "@/lib/schema";
-import Chips from "./Chips";
+import Chips, { Star } from "./Chips";
 import Menu from "./Menu";
 import Sheet from "./Sheet";
 
@@ -259,6 +259,7 @@ function AnonymousForm() {
     >
       <Text
         label="Feedback"
+        required
         help="About anything in the fellowship. Only the organizers read it, and nothing about you is saved with it."
         rows={6}
         value={f.message}
@@ -299,7 +300,7 @@ function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { co
     >
       {cohorts.length > 1 && (
         <div>
-          <Chips label="Cohort" options={cohorts.map((c) => c.id)} value={f.cohort} onChange={(v) => set("cohort", v)} format={(id) => cohorts.find((c) => c.id === id)?.label ?? ""} />
+          <Chips required label="Cohort" options={cohorts.map((c) => c.id)} value={f.cohort} onChange={(v) => set("cohort", v)} format={(id) => cohorts.find((c) => c.id === id)?.label ?? ""} />
           <Help text="The cohort whose session this is about." />
         </div>
       )}
@@ -309,7 +310,11 @@ function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { co
       <Select label="Preparation time" help="Time you spent preparing for this session." options={FACILITATOR_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
       <Text label="Comments" help="How the session went: what worked and what didn't." value={f.comments} onChange={(v) => set("comments", v)} />
       <Text label="Activity guide" help="Was this week's facilitator guide useful? What would you change in it?" value={f.guide} onChange={(v) => set("guide", v)} />
-      <Text label="Support" help="Anything you need from the organizers, like help with a fellow, materials, the room or food." value={f.support} onChange={(v) => set("support", v)} />
+      <Text
+        label="How supported do you feel with facilitation? Are all logistics being taken care of? How could TAISI help more?"
+        value={f.support}
+        onChange={(v) => set("support", v)}
+      />
       <Text
         label="Which topic do you think you currently have a poor understanding of, if any?"
         help="A topic you felt less sure leading."
@@ -330,7 +335,7 @@ function Help({ text }: { text?: string }) {
 function WeekSelect({ value, weeks, onChange, help }: { value: number; weeks: number[]; onChange: (v: number) => void; help?: string }) {
   return (
     <div>
-      <Chips label="Week" options={weeks} value={value} onChange={onChange} format={(w) => `Week ${w}`} />
+      <Chips required label="Week" options={weeks} value={value} onChange={onChange} format={(w) => `Week ${w}`} />
       <Help text={help} />
     </div>
   );
@@ -355,7 +360,7 @@ function Scale({
     <fieldset>
       <legend className="text-sm font-semibold">
         {label}
-        {!required && <span className="ml-1.5 font-normal text-muted">optional</span>}
+        {required && <Star />}
         <Help text={help} />
       </legend>
       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -384,10 +389,27 @@ function Select({ label, help, options, value, onChange }: { label: string; help
   );
 }
 
-function Text({ label, help, value, onChange, rows = 3 }: { label: string; help?: string; value: string; onChange: (v: string) => void; rows?: number }) {
+function Text({
+  label,
+  help,
+  value,
+  onChange,
+  rows = 3,
+  required = false,
+}: {
+  label: string;
+  help?: string;
+  value: string;
+  onChange: (v: string) => void;
+  rows?: number;
+  required?: boolean;
+}) {
   return (
     <label className="block">
-      <span className="text-sm font-semibold">{label}</span>
+      <span className="text-sm font-semibold">
+        {label}
+        {required && <Star />}
+      </span>
       <Help text={help} />
       <textarea className="field mt-1.5" rows={rows} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>

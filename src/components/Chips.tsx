@@ -8,6 +8,7 @@ export default function Chips<T extends string | number>({
   onChange,
   format = String,
   size = "md",
+  required = false,
 }: {
   label?: string;
   options: readonly T[];
@@ -15,6 +16,8 @@ export default function Chips<T extends string | number>({
   onChange: (v: T) => void;
   format?: (v: T) => string;
   size?: "sm" | "md";
+  // Marks the label with a star.
+  required?: boolean;
 }) {
   const buttons = (
     <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
@@ -37,8 +40,20 @@ export default function Chips<T extends string | number>({
   if (!label) return buttons;
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[13px] font-semibold">{label}</legend>
+      <legend className="mb-1.5 text-[13px] font-semibold">
+        {label}
+        {required && <Star />}
+      </legend>
       {buttons}
     </fieldset>
+  );
+}
+
+// After a required question's label.
+export function Star() {
+  return (
+    <span className="ml-0.5 text-danger" aria-label="required">
+      *
+    </span>
   );
 }
