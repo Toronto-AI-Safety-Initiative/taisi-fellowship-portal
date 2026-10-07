@@ -3,9 +3,12 @@ import Link from "next/link";
 import CopyLink from "@/components/CopyLink";
 import { redirect } from "next/navigation";
 import AdminContent from "@/components/admin/Content";
+import ContentModes from "@/components/admin/ContentModes";
+import ReadingsOverview from "@/components/admin/ReadingsOverview";
 import AdminFeedback from "@/components/admin/Feedback";
 import AdminLinks from "@/components/admin/Links";
 import Menu from "@/components/Menu";
+import Reload from "@/components/Reload";
 import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
 import People from "@/components/admin/People";
@@ -15,7 +18,7 @@ import TabMenu from "@/components/admin/TabMenu";
 import { torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -136,8 +139,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       />
     );
   } else if (tab === "content") {
-    const content = await getContent();
-    body = <AdminContent weeks={content.weeks} readings={content.readings} />;
+    const [content, logs] = await Promise.all([getContent(), getReadingLogStats()]);
+    body = (
+      <ContentModes
+        overview={<ReadingsOverview readings={content.readings} logs={logs} />}
+        editor={<AdminContent weeks={content.weeks} readings={content.readings} />}
+      />
+    );
   } else if (tab === "inbox") {
     const [reminders, accounts] = await Promise.all([getReminders(), getAccounts()]);
     body = (
@@ -198,6 +206,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         subtitle={`${roster.fellows.length} fellows · ${roster.cohorts.length} cohorts${unassigned ? ` · ${unassigned} not in a cohort` : ""}`}
       >
         <span className="hidden px-2 text-[13px] text-muted xl:inline">{viewer.account.email}</span>
+        <Reload />
         <Menu
           items={[
             { label: "Preview as a fellow", href: "/preview/fellow" },

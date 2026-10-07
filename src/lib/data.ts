@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { choice, formulaString, ids, list, num, readFresh, str } from "./airtable";
+import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { cohortName } from "./plan";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
 import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
@@ -732,9 +732,6 @@ async function signedIn() {
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const preview = (await cookies()).get(PREVIEW_COOKIE)?.value;
   const account = await signedIn();
-  // Admins and facilitators read Airtable fresh, which also refreshes the
-  // cache fellows read from.
-  if ((account && account.role !== "fellow") || (preview && localDemo())) readFresh();
   if (preview && (localDemo() || account?.role === "admin")) {
     if (preview === "admin" && localDemo()) return adminViewer({ ...PREVIEW_ACCOUNT, email: "demo@taisi.ca", role: "admin" });
     if (preview === "fellow" || preview === "facilitator") return previewViewer(preview);
@@ -841,3 +838,20 @@ export async function getConfirmations(): Promise<Confirmation[]> {
 
 // Whether confirmation answers can still be changed.
 export const confirmEditable = () => Date.now() < Date.parse(CONFIRM.editUntil);
+
+// What every fellow logged on every reading, for the admin readings
+// overview. Read fresh, since it's only loaded when an admin opens it.
+export async function getReadingLogStats() {
+  const l = F.readingLogs;
+  const rows = await list(T.readingLogs, { fields: [l.reading, l.rating, l.minutes, l.done, l.problem, l.feedback, l.agree, l.understanding], cache: "none" });
+  return rows.map((r) => ({
+    readingId: ids(r.fields[l.reading])[0] || "",
+    rating: num(r.fields[l.rating]),
+    minutes: num(r.fields[l.minutes]),
+    done: r.fields[l.done] === true,
+    problem: r.fields[l.problem] === true,
+    feedback: str(r.fields[l.feedback]),
+    agree: num(r.fields[l.agree]),
+    understanding: num(r.fields[l.understanding]),
+  }));
+}

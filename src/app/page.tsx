@@ -10,6 +10,7 @@ import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
 import { MemoBox, MemoEditor } from "@/components/Memo";
 import Menu from "@/components/Menu";
+import Reload from "@/components/Reload";
 import NextMeeting from "@/components/NextMeeting";
 import { NextWeek, NextWeekLink } from "@/components/NextWeek";
 import NotesPanel from "@/components/NotesPanel";
@@ -222,6 +223,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         ) : (
           <Inbox reminders={inbox} />
         )}
+        <Reload />
         {doc ? (
           <a href={doc} target="_blank" rel="noopener noreferrer" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             <DocIcon />

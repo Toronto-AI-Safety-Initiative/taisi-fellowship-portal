@@ -1,18 +1,16 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { cache as perRequest } from "react";
 import { getCache, waitUntil } from "@vercel/functions";
 
 // A thin client over the Airtable REST API. Records come back keyed by field
 // ID.
 //
 // Shared reads (the roster, content, settings and so on) go through a cache
-// that fellows and public pages read from: Vercel's Runtime Cache, shared by
-// every instance in a region, or memory when running locally. Admin and
-// facilitator pages always read Airtable and put what they read in the cache
-// (`readFresh`), so fellows see the latest as soon as staff load a page.
-// Writes expire the tags they touch, and entries expire on their own after
-// ten minutes, for edits made directly in Airtable.
+// everyone reads from: Vercel's Runtime Cache, shared by every instance in a
+// region, or memory when running locally. A read older than a minute is gone,
+// so whoever loads a page next reads Airtable and puts the result back for
+// everyone else. Writes expire the tags they touch, and the Reload button
+// expires them all (`CACHE_TAGS`).
 
 const BASE = process.env.AIRTABLE_BASE_ID || "app16GwTflH97nQy5";
 const API = `https://api.airtable.com/v0/${BASE}`;
@@ -22,15 +20,31 @@ export type AirRecord = { id: string; createdTime: string; fields: Fields };
 
 type Cache = { tags: readonly string[] } | "none";
 
-const TTL = 600;
-const shared = () => getCache({ namespace: "airtable", keyHashFunction: (key) => createHash("sha256").update(key).digest("hex") });
+const TTL = 60;
+export const CACHE_TAGS = ["roster", "accounts", "content", "settings", "reminders", "reports", "visits", "memos", "session-feedback"];
+const shared = () =>
+  process.env.VERCEL ? getCache({ namespace: "airtable", keyHashFunction: (key) => createHash("sha256").update(key).digest("hex") }) : localCache();
 
-// Whether this request reads Airtable rather than the cache. Set once per
-// page render, when the viewer turns out to be an admin or facilitator.
-const requestMode = perRequest(() => ({ fresh: false }));
-export function readFresh() {
-  requestMode().fresh = true;
+// Off Vercel, one in-memory cache for the whole server. The package's own
+// fallback is per bundle, so a route's writes wouldn't reach the pages.
+type Entry = { value: unknown; until: number; tags: string[] };
+function localCache() {
+  const store: Map<string, Entry> = ((globalThis as { __portalCache?: Map<string, Entry> }).__portalCache ??= new Map());
+  return {
+    get: async (key: string) => {
+      const e = store.get(key);
+      return e && e.until > Date.now() ? e.value : null;
+    },
+    set: async (key: string, value: unknown, { ttl = TTL, tags = [] }: { ttl?: number; tags?: string[]; name?: string } = {}) => {
+      store.set(key, { value, until: Date.now() + ttl * 1000, tags });
+    },
+    expireTag: async (tag: string | string[]) => {
+      const tags = [tag].flat();
+      for (const [key, e] of store) if (e.tags.some((t) => tags.includes(t))) store.delete(key);
+    },
+  };
 }
+
 
 function headers() {
   const pat = process.env.AIRTABLE_PAT;
@@ -59,12 +73,10 @@ async function send(path: string, init: RequestInit) {
 export async function list(table: string, { fields, filter, cache }: { fields?: string[]; filter?: string; cache: Cache }): Promise<AirRecord[]> {
   if (cache === "none") return listPages(table, fields, filter);
   const key = `${API}/${table}?${JSON.stringify([fields ?? [], filter ?? ""])}`;
-  if (!requestMode().fresh) {
-    const hit = await shared()
-      .get(key)
-      .catch(() => null);
-    if (Array.isArray(hit)) return hit as AirRecord[];
-  }
+  const hit = await shared()
+    .get(key)
+    .catch(() => null);
+  if (Array.isArray(hit)) return hit as AirRecord[];
   const records = await listPages(table, fields, filter);
   await shared()
     .set(key, records, { ttl: TTL, tags: [...cache.tags], name: table })
