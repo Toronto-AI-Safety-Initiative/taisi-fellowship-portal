@@ -76,7 +76,6 @@ export default function People({
   const [filters, setFilters] = useState<Filter[]>([]);
   const [layout, setLayout] = useState<"cohorts" | "list">("cohorts");
   const [viewing, setViewing] = useState<PersonRow | null>(null);
-  const [reading, setReading] = useState<PersonRow | null>(null);
   // Clicking the same name again closes the panel.
   const open = (p: PersonRow) => setViewing((v) => (v?.id === p.id ? null : p));
   const [details, setDetails] = useState<CohortGroup | null>(null);
@@ -174,7 +173,6 @@ export default function People({
                 }
                 onStatus={setEditing}
                 onOpen={open}
-                onEmails={setReading}
               />
             </div>
           )}
@@ -205,7 +203,7 @@ export default function People({
                     {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
                   </div>
                 </div>
-                <PeopleTable rows={shown} onStatus={setEditing} onOpen={open} onEmails={setReading} />
+                <PeopleTable rows={shown} onStatus={setEditing} onOpen={open} />
               </section>
             );
           })}
@@ -213,24 +211,6 @@ export default function People({
       </div>
 
 
-      <Sheet open={!!reading} onClose={() => setReading(null)} title={reading ? `Emails to ${reading.name}` : ""}>
-        {reading && (
-          <div className="space-y-6">
-            {reading.sent.map((m) => (
-              <div key={m.id}>
-                <p className="text-[15px] font-semibold">{m.subject}</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
-                  {m.sentAt && new Date(m.sentAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" })} · to {m.to}
-                  {m.cc && <> · cc {m.cc}</>}
-                  {m.kind && <> · {m.kind}</>}
-                </p>
-                {/* The email exactly as sent, isolated from the page. */}
-                <iframe title={m.subject} sandbox="" srcDoc={m.body} className="mt-2 h-[460px] w-full rounded-[12px] border border-line bg-white" />
-              </div>
-            ))}
-          </div>
-        )}
-      </Sheet>
 
       <Sheet open={!!details} onClose={() => setDetails(null)} title={details?.label ?? ""}>
         {details?.cohort && (
@@ -252,13 +232,11 @@ function PeopleTable({
   cohortOf,
   onStatus,
   onOpen,
-  onEmails,
 }: {
   rows: PersonRow[];
   cohortOf?: (id: string) => string;
   onStatus: (p: PersonRow) => void;
   onOpen: (p: PersonRow) => void;
-  onEmails: (p: PersonRow) => void;
 }) {
   return (
     <div className="card mt-2 overflow-x-auto px-4">
@@ -322,16 +300,6 @@ function PeopleTable({
                   {p.role === "facilitator" ? "Facilitator" : "Fellow"}
                 </span>
                 {p.status && p.statusReason && <span className="mt-0.5 block max-w-[320px] text-[12.5px] text-muted">{p.statusReason}</span>}
-                {p.sent.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onEmails(p)}
-                    title={`${p.sent.length === 1 ? "1 email" : `${p.sent.length} emails`} sent. Click to read.`}
-                    className="ml-1.5 rounded-full bg-live/10 px-1.5 text-[11px] leading-[18px] font-semibold text-live hover:bg-live/20"
-                  >
-                    ✉ Emailed{p.sent.length > 1 ? ` ×${p.sent.length}` : ""}
-                  </button>
-                )}
               </td>
               {cohortOf && <td className="py-2 pr-4 text-[13px] text-text-secondary">{cohortOf(p.id) || <span className="text-muted">None</span>}</td>}
               <td className="py-2 pr-4">{p.email ? <Copyable text={p.email} /> : <span className="text-muted">None</span>}</td>

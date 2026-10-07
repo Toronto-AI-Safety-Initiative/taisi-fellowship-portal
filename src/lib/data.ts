@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { cohortName } from "./plan";
+import { currentSessionWeek, torontoToday } from "./schedule";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
 import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
@@ -199,7 +200,9 @@ export const getRoster = cache(async () => {
       groupName,
       facilitatorIds,
       facilitatorNames,
-      currentWeek: week ? Number(week[1]) : null,
+      // Worked out from the schedule, so it moves on by itself; the Current
+      // Week field is only used for a cohort with no first meeting date.
+      currentWeek: currentSessionWeek(str(r.fields[F.cohorts.firstMeeting]), torontoToday()) ?? (week ? Number(week[1]) : null),
       location: str(r.fields[F.cohorts.location]).trim(),
       address: str(r.fields[F.cohorts.address]).trim(),
       format: choice(r.fields[F.cohorts.format]),

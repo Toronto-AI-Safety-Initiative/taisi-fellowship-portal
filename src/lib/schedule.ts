@@ -22,6 +22,14 @@ export function sessionDate(firstMeeting: string, week: number): string | null {
   return new Date(Date.parse(`${firstMeeting}T12:00:00Z`) + 7 * (week - 1) * 864e5).toISOString().slice(0, 10);
 }
 
+// A cohort's current week: the week of its session today, or of its next one.
+// Before the first session it's week 1; after the last, week 6.
+export function currentSessionWeek(firstMeeting: string, today: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstMeeting)) return null;
+  for (let w = 1; w <= 6; w++) if ((sessionDate(firstMeeting, w) ?? "") >= today) return w;
+  return 6;
+}
+
 // "Oct 3"
 export const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
 
