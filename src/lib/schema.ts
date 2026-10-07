@@ -367,12 +367,11 @@ export const CURRICULA = [
 ] as const;
 export const GOVERNANCE_TRACK = CURRICULA[1].track;
 
-// Session requests. "Can't make it" means they'll miss their own session
-// either way; "Only if I can switch" means they come to their own unless the
-// switch goes through. A switch to a cohort with space waits for an admin
-// (Pending); to a full cohort it's an intention (Waiting), which turns into
-// an automatic swap if someone there asks for theirs. Missing a session
-// without switching is just noted.
+// Session requests. The portal only makes "Can't make it" ones now: the
+// fellow misses their own session and may ask to switch. "Only if I can
+// switch" is left for older rows. A switch waits for an admin or facilitator
+// (Pending) unless it closes a loop of switches; missing a session without
+// switching is just noted.
 export const REQUEST_KINDS = ["Can't make it", "Only if I can switch"] as const;
 export const REQUEST_STATUSES = ["Pending", "Waiting", "Approved", "Declined", "Withdrawn", "Noted"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];

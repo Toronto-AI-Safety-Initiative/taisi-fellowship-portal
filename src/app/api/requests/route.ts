@@ -5,7 +5,7 @@ import { getRoster, getVisits, type Fellow } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
 import { approve, decline, dayDate, findLoop, getRequests, isOpen, markAbsent, type SessionRequest } from "@/lib/requests";
 import { sessionDate, torontoToday } from "@/lib/schedule";
-import { ATTENDANCE_FIELDS, F, REQUEST_KINDS, T, type RequestKind } from "@/lib/schema";
+import { ATTENDANCE_FIELDS, F, T, type RequestKind } from "@/lib/schema";
 
 // A fellow asks to miss a session, switch cohorts for it, or both. A switch
 // waits for an admin unless it closes a loop of switches, which is approved
@@ -16,8 +16,9 @@ export const POST = withViewer(
     const home = viewer.cohorts[0];
     if (!home) return fail(400, "You aren't in a cohort yet.");
     const week = int(body.week, 1, 6);
-    const kind = REQUEST_KINDS.find((k) => k === body.kind) as RequestKind | undefined;
-    if (week === null || !kind) return fail(400, "Pick a session and whether you can make it.");
+    // Every request is for a session they can't make, switching or not.
+    const kind: RequestKind = "Can't make it";
+    if (week === null) return fail(400, "Pick a session.");
     const today = torontoToday();
     const date = sessionDate(home.meeting.first, week);
     if (!date || date < today) return fail(400, "That session has already happened.");
@@ -25,7 +26,6 @@ export const POST = withViewer(
     const to = body.to ? roster.cohorts.find((c) => c.id === body.to && c.id !== home.id) : undefined;
     if (body.to && !to) return fail(400, "Pick one of the other cohorts.");
     if (to && (sessionDate(to.meeting.first, week) ?? "") < today) return fail(400, "That cohort's session has already happened.");
-    if (kind === "Only if I can switch" && !to) return fail(400, "Pick a cohort to switch to.");
     const reason = text(body.reason, 2000).trim();
     const tell = body.tellFacilitator === true && kind === "Can't make it";
 
