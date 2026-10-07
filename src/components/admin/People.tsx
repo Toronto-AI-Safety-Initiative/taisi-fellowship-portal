@@ -258,7 +258,20 @@ function PeopleTable({
 }) {
   return (
     <div className="card mt-2 overflow-x-auto px-4">
-      <table className="w-full min-w-[980px] border-collapse text-[14px]">
+      {/* Fixed column widths, the same in every cohort's table, so the week
+          columns line up down the page. Email takes what's left. */}
+      <table className="w-full min-w-[1000px] table-fixed border-collapse text-[14px]">
+        <colgroup>
+          <col className="w-[250px]" />
+          {cohortOf && <col className="w-[170px]" />}
+          <col />
+          <col className="w-[180px]" />
+          <col className="w-[110px]" />
+          {WEEKS.map((w) => (
+            <col key={w} className="w-11" />
+          ))}
+          <col className="w-[120px]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-line text-left text-[12px] font-semibold tracking-[0.08em] text-muted uppercase">
             <th className="py-2 pr-4 font-semibold">Name</th>
@@ -435,8 +448,10 @@ function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void 
 // Selectable text with a copy button beside it.
 function Copyable({ text }: { text: string }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className="select-all">{text}</span>
+    <span className="flex max-w-full min-w-0 items-center gap-1.5">
+      <span className="min-w-0 truncate select-all" title={text}>
+        {text}
+      </span>
       <CopyButton text={text} label="Copy" small />
     </span>
   );
