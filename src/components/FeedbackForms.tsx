@@ -303,8 +303,6 @@ function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { co
       guide: "",
       support: "",
       anythingElse: "",
-      poorTopic: "",
-      grasped: "",
     },
     "report",
     onSent,
@@ -335,13 +333,6 @@ function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { co
         value={f.support}
         onChange={(v) => set("support", v)}
       />
-      <Text
-        label="Which topic do you think you currently have a poor understanding of, if any?"
-        help="A topic you felt less sure leading."
-        value={f.poorTopic}
-        onChange={(v) => set("poorTopic", v)}
-      />
-      <Text label="Which topic do you think you grasped well?" help="A topic you felt confident leading." value={f.grasped} onChange={(v) => set("grasped", v)} />
       <Text label="Anything else you'd like to share?" help="Anything not covered above." value={f.anythingElse} onChange={(v) => set("anythingElse", v)} />
       {footer(f.overall === null || f.food === null)}
     </form>
