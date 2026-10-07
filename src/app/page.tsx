@@ -152,7 +152,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   // that week, if any), else the cohort's current week.
   const lastSession = cohort ? sessionWeek(cohort.meeting.first, today) : null;
   const sessionNow = lastSession !== null ? sessionWeek((hostFor(lastSession) ?? cohort!).meeting.first, today) : null;
-  const feedbackWeek =
+  const latestWeek =
     sessionNow !== null && sessionWeeks.includes(sessionNow)
       ? sessionNow
       : current !== null && sessionWeeks.includes(current)
@@ -160,6 +160,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         : sessionWeeks.includes(week)
           ? week
           : 1;
+  // Facilitators' session report opens on this week's session, or the next
+  // one once this week's has passed. Fellows' feedback opens on their latest.
+  const upcomingWeek = cohort ? sessionWeeks.find((n) => (sessionDate(cohort.meeting.first, n) ?? "") >= today) ?? sessionWeeks.at(-1)! : latestWeek;
+  const feedbackWeek = isFellow ? latestWeek : upcomingWeek;
   const sent = isFellow
     ? (viewer.person as Fellow).feedbackWeeks.includes(feedbackWeek)
     : cohort && !isAdmin

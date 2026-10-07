@@ -36,6 +36,19 @@ export default function Sheet({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  // A panel closes when you click anywhere outside it, like the modal's
+  // backdrop. What's typed in its form is kept as a draft, so nothing is lost.
+  useEffect(() => {
+    if (!open || !panel) return;
+    const outside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      // Another dialog on top (like a confirmation) isn't "outside".
+      if (ref.current && !ref.current.contains(target) && !(target instanceof Element && target.closest("dialog[open]"))) requestClose();
+    };
+    document.addEventListener("mousedown", outside);
+    return () => document.removeEventListener("mousedown", outside);
+  });
+
   useEffect(() => {
     const ask = askRef.current;
     if (!ask) return;
@@ -77,7 +90,8 @@ export default function Sheet({
         if (e.target === ref.current && !panel) requestClose();
       }}
     >
-      <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-1">
+      {/* The title and close button stay put while the form scrolls. */}
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 bg-card px-6 pt-6 pb-3">
         <div>
           <h2 className="text-xl font-semibold">{title}</h2>
           {subtitle && (
@@ -99,7 +113,7 @@ export default function Sheet({
           </svg>
         </button>
       </div>
-      <div className="px-6 pt-3 pb-6">{open && children}</div>
+      <div className="px-6 pt-1 pb-6">{open && children}</div>
 
       <dialog
         ref={askRef}
