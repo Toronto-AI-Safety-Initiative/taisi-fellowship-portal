@@ -206,7 +206,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         .filter((r) => r.fellowId === viewer.person.id && r.status !== "Withdrawn" && switchWeeks.some((x) => x.week === r.week))
         .map((r) => {
           const to = roster.cohorts.find((c) => c.id === r.toId);
-          return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", reason: r.reason };
+          const toDate = to ? sessionDate(to.meeting.first, r.week) : null;
+          return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", toWhen: toDate ? `Week ${r.week} · ${shortDate(toDate)}` : "", reason: r.reason };
         }),
     };
   }
@@ -321,6 +322,44 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         weeks={<WeekMenu weeks={tabs} selected={week} current={current} />}
         notes={isAdmin ? undefined : <NotesPanel key={week} week={week} initial={note.notes} />}
       >
+        {/* What they've told us about upcoming sessions, and where each stands. */}
+        {isFellow && switcher && switcher.requests.length > 0 && (
+          <section className="card mb-5 px-5 py-4">
+            <p className="text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Your session changes</p>
+            <ul className="mt-2 space-y-1.5">
+              {switcher.requests
+                .slice()
+                .sort((a, b) => a.week - b.week)
+                .map((r) => {
+                  const when = switcher!.weeks.find((x) => x.week === r.week)?.label ?? `Week ${r.week}`;
+                  const state =
+                    r.status === "Approved"
+                      ? { text: "Approved", style: "bg-live/15 text-live" }
+                      : r.status === "Declined"
+                        ? { text: "Declined", style: "bg-danger/10 text-danger" }
+                        : r.status === "Noted"
+                          ? null
+                          : { text: "Waiting for approval", style: "bg-black/[0.06] text-text-secondary" };
+                  return (
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14.5px]">
+                      <span>
+                        {r.toName ? (
+                          <>
+                            Switch to <span className="font-semibold">{r.toName}</span> for <span className="font-semibold">{r.toWhen || when}</span>
+                          </>
+                        ) : (
+                          <>
+                            Can&apos;t make <span className="font-semibold">{when}</span>
+                          </>
+                        )}
+                      </span>
+                      {state && <span className={`rounded-full px-2 text-[12px] leading-[20px] font-semibold ${state.style}`}>{state.text}</span>}
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
+        )}
         {/* From week 2 on, the one thing to do is the session feedback. */}
         {isFellow && week >= 2 && ATTENDANCE_FIELDS[week] && weekInfo && (
           <section className="card mb-5 px-5 py-4">

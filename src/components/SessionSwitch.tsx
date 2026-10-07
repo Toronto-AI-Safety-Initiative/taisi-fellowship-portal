@@ -10,7 +10,7 @@ import Chips from "./Chips";
 export type Count = { expected: number; joining: number; leaving: number };
 export type SwitchOption = Count & { id: string; name: string; line: string; track: string; finished: boolean };
 export type SwitchWeek = { week: number; label: string; own: Count & { name: string; line: string }; options: SwitchOption[] };
-export type MyRequest = { id: string; week: number; status: string; kind: string; toName: string; reason: string };
+export type MyRequest = { id: string; week: number; status: string; kind: string; toName: string; toWhen: string; reason: string };
 
 // "Miss or switch a session", from the More menu. A fellow picks one of their
 // upcoming sessions they can't make, and can ask to join another cohort that
