@@ -8,7 +8,7 @@ import Chips from "./Chips";
 // Where a session stands: who's expected, and how many have asked to join or
 // leave it for the week.
 export type Count = { expected: number; joining: number; leaving: number };
-export type SwitchOption = Count & { id: string; name: string; line: string; track: string };
+export type SwitchOption = Count & { id: string; name: string; line: string; track: string; finished: boolean };
 export type SwitchWeek = { week: number; label: string; own: Count & { name: string; line: string }; options: SwitchOption[] };
 export type MyRequest = { id: string; week: number; status: string; kind: string; toName: string; reason: string };
 
@@ -105,7 +105,7 @@ export default function SessionSwitch({ weeks, requests, capacity }: { weeks: Sw
                   aria-pressed={kind === value}
                   onClick={() => {
                     setKind(value);
-                    if (value === "Only if I can switch" && !to) setTo(w.options[0]?.id ?? "");
+                    if (value === "Only if I can switch" && !to) setTo(w.options.find((o) => !o.finished)?.id ?? "");
                   }}
                   className={`rounded-xl border px-3.5 py-2.5 text-left ${kind === value ? "border-accent bg-accent/[0.06] ring-1 ring-accent" : "border-line hover:border-accent"}`}
                 >
@@ -129,13 +129,13 @@ export default function SessionSwitch({ weeks, requests, capacity }: { weeks: Sw
                   </Option>
                 )}
                 {w.options.map((o) => (
-                  <Option key={o.id} on={to === o.id} onClick={() => setTo(o.id)}>
+                  <Option key={o.id} on={to === o.id} disabled={o.finished} onClick={() => setTo(o.id)}>
                     <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <span className="text-[14px] font-semibold">
                         {o.name}
                         {o.track && <span className="ml-2 text-[12px] font-normal text-muted">{o.track}</span>}
                       </span>
-                      <Fill count={o} capacity={capacity} />
+                      {o.finished ? <span className="text-[12.5px] font-semibold">Finished</span> : <Fill count={o} capacity={capacity} />}
                     </span>
                     <span className="block text-[12.5px] text-muted">{o.line}</span>
                   </Option>
@@ -197,13 +197,14 @@ function Fill({ count, capacity }: { count: Count; capacity: number }) {
   );
 }
 
-function Option({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function Option({ on, onClick, disabled = false, children }: { on: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      disabled={disabled}
       onClick={onClick}
-      className={`block w-full rounded-xl border px-3.5 py-2.5 text-left ${on ? "border-accent bg-accent/[0.06] ring-1 ring-accent" : "border-line hover:border-accent"}`}
+      className={`block w-full rounded-xl border px-3.5 py-2.5 text-left ${disabled ? "cursor-not-allowed border-line text-muted opacity-60" : on ? "border-accent bg-accent/[0.06] ring-1 ring-accent" : "border-line hover:border-accent"}`}
     >
       {children}
     </button>

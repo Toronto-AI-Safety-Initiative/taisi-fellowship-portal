@@ -185,9 +185,17 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           label: `Week ${n} · ${shortDate(date)}`,
           own: { name: cohortName(cohort), line: sessionLine(cohort, n), ...(counts.get(cohort.id) ?? zero) },
           options: roster.cohorts
-            .filter((c) => c.id !== cohort.id && (sessionDate(c.meeting.first, n) ?? "") >= today)
+            .filter((c) => c.id !== cohort.id && sessionDate(c.meeting.first, n))
             .sort((a, b) => (sessionDate(a.meeting.first, n) ?? "").localeCompare(sessionDate(b.meeting.first, n) ?? "") || a.meeting.start.localeCompare(b.meeting.start))
-            .map((c) => ({ id: c.id, name: cohortName(c), line: sessionLine(c, n), track: c.track ? trackShort(c.track) : "", ...(counts.get(c.id) ?? zero) })),
+            .map((c) => ({
+              id: c.id,
+              name: cohortName(c),
+              line: sessionLine(c, n),
+              track: c.track ? trackShort(c.track) : "",
+              // Sessions that already happened that week are listed, greyed out.
+              finished: (sessionDate(c.meeting.first, n) ?? "") < today,
+              ...(counts.get(c.id) ?? zero),
+            })),
         },
       ];
     });
