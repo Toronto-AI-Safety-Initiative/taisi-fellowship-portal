@@ -539,7 +539,17 @@ async function FacilitatorWeek({
     if (!cohort) return <p className="text-[15px] text-muted">You aren&apos;t linked to a cohort in Airtable yet.</p>;
     if (name === "people") {
       const backgrounds = await getBackgrounds();
-      return <CohortPeople people={members.map((m) => ({ id: m.id, name: m.name, left: m.status, background: backgrounds.get(m.id) }))} />;
+      // This cohort's fellows (marked if they're at another cohort in the week
+      // open in the sidebar), then that week's visitors, then anyone who left.
+      // "Leo's cohort", or the cohort's full name when its facilitator runs more
+      // than one, so "Annie's cohort" can't mean either of two.
+      const which = (c: Cohort) => (cohorts.some((o) => o.id !== c.id && cohortName(o) === cohortName(c)) ? c.label : cohortName(c));
+      const own = members.map((m) => {
+        const host = away.find((a) => a.id === m.id)?.host;
+        return { id: m.id, name: m.name, left: m.status, away: host ? which(host) : "", background: backgrounds.get(m.id) };
+      });
+      const visitors = joining.map((j) => ({ id: j.fellowId, name: j.name, visiting: j.home ? which(j.home) : "another cohort", background: backgrounds.get(j.fellowId) }));
+      return <CohortPeople week={week.number} people={[...own.filter((p) => !p.left), ...visitors, ...own.filter((p) => p.left)]} />;
     }
     if (name === "feedback") return <FacilitatorFeedback rows={await getFacilitatorFeedback(cohort.id)} />;
     // Requests to leave or join this cohort, for any week still to come.
