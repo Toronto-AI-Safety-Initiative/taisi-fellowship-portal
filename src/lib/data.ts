@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { choice, formulaString, ids, list, num, str } from "./airtable";
+import { choice, formulaString, ids, list, num, readFresh, str } from "./airtable";
 import { cohortName } from "./plan";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
 import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
@@ -134,7 +134,7 @@ const cleanCohortName = (name: string) => name.replace(/(\s*-\s*)+$/, "").replac
 // Everyone in the program and every cohort. Small enough to load whole, and
 // cached for a minute since organizers edit it by hand in Airtable.
 export const getRoster = cache(async () => {
-  const opts = { cache: { revalidate: 60, tags: ["roster"] } } as const;
+  const opts = { cache: { tags: ["roster"] } } as const;
   const [fellowRows, facilitatorRows, cohortRows, applicantRows] = await Promise.all([
     list(T.fellows, {
       ...opts,
@@ -225,7 +225,7 @@ export const getAccounts = cache((fresh = false) => loadAccounts(fresh));
 async function loadAccounts(fresh: boolean): Promise<Account[]> {
   const rows = await list(T.accounts, {
     fields: [F.accounts.email, F.accounts.role, F.accounts.fellow, F.accounts.facilitator, F.accounts.passwordHash, F.accounts.dismissed],
-    cache: fresh ? "none" : { revalidate: 300, tags: ["accounts"] },
+    cache: fresh ? "none" : { tags: ["accounts"] },
   });
   return rows.flatMap((r) => {
     const label = choice(r.fields[F.accounts.role]);
@@ -239,7 +239,7 @@ async function loadAccounts(fresh: boolean): Promise<Account[]> {
 }
 
 export const getContent = cache(async () => {
-  const opts = { cache: { revalidate: 60, tags: ["content"] } } as const;
+  const opts = { cache: { tags: ["content"] } } as const;
   const [weekRows, readingRows] = await Promise.all([
     list(T.weeks, { ...opts, fields: Object.values(F.weeks) }),
     list(T.readings, { ...opts, fields: Object.values(F.readings) }),
@@ -341,7 +341,7 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
 }
 
 export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {
-  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url], cache: { revalidate: 60, tags: ["settings"] } });
+  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url], cache: { tags: ["settings"] } });
   const found = new Map(rows.map((r) => [str(r.fields[F.settings.name]).trim(), str(r.fields[F.settings.url]).trim()]));
   return Object.fromEntries(SETTINGS.map((s) => [s.name, found.get(s.name) ?? ""])) as Record<SettingName, string>;
 });
@@ -500,7 +500,7 @@ export async function getNote(personId: string, week: number) {
 export async function getVisits(): Promise<Visit[]> {
   const rows = await list(T.visits, {
     fields: [F.visits.fellow, F.visits.cohort, F.visits.week, F.visits.planned],
-    cache: { revalidate: 60, tags: ["visits"] },
+    cache: { tags: ["visits"] },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -512,7 +512,7 @@ export async function getVisits(): Promise<Visit[]> {
 }
 
 export const getReminders = cache(async (): Promise<Reminder[]> => {
-  const rows = await list(T.reminders, { fields: Object.values(F.reminders), cache: { revalidate: 60, tags: ["reminders"] } });
+  const rows = await list(T.reminders, { fields: Object.values(F.reminders), cache: { tags: ["reminders"] } });
   return rows
     .map((r) => ({
       id: r.id,
@@ -544,7 +544,7 @@ export async function getInbox(viewer: Viewer) {
 export async function getReportWeeks(cohortId: string, facilitatorName: string) {
   const rows = await list(T.facilitatorReport, {
     fields: [F.facilitatorReport.name, F.facilitatorReport.cohort, F.facilitatorReport.week],
-    cache: { revalidate: 60, tags: ["reports"] },
+    cache: { tags: ["reports"] },
   });
   return rows
     .filter((r) => ids(r.fields[F.facilitatorReport.cohort]).includes(cohortId) && str(r.fields[F.facilitatorReport.name]) === facilitatorName)
@@ -673,7 +673,7 @@ export async function getMemo(cohortId: string, week: number) {
   const rows = await list(T.memos, {
     fields: [F.memos.memo, F.memos.facilitator],
     filter: `{Key} = ${formulaString(memoKey(cohortId, week))}`,
-    cache: { revalidate: 60, tags: ["memos"] },
+    cache: { tags: ["memos"] },
   });
   const { facilitators } = await getRoster();
   const authorId = ids(rows[0]?.fields[F.memos.facilitator])[0];
@@ -700,7 +700,7 @@ export async function getFacilitatorFeedback(cohortId: string): Promise<SessionF
   const texts = { facilitatorBetter: f.facilitatorBetter, facilitatorWell: f.facilitatorWell, workedWell: f.workedWell, notSoWell: f.notSoWell, suggestions: f.suggestions, poorTopic: f.poorTopic, grasped: f.grasped, diveDeeper: f.diveDeeper, comments: f.comments };
   const rows = await list(T.sessionFeedback, {
     fields: [f.cohort, f.week, f.date, f.name, f.overall, f.facilitation, f.food, f.prepTime, ...Object.values(texts)],
-    cache: { revalidate: 60, tags: ["session-feedback"] },
+    cache: { tags: ["session-feedback"] },
   });
   return rows
     .filter((r) => ids(r.fields[f.cohort]).includes(cohortId))
@@ -732,6 +732,9 @@ async function signedIn() {
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const preview = (await cookies()).get(PREVIEW_COOKIE)?.value;
   const account = await signedIn();
+  // Admins and facilitators read Airtable fresh, which also refreshes the
+  // cache fellows read from.
+  if ((account && account.role !== "fellow") || (preview && localDemo())) readFresh();
   if (preview && (localDemo() || account?.role === "admin")) {
     if (preview === "admin" && localDemo()) return adminViewer({ ...PREVIEW_ACCOUNT, email: "demo@taisi.ca", role: "admin" });
     if (preview === "fellow" || preview === "facilitator") return previewViewer(preview);

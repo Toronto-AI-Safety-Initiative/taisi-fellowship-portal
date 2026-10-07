@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-// The facilitator's week page as tiles: every pinned tab, plus the open tab
-// if it isn't pinned. On wide screens the tiles sit in columns; dragging a
+// The facilitator's week page as tiles: the pinned tabs together when one of
+// them is open, or the open tab alone. On wide screens the tiles sit in columns; dragging a
 // tile by its handle onto another tile's edge puts it to that side (left or
 // right makes a new column, top or bottom stacks it). The arrangement is
 // remembered on this device. Phones show the tiles one under another.
@@ -96,7 +96,7 @@ export default function PanelGrid({ panels, children }: { panels: Panel[]; child
           setTarget(null);
         }}
       >
-        {panels.length > 1 || p.pinned ? (
+        {panels.length > 1 && (
           <div className="mb-2 flex items-center gap-2 px-1">
             <span
               draggable
@@ -117,10 +117,6 @@ export default function PanelGrid({ panels, children }: { panels: Panel[]; child
             </span>
             <span className="text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">{p.label}</span>
             <PinLink href={p.pinHref} pinned={p.pinned} />
-          </div>
-        ) : (
-          <div className="mb-2 flex justify-end px-1">
-            <PinLink href={p.pinHref} pinned={false} />
           </div>
         )}
         {children[p.name]}
@@ -160,16 +156,22 @@ export function PinLink({ href, pinned }: { href: string; pinned: boolean }) {
       className="ml-auto flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-accent"
       title={pinned ? "Unpin" : "Keep this open beside whatever tab you open"}
     >
-      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
-        <path
-          d="M9.5 1.5l5 5-2 .5-2.5 2.5.5 3-1.5 1.5-3-3-3.5 3.5M5.5 8.5l-3-3L4 4l3 .5L9.5 2z"
-          fill={pinned ? "currentColor" : "none"}
-          stroke="currentColor"
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <PinIcon filled={pinned} />
       {pinned ? "Unpin" : "Pin"}
     </Link>
+  );
+}
+
+export function PinIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
+      <path
+        d="M9.5 1.5l5 5-2 .5-2.5 2.5.5 3-1.5 1.5-3-3-3.5 3.5M5.5 8.5l-3-3L4 4l3 .5L9.5 2z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

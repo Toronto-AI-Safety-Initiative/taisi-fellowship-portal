@@ -99,7 +99,7 @@ export async function POST(request: Request) {
     }
     if (matches.length === 1 && matches[0].discord !== discord)
       await update(T.fellows, [{ id: matches[0].id, fields: { [F.fellows.discord]: discord } }]);
-    if (matches.length === 1) expire("roster");
+    if (matches.length === 1) await expire("roster");
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error(err);

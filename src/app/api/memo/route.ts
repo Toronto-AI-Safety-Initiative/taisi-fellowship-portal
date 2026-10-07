@@ -21,7 +21,7 @@ export const PUT = withViewer(
         [F.memos.facilitator]: [viewer.person.id],
       },
     ]);
-    expire("memos");
+    await expire("memos");
     return NextResponse.json({ ok: true });
   },
   { role: "facilitator" },

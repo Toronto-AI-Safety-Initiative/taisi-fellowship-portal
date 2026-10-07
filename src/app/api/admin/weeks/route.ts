@@ -22,7 +22,7 @@ export const PUT = withViewer(
     const week = (await getContent()).weeks.find((w) => w.number === number);
     if (week) await update(T.weeks, [{ id: week.id, fields }]);
     else await create(T.weeks, [{ [F.weeks.number]: number, [F.weeks.name]: `Week ${number}`, ...fields }]);
-    expire("content");
+    await expire("content");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },

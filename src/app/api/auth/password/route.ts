@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       );
       accountId = row.id;
     }
-    expire("accounts");
+    await expire("accounts");
     return setSessionCookie(NextResponse.json({ ok: true }), accountId, hash);
   } catch (err) {
     console.error(err);

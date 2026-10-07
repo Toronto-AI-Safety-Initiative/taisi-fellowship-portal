@@ -10,7 +10,7 @@ export const POST = withViewer(
     const name = text(body.name, 100).trim();
     if (!name) return fail(400, "Give the cohort a name.");
     await create(T.cohorts, [{ [F.cohorts.groupName]: name, [F.cohorts.currentWeek]: "Week 1" }], { typecast: true });
-    expire("roster");
+    await expire("roster");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },
@@ -54,7 +54,7 @@ export const PATCH = withViewer(
     if (has("lastMeeting")) fields[F.cohorts.lastMeeting] = date(body.lastMeeting);
 
     if (Object.keys(fields).length) await update(T.cohorts, [{ id: body.id, fields }], { typecast: true });
-    expire("roster");
+    await expire("roster");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },

@@ -35,7 +35,7 @@ export const POST = withViewer(
         },
       ]);
     }
-    expire("content");
+    await expire("content");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },

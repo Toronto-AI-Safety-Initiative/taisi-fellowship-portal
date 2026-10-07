@@ -5,7 +5,7 @@ import CohortPeople from "@/components/CohortPeople";
 import FeedbackButtons from "@/components/FeedbackForms";
 import FacilitatorFeedback from "@/components/FacilitatorFeedback";
 import FacilitatorGuide from "@/components/FacilitatorGuide";
-import PanelGrid from "@/components/PanelGrid";
+import PanelGrid, { PinIcon } from "@/components/PanelGrid";
 import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
 import { MemoBox, MemoEditor } from "@/components/Memo";
@@ -438,7 +438,7 @@ async function FacilitatorWeek({
   const tabs = [
     ["guide", "Facilitator guide"],
     ["readings", "Readings"],
-    ["attendance", "Attendance"],
+    ["attendance", "Take attendance"],
     ["people", "People"],
     ["feedback", "Feedback"],
   ];
@@ -491,15 +491,18 @@ async function FacilitatorWeek({
     );
   }
 
-  // Every pinned tab, and the open one, each as a tile.
-  const shown = [...new Set([...pins, tab])];
+  // A pinned tab opens with every pinned tab beside it, as tiles; any other
+  // tab opens on its own.
+  const shown = pins.includes(tab) ? pins : [tab];
+  const weekless = shown.every((name) => name === "people" || name === "feedback");
   const labelOf = (name: string) => tabs.find(([key]) => key === name)?.[1] ?? name;
   const nodes = Object.fromEntries(await Promise.all(shown.map(async (name) => [name, await panel(name)] as const)));
 
   return (
     <>
-      <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />
-      {(joining.length > 0 || away.length > 0) && (
+      {/* People and Feedback are the same whatever week is open. */}
+      {!weekless && <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />}
+      {!weekless && (joining.length > 0 || away.length > 0) && (
         <Callout>
           {joining.length > 0 && (
             <p>
@@ -515,18 +518,36 @@ async function FacilitatorWeek({
         </Callout>
       )}
       <nav className="mb-5 flex flex-wrap gap-1" aria-label="Week sections">
-        {tabs.map(([key, label]) => (
-          <Link
-            key={key}
-            href={link(key, pins)}
-            scroll={false}
-            aria-current={tab === key ? "page" : undefined}
-            className={`rounded-[10px] px-3 py-1.5 text-[14px] font-semibold ${tab === key ? "bg-accent text-white" : "text-text-secondary hover:text-accent"}`}
-          >
-            {label}
-            {pins.includes(key) && tab !== key && <span className="ml-1.5 text-[11px] font-normal opacity-70">pinned</span>}
-          </Link>
-        ))}
+        {tabs.map(([key, label]) => {
+          const pinned = pins.includes(key);
+          const open = tab === key;
+          const beside = !open && shown.includes(key);
+          return (
+            <span
+              key={key}
+              className={`flex items-center rounded-[10px] ${open ? "bg-accent text-white" : beside ? "bg-accent/10 text-accent" : "text-text-secondary"}`}
+            >
+              <Link
+                href={link(key, pins)}
+                scroll={false}
+                aria-current={open ? "page" : undefined}
+                className={`py-1.5 pl-3 text-[14px] font-semibold ${open ? "" : "hover:text-accent"}`}
+              >
+                {label}
+              </Link>
+              {/* Pins or unpins the tab. Pinning opens the pinned tabs together. */}
+              <Link
+                href={pinned ? link(tab, pins.filter((p) => p !== key)) : link(key, [...pins, key])}
+                scroll={false}
+                aria-label={pinned ? `Unpin ${label}` : `Pin ${label}`}
+                title={pinned ? "Unpin" : "Pin, to open it beside the other pinned tabs"}
+                className={`flex h-8 items-center pr-2.5 pl-1.5 ${pinned ? "" : "opacity-35 hover:opacity-100"}`}
+              >
+                <PinIcon filled={pinned} />
+              </Link>
+            </span>
+          );
+        })}
       </nav>
       <PanelGrid
         panels={shown.map((name) => {

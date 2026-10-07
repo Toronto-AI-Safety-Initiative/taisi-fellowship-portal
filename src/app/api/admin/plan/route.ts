@@ -86,7 +86,7 @@ export const POST = withViewer(
     await remove(T.cohorts, plan.removed);
 
     await saveDraft("");
-    expire("roster");
+    await expire("roster");
     return NextResponse.json({ created: created.length, cohortsChanged: cohortUpdates.length, fellowsMoved: moves.length });
   },
   { role: "admin" },

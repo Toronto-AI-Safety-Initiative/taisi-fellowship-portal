@@ -58,7 +58,7 @@ export async function GET(request: Request) {
         [{ [F.accounts.email]: claims.email, [F.accounts.role]: "Admin", [F.accounts.lastSignIn]: now }],
         { typecast: true },
       );
-      expire("accounts");
+      await expire("accounts");
       account = { id: row.id, email: claims.email, role: "admin", personId: "", hash: "", dismissed: [] };
     } else {
       const id = account.id;

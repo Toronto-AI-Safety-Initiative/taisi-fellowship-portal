@@ -12,7 +12,7 @@ export const POST = withViewer(async (viewer, body) => {
   if (viewer.account.id !== "demo") {
     const dismissed = [...viewer.account.dismissed, body.id].join(" ");
     await update(T.accounts, [{ id: viewer.account.id, fields: { [F.accounts.dismissed]: dismissed } }]);
-    expire("accounts");
+    await expire("accounts");
   }
   return NextResponse.json({ ok: true });
 });

@@ -25,6 +25,9 @@ const isRating = (q: Question): q is keyof typeof RATINGS => q in RATINGS;
 
 type View = { name: string; weeks: number[]; questions: Question[] };
 const VIEWS_KEY = "portal:feedback-views";
+// The weeks and questions picked, kept so moving around the week sidebar
+// doesn't reset them.
+const FILTER_KEY = "portal:feedback-filter";
 
 function answer(r: SessionFeedbackRow, q: Question): string {
   if (isRating(q)) return r[q] === null ? "" : `${r[q]} / ${RATINGS[q]}`;
@@ -34,7 +37,8 @@ function answer(r: SessionFeedbackRow, q: Question): string {
 
 // A facilitator's cohort feedback: every answer, narrowed to some weeks and
 // some questions if they like. A narrowing can be saved as a named view on
-// this device, to come back to.
+// this device, to come back to. It isn't tied to the week open in the
+// sidebar.
 export default function FacilitatorFeedback({ rows }: { rows: SessionFeedbackRow[] }) {
   const weeks = [...new Set(rows.map((r) => r.week).filter((w): w is number => w !== null))].sort((a, b) => a - b);
   const [pickedWeeks, setWeeks] = useState<number[]>([]);
@@ -43,12 +47,25 @@ export default function FacilitatorFeedback({ rows }: { rows: SessionFeedbackRow
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? "[]");
       if (Array.isArray(saved)) setViews(saved);
+      const filter = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "null");
+      if (filter && Array.isArray(filter.weeks) && Array.isArray(filter.questions)) {
+        setWeeks(filter.weeks);
+        setQuestions(filter.questions);
+      }
     } catch {}
+    setLoaded(true);
   }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(FILTER_KEY, JSON.stringify({ weeks: pickedWeeks, questions: pickedQuestions }));
+    } catch {}
+  }, [loaded, pickedWeeks, pickedQuestions]);
   const storeViews = (next: View[]) => {
     setViews(next);
     try {
@@ -123,6 +140,18 @@ export default function FacilitatorFeedback({ rows }: { rows: SessionFeedbackRow
             ))}
           </div>
         </div>
+        {(pickedWeeks.length > 0 || pickedQuestions.length > 0) && (
+          <button
+            type="button"
+            className="text-[13px] font-semibold text-muted hover:text-accent"
+            onClick={() => {
+              setWeeks([]);
+              setQuestions([]);
+            }}
+          >
+            Clear all
+          </button>
+        )}
         {(pickedWeeks.length > 0 || pickedQuestions.length > 0) && !current && (
           <div>
             {naming ? (

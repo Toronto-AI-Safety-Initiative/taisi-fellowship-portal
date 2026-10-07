@@ -24,7 +24,7 @@ export const POST = withViewer(
         [F.reminders.cohort]: body.cohort ? [body.cohort] : [],
       },
     ], { typecast: true });
-    expire("reminders");
+    await expire("reminders");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },
@@ -34,7 +34,7 @@ export const DELETE = withViewer(
   async (_viewer, body) => {
     if (!isRecordId(body.id) || !(await getReminders()).some((r) => r.id === body.id)) return fail(404, "That reminder is already gone.");
     await remove(T.reminders, [body.id]);
-    expire("reminders");
+    await expire("reminders");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },

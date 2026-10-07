@@ -1,9 +1,18 @@
 import "server-only";
-import { revalidateTag } from "next/cache";
+import { createHash } from "node:crypto";
+import { cache as perRequest } from "react";
+import { getCache, waitUntil } from "@vercel/functions";
 
 // A thin client over the Airtable REST API. Records come back keyed by field
-// ID. Reads can be cached in the Next data cache under tags, which writes then
-// expire so the writer sees their change on the next read.
+// ID.
+//
+// Shared reads (the roster, content, settings and so on) go through a cache
+// that fellows and public pages read from: Vercel's Runtime Cache, shared by
+// every instance in a region, or memory when running locally. Admin and
+// facilitator pages always read Airtable and put what they read in the cache
+// (`readFresh`), so fellows see the latest as soon as staff load a page.
+// Writes expire the tags they touch, and entries expire on their own after
+// ten minutes, for edits made directly in Airtable.
 
 const BASE = process.env.AIRTABLE_BASE_ID || "app16GwTflH97nQy5";
 const API = `https://api.airtable.com/v0/${BASE}`;
@@ -11,7 +20,17 @@ const API = `https://api.airtable.com/v0/${BASE}`;
 export type Fields = Record<string, unknown>;
 export type AirRecord = { id: string; createdTime: string; fields: Fields };
 
-type Cache = { revalidate: number; tags: readonly string[] } | "none";
+type Cache = { tags: readonly string[] } | "none";
+
+const TTL = 600;
+const shared = () => getCache({ namespace: "airtable", keyHashFunction: (key) => createHash("sha256").update(key).digest("hex") });
+
+// Whether this request reads Airtable rather than the cache. Set once per
+// page render, when the viewer turns out to be an admin or facilitator.
+const requestMode = perRequest(() => ({ fresh: false }));
+export function readFresh() {
+  requestMode().fresh = true;
+}
 
 function headers() {
   const pat = process.env.AIRTABLE_PAT;
@@ -22,7 +41,7 @@ function headers() {
 // Airtable allows 5 requests a second per base (shared with scripts and
 // automations on it) and past that refuses everything for 30 seconds. A
 // request that hits that waits it out, retrying, rather than failing the page.
-async function send(path: string, init: RequestInit & { next?: { revalidate: number; tags: string[] } }) {
+async function send(path: string, init: RequestInit) {
   let res = await fetch(`${API}/${path}`, { ...init, headers: headers() });
   for (let wait = 1000; res.status === 429 && wait <= 16000; wait *= 2) {
     await new Promise((r) => setTimeout(r, wait));
@@ -35,25 +54,25 @@ async function send(path: string, init: RequestInit & { next?: { revalidate: num
   return res.json();
 }
 
-// Each page is cached on its own, so a cached first page can carry a
-// "next page" token Airtable has since expired. When it's refused, the whole
-// list is read again fresh.
-export async function list(
-  table: string,
-  options: { fields?: string[]; filter?: string; cache: Cache },
-): Promise<AirRecord[]> {
-  try {
-    return await listPages(table, options);
-  } catch (err) {
-    if (options.cache === "none" || !String(err).includes("LIST_RECORDS_ITERATOR_NOT_AVAILABLE")) throw err;
-    return listPages(table, { ...options, cache: "none" });
+// Every page of a table, read in one go so page tokens are always fresh, and
+// cached whole under `cache.tags` unless it's "none".
+export async function list(table: string, { fields, filter, cache }: { fields?: string[]; filter?: string; cache: Cache }): Promise<AirRecord[]> {
+  if (cache === "none") return listPages(table, fields, filter);
+  const key = `${API}/${table}?${JSON.stringify([fields ?? [], filter ?? ""])}`;
+  if (!requestMode().fresh) {
+    const hit = await shared()
+      .get(key)
+      .catch(() => null);
+    if (Array.isArray(hit)) return hit as AirRecord[];
   }
+  const records = await listPages(table, fields, filter);
+  await shared()
+    .set(key, records, { ttl: TTL, tags: [...cache.tags], name: table })
+    .catch((err) => console.error("cache set", err));
+  return records;
 }
 
-async function listPages(
-  table: string,
-  { fields, filter, cache }: { fields?: string[]; filter?: string; cache: Cache },
-): Promise<AirRecord[]> {
+async function listPages(table: string, fields?: string[], filter?: string): Promise<AirRecord[]> {
   const records: AirRecord[] = [];
   let offset: string | undefined;
   do {
@@ -61,10 +80,7 @@ async function listPages(
     fields?.forEach((f) => q.append("fields[]", f));
     if (filter) q.set("filterByFormula", filter);
     if (offset) q.set("offset", offset);
-    const page = await send(
-      `${table}?${q}`,
-      cache === "none" ? { cache: "no-store" } : { next: { revalidate: cache.revalidate, tags: [...cache.tags] } },
-    );
+    const page = await send(`${table}?${q}`, { cache: "no-store" });
     records.push(...page.records);
     offset = page.offset;
   } while (offset);
@@ -120,8 +136,13 @@ export async function remove(table: string, ids: string[]) {
   }
 }
 
-export function expire(...tags: string[]) {
-  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+// Drops the cached reads under these tags, after a write.
+export async function expire(...tags: string[]) {
+  const done = shared()
+    .expireTag(tags)
+    .catch((err) => console.error("cache expire", err));
+  waitUntil(done);
+  await done;
 }
 
 // For string literals inside filterByFormula.

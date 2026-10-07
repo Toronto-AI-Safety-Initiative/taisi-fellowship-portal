@@ -11,7 +11,7 @@ export const PUT = withViewer(
     const url = link(body.url);
     if (url === null) return fail(400, "That link doesn't look right. Paste the full https:// link.");
     await upsert(T.settings, F.settings.name, [{ [F.settings.name]: setting.name, [F.settings.url]: url || null }]);
-    expire("settings");
+    await expire("settings");
     return NextResponse.json({ ok: true, url });
   },
   { role: "admin" },

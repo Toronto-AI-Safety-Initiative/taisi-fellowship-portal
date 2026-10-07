@@ -15,12 +15,12 @@ export const PATCH = withViewer(
       if (body.status !== "" && !FELLOW_STATUSES.includes(body.status as (typeof FELLOW_STATUSES)[number])) return fail(400, "Unknown status.");
       const reason = body.status ? text(body.reason, 2000).trim() : "";
       await update(T.fellows, [{ id: body.fellow, fields: { [F.fellows.status]: body.status || null, [F.fellows.statusReason]: reason } }], { typecast: true });
-      expire("roster");
+      await expire("roster");
       return NextResponse.json({ ok: true });
     }
     if (body.cohort !== null && !roster.cohorts.some((c) => c.id === body.cohort)) return fail(404, "Unknown cohort.");
     await update(T.fellows, [{ id: body.fellow, fields: { [F.fellows.cohort]: body.cohort ? [body.cohort] : [] } }]);
-    expire("roster");
+    await expire("roster");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },

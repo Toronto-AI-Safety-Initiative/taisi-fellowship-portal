@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       account = await match(true);
       if (!account) return fail(401, WRONG);
       // The cache was behind Airtable; refresh it for everyone else too.
-      expire("accounts");
+      await expire("accounts");
     }
 
     after(() =>

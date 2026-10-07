@@ -37,7 +37,7 @@ export const PUT = withViewer(
     if (!t.fellow.cohortIds.includes(t.cohort.id)) return fail(403, "That fellow isn't in this cohort.");
 
     await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: status } }]);
-    expire("roster");
+    await expire("roster");
     return NextResponse.json({ ok: true });
   },
   { role: ["facilitator", "admin"] },
@@ -70,7 +70,7 @@ export const POST = withViewer(
     if (planned && !t.fellow.attendance[t.week]) {
       await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: WARNED } }]);
     }
-    expire("visits", "roster");
+    await expire("visits", "roster");
     return NextResponse.json({ ok: true });
   },
   { role: ["facilitator", "admin"] },
@@ -90,7 +90,7 @@ export const PATCH = withViewer(
     if (came || t.fellow.attendance[t.week] === VISITED) {
       await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: came ? VISITED : WARNED } }]);
     }
-    expire("visits", "roster");
+    await expire("visits", "roster");
     return NextResponse.json({ ok: true });
   },
   { role: ["facilitator", "admin"] },
@@ -108,7 +108,7 @@ export const DELETE = withViewer(
     if (status === VISITED || (status === WARNED && viewer.account.role === "admin" && rows.some((v) => v.planned))) {
       await update(T.fellows, [{ id: t.fellow.id, fields: { [ATTENDANCE_FIELDS[t.week]]: null } }]);
     }
-    expire("visits", "roster");
+    await expire("visits", "roster");
     return NextResponse.json({ ok: true });
   },
   { role: ["facilitator", "admin"] },

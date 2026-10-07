@@ -64,14 +64,14 @@ export const POST = withViewer(async (viewer, body) => {
       [F.sessionFeedback.name]: body.includeName === true ? viewer.person.name : "",
       [F.sessionFeedback.cohort]: cohort ? [cohort.id] : [],
     });
-    expire("session-feedback");
+    await expire("session-feedback");
     // Marks that they gave feedback this week, for the checkmark on the
     // button. The feedback row itself stays unlinked to them.
     const fellow = viewer.person as Fellow;
     if (week >= 1 && !fellow.feedbackWeeks.includes(week)) {
       const weeks = [...fellow.feedbackWeeks, week].sort((a, b) => a - b).map((n) => `Week ${n}`);
       await update(T.fellows, [{ id: fellow.id, fields: { [F.fellows.feedbackGiven]: weeks } }], { typecast: true });
-      expire("roster");
+      await expire("roster");
     }
     return NextResponse.json({ ok: true, edit });
   }
@@ -97,7 +97,7 @@ export const POST = withViewer(async (viewer, body) => {
       [F.facilitatorReport.grasped]: text(body.grasped).trim(),
       [F.facilitatorReport.prepTime]: prep,
     });
-    expire("reports");
+    await expire("reports");
     return NextResponse.json({ ok: true, edit });
   }
 

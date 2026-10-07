@@ -16,6 +16,6 @@ export async function confirmationFor(fellow: Fellow, accountEmail: string) {
   await update(T.confirmations, [{ id: found.id, fields: { [F.confirmations.fellow]: [fellow.id] } }]);
   if (found.answers.discord && found.answers.discord !== fellow.discord)
     await update(T.fellows, [{ id: fellow.id, fields: { [F.fellows.discord]: found.answers.discord } }]);
-  expire("roster");
+  await expire("roster");
   return { ...found, fellowIds: [fellow.id] };
 }

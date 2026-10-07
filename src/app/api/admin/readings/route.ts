@@ -68,7 +68,7 @@ export const POST = withViewer(
       })),
       { typecast: true },
     );
-    expire("content");
+    await expire("content");
     return NextResponse.json({ added: rows.length, missing: infos.filter((x) => !x.title || !x.time).length });
   },
   { role: "admin" },
@@ -87,7 +87,7 @@ export const PATCH = withViewer(
       if (typeof fields === "string") return fail(400, fields);
       await update(T.readings, [{ id: body.id, fields }], { typecast: true });
     }
-    expire("content");
+    await expire("content");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },
@@ -97,7 +97,7 @@ export const DELETE = withViewer(
   async (_viewer, body) => {
     if (!isRecordId(body.id) || !(await getContent()).readings.some((r) => r.id === body.id)) return fail(404, "That reading no longer exists.");
     await remove(T.readings, [body.id]);
-    expire("content");
+    await expire("content");
     return NextResponse.json({ ok: true });
   },
   { role: "admin" },
