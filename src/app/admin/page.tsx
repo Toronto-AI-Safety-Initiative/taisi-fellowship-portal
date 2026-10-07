@@ -142,7 +142,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     const [content, logs] = await Promise.all([getContent(), getReadingLogStats()]);
     body = (
       <ContentModes
-        overview={<ReadingsOverview readings={content.readings} logs={logs} />}
+        overview={
+          <ReadingsOverview
+            readings={content.readings}
+            logs={logs}
+            people={Object.fromEntries([...roster.fellows, ...roster.facilitators].map((p) => [p.id, p.name]))}
+          />
+        }
         editor={<AdminContent weeks={content.weeks} readings={content.readings} />}
       />
     );

@@ -843,8 +843,10 @@ export const confirmEditable = () => Date.now() < Date.parse(CONFIRM.editUntil);
 // overview. Read fresh, since it's only loaded when an admin opens it.
 export async function getReadingLogStats() {
   const l = F.readingLogs;
-  const rows = await list(T.readingLogs, { fields: [l.reading, l.rating, l.minutes, l.done, l.problem, l.feedback, l.agree, l.understanding], cache: "none" });
+  const rows = await list(T.readingLogs, { fields: [l.fellow, l.facilitator, l.reading, l.rating, l.minutes, l.done, l.problem, l.feedback, l.agree, l.understanding], cache: "none" });
   return rows.map((r) => ({
+    // Who logged it: a fellow, or a facilitator rating it.
+    personId: ids(r.fields[l.fellow])[0] || ids(r.fields[l.facilitator])[0] || "",
     readingId: ids(r.fields[l.reading])[0] || "",
     rating: num(r.fields[l.rating]),
     minutes: num(r.fields[l.minutes]),
