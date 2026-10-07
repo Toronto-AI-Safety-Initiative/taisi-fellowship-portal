@@ -4,7 +4,8 @@ import Attendance from "@/components/Attendance";
 import CohortPeople from "@/components/CohortPeople";
 import FeedbackButtons from "@/components/FeedbackForms";
 import FacilitatorFeedback from "@/components/FacilitatorFeedback";
-import FacilitatorGuide, { PinLink } from "@/components/FacilitatorGuide";
+import FacilitatorGuide from "@/components/FacilitatorGuide";
+import PanelGrid from "@/components/PanelGrid";
 import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
 import { MemoBox, MemoEditor } from "@/components/Memo";
@@ -113,12 +114,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   // the attendance screen can be tried.
   if (!isFellow && viewer.account.id === "demo" && !members.length) members = DEMO_FELLOWS;
 
-  // Facilitators can pin the guide or the readings, which then stays beside
-  // whichever tab they open.
-  const tab = ["guide", "attendance", "readings", "people", "feedback"].includes(params.tab ?? "") ? params.tab! : "guide";
-  const pin = params.pin === "guide" || params.pin === "readings" ? params.pin : "";
-  const href = (w: number, t = tab, c = cohort?.id, p = pin) =>
-    isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p && { pin: p }) })}`;
+  // Facilitators can pin any of the week's tabs (`?pin=guide,readings`), and
+  // pinned ones stay open as tiles beside whichever tab they open.
+  const TAB_NAMES = ["guide", "attendance", "readings", "people", "feedback"];
+  const tab = TAB_NAMES.includes(params.tab ?? "") ? params.tab! : "guide";
+  const pins = [...new Set((params.pin ?? "").split(","))].filter((p) => TAB_NAMES.includes(p));
+  const href = (w: number, t = tab, c = cohort?.id, p = pins) =>
+    isFellow ? `/?week=${w}` : `/?${new URLSearchParams({ ...(c && { cohort: c }), week: String(w), tab: t, ...(p.length && { pin: p.join(",") }) })}`;
   const tabs = WEEK_NUMBERS.map((n) => {
     const w = visible.find((x) => x.number === n);
     // Locked and unpublished weeks still show their topic to fellows.
@@ -322,7 +324,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             cohorts={roster.cohorts}
             visits={visits}
             tab={tab}
-            pin={pin}
+            pins={pins}
             link={(t, p) => href(week, t, cohort?.id, p)}
           />
         )}
@@ -399,7 +401,7 @@ async function FacilitatorWeek({
   cohorts,
   visits,
   tab,
-  pin,
+  pins,
   link,
 }: {
   week: Week & { draft: boolean };
@@ -414,8 +416,8 @@ async function FacilitatorWeek({
   cohorts: Cohort[];
   visits: Visit[];
   tab: string;
-  pin: string;
-  link: (tab: string, pin: string) => string;
+  pins: string[];
+  link: (tab: string, pins: string[]) => string;
 }) {
   // Fellows from elsewhere at this cohort's session this week, and this
   // cohort's own fellows who are at another cohort's.
@@ -438,20 +440,15 @@ async function FacilitatorWeek({
     ["people", "People"],
     ["feedback", "Feedback"],
   ];
-  // The pin control on a panel: pins it, or unpins it if it's the pinned one.
-  const pinFor = (panel: string) => ({ href: link(tab, pin === panel ? "" : panel), pinned: pin === panel });
   const cohortLabel = (f: Fellow) => f.cohortIds.map((id) => cohorts.find((c) => c.id === id)?.label).filter(Boolean).join(", ");
 
   async function panel(name: string): Promise<React.ReactNode> {
     if (name === "guide") {
-      return <FacilitatorGuide key={week.number} week={week.number} original={week.guide} personal={personalGuide} editable={editable} pin={pinFor("guide")} />;
+      return <FacilitatorGuide key={week.number} week={week.number} original={week.guide} personal={personalGuide} editable={editable} />;
     }
     if (name === "readings") {
       return (
         <section>
-          <div className="mb-2 flex justify-end px-1 text-[13px] font-semibold">
-            <PinLink {...pinFor("readings")} />
-          </div>
           {week.nextWeek.trim() && <NextWeekLink />}
           <Goals week={week} />
           {cohort && editable ? (
@@ -491,7 +488,10 @@ async function FacilitatorWeek({
     );
   }
 
-  const beside = pin && pin !== tab;
+  // Every pinned tab, and the open one, each as a tile.
+  const shown = [...new Set([...pins, tab])];
+  const labelOf = (name: string) => tabs.find(([key]) => key === name)?.[1] ?? name;
+  const nodes = Object.fromEntries(await Promise.all(shown.map(async (name) => [name, await panel(name)] as const)));
 
   return (
     <>
@@ -515,24 +515,24 @@ async function FacilitatorWeek({
         {tabs.map(([key, label]) => (
           <Link
             key={key}
-            href={link(key, pin)}
+            href={link(key, pins)}
             scroll={false}
             aria-current={tab === key ? "page" : undefined}
             className={`rounded-[10px] px-3 py-1.5 text-[14px] font-semibold ${tab === key ? "bg-accent text-white" : "text-text-secondary hover:text-accent"}`}
           >
             {label}
-            {pin === key && tab !== key && <span className="ml-1.5 text-[11px] font-normal opacity-70">pinned</span>}
+            {pins.includes(key) && tab !== key && <span className="ml-1.5 text-[11px] font-normal opacity-70">pinned</span>}
           </Link>
         ))}
       </nav>
-      {beside ? (
-        <div className="grid gap-6 xl:grid-cols-2">
-          <div className="min-w-0">{await panel(pin)}</div>
-          <div className="min-w-0">{await panel(tab)}</div>
-        </div>
-      ) : (
-        await panel(tab)
-      )}
+      <PanelGrid
+        panels={shown.map((name) => {
+          const pinned = pins.includes(name);
+          return { name, label: labelOf(name), pinned, pinHref: link(tab, pinned ? pins.filter((p) => p !== name) : [...pins, name]) };
+        })}
+      >
+        {nodes}
+      </PanelGrid>
     </>
   );
 }

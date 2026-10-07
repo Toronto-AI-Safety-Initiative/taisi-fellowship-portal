@@ -19,11 +19,12 @@ function headers() {
   return { Authorization: `Bearer ${pat}`, "Content-Type": "application/json" };
 }
 
-// Airtable allows 5 requests a second per base and answers 429 past that,
-// so a busy moment waits and tries again rather than failing the page.
+// Airtable allows 5 requests a second per base (shared with scripts and
+// automations on it) and past that refuses everything for 30 seconds. A
+// request that hits that waits it out, retrying, rather than failing the page.
 async function send(path: string, init: RequestInit & { next?: { revalidate: number; tags: string[] } }) {
   let res = await fetch(`${API}/${path}`, { ...init, headers: headers() });
-  for (let wait = 500; res.status === 429 && wait <= 8000; wait *= 2) {
+  for (let wait = 1000; res.status === 429 && wait <= 16000; wait *= 2) {
     await new Promise((r) => setTimeout(r, wait));
     res = await fetch(`${API}/${path}`, { ...init, headers: headers() });
   }

@@ -1,30 +1,26 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { send } from "@/lib/client";
+import { send, useAutosave } from "@/lib/client";
 import Markdown from "./Markdown";
 
 // The week's facilitator guide. A facilitator can edit their own copy, which
-// only they see; "Use original" drops their edits.
+// only they see, saved as they type; "Use original" drops their edits.
 export default function FacilitatorGuide({
   week,
   original,
   personal,
   editable,
-  pin,
 }: {
   week: number;
   original: string;
   personal: string;
   editable: boolean;
-  pin: { href: string; pinned: boolean };
 }) {
   const router = useRouter();
   const [mine, setMine] = useState(personal);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const shown = mine.trim() ? mine : original;
@@ -50,10 +46,7 @@ export default function FacilitatorGuide({
               <button
                 type="button"
                 className="text-muted hover:text-accent"
-                onClick={() => {
-                  setDraft(shown);
-                  setEditing(true);
-                }}
+                onClick={() => setEditing(true)}
               >
                 Edit
               </button>
@@ -69,27 +62,19 @@ export default function FacilitatorGuide({
               )}
             </>
           )}
-          <PinLink {...pin} />
         </div>
       </div>
 
       {editing ? (
-        <div>
-          <textarea
-            className="field min-h-[420px] font-mono text-[13px] leading-relaxed"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            aria-label="Your copy of the facilitator guide"
-          />
-          <div className="mt-3 flex items-center gap-3">
-            <button type="button" className="btn btn-primary px-3 py-1.5 text-[13px]" disabled={busy} onClick={() => save(draft)}>
-              {busy ? "Saving…" : "Save"}
-            </button>
-            <button type="button" className="btn btn-secondary px-3 py-1.5 text-[13px]" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <GuideEditor
+          week={week}
+          initial={shown}
+          onDone={(text) => {
+            setMine(text === original ? "" : text);
+            setEditing(false);
+            router.refresh();
+          }}
+        />
       ) : shown.trim() ? (
         <Markdown>{shown}</Markdown>
       ) : (
@@ -100,19 +85,35 @@ export default function FacilitatorGuide({
   );
 }
 
-export function PinLink({ href, pinned }: { href: string; pinned: boolean }) {
+// Editing their copy: saved a moment after they stop typing, with Saving…
+// and Saved beside the Done button.
+function GuideEditor({ week, initial, onDone }: { week: number; initial: string; onDone: (text: string) => void }) {
+  const [draft, setDraft] = useState(initial);
+  const { state, error, flush } = useAutosave(draft, (guide) => send("PUT", "/api/notes", { week, guide }), 800);
   return (
-    <Link href={href} scroll={false} className="flex items-center gap-1.5 text-muted hover:text-accent" title={pinned ? "Unpin" : "Keep this beside whatever tab you open"}>
-      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
-        <path
-          d="M9.5 1.5l5 5-2 .5-2.5 2.5.5 3-1.5 1.5-3-3-3.5 3.5M5.5 8.5l-3-3L4 4l3 .5L9.5 2z"
-          fill={pinned ? "currentColor" : "none"}
-          stroke="currentColor"
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {pinned ? "Unpin" : "Pin"}
-    </Link>
+    <div>
+      <textarea
+        className="field min-h-[420px] font-mono text-[13px] leading-relaxed"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={flush}
+        aria-label="Your copy of the facilitator guide"
+      />
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          type="button"
+          className="btn btn-primary px-3 py-1.5 text-[13px]"
+          onClick={async () => {
+            await flush();
+            onDone(draft);
+          }}
+        >
+          Done
+        </button>
+        <span className={`text-[12.5px] ${state === "error" ? "text-danger" : "text-muted"}`}>
+          {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? error || "Not saved" : "Saves as you type"}
+        </span>
+      </div>
+    </div>
   );
 }
