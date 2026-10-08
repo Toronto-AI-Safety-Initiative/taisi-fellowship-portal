@@ -43,6 +43,23 @@ export default function TaisiMark({
   className?: string;
   title?: string;
 }) {
+  // In colour the mark is the drawn logo (public/taisi-mark.png), amber web
+  // and all, at every size; the SVG below is kept for the single-colour one.
+  // On dark grounds the purple field would vanish, so it sits on a small
+  // cream tile.
+  if (variant === "on-dark") {
+    return (
+      <span className={`${className ?? ""} inline-flex items-center justify-center rounded-lg bg-[#FCF8F1] p-1`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/taisi-mark.png" alt={title} className="h-full w-full object-contain" />
+      </span>
+    );
+  }
+  if (variant === "color") {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src="/taisi-mark.png" alt={title} className={`${className ?? ""} object-contain`} />;
+  }
+
   // The id comes from the props rather than a counter: a counter would hand
   // the server and the client different numbers and break hydration, and two
   // marks drawn the same way can share one definition safely.

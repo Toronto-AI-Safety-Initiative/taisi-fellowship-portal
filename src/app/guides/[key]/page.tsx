@@ -8,8 +8,8 @@ import CurriculumPage from "../../curriculum/CurriculumPage";
 
 export const metadata = { title: "Curriculum and facilitator guides | TAISI Fellowship", robots: { index: false, follow: false } };
 
-export default async function Guides({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ track?: string }> }) {
-  const [{ key }, { track }] = await Promise.all([params, searchParams]);
+export default async function Guides({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ track?: string; week?: string; view?: string }> }) {
+  const [{ key }, { track, week, view }] = await Promise.all([params, searchParams]);
   if (!checkGuidesKey(key)) notFound();
-  return <CurriculumPage track={track} guides />;
+  return <CurriculumPage base={`/guides/${key}`} track={track} week={week} view={view} guides />;
 }
