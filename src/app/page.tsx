@@ -479,7 +479,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         {isFellow && week >= 2 && ATTENDANCE_FIELDS[week] && weekInfo && (
           <section className="card mb-5 px-5 py-4">
             <ul>
-              <FeedbackTodo key={week} week={week} sent={(viewer.person as Fellow).feedbackWeeks.includes(week)} />
+              <FeedbackTodo key={week} week={week} sent={(viewer.person as Fellow).feedbackWeeks.includes(week)} ticked={(viewer.person as Fellow).ticked ?? []} />
             </ul>
           </section>
         )}
@@ -494,6 +494,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
                 : null
             }
             readings={week1Progress(live.readings, logs)}
+            ticked={(viewer.person as Fellow).ticked ?? []}
           />
         )}
         {!weekInfo ? (

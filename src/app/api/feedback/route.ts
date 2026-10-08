@@ -43,8 +43,9 @@ export const POST = withViewer(async (viewer, body) => {
     const facilitation = int(body.facilitation, 1, 10);
     const food = int(body.food, 1, 5);
     if (facilitation === null) return fail(400, "Rate the facilitation.");
-    if (food === null) return fail(400, "Rate the food.");
+    if (!text(body.facilitatorBetter).trim() || !text(body.facilitatorWell).trim()) return fail(400, "Answer both questions about your facilitator.");
     const prep = FELLOW_PREP_TIMES.includes(String(body.prepTime)) ? String(body.prepTime) : undefined;
+    if (!prep) return fail(400, "Pick your preparation time.");
     const edit = await save(T.sessionFeedback, {
       [F.sessionFeedback.date]: new Date().toISOString(),
       [F.sessionFeedback.week]: `Week ${week}`,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ConfirmForm from "@/app/confirm/ConfirmForm";
 import type { ConfirmAnswers } from "@/lib/data";
+import { send } from "@/lib/client";
 import Sheet from "./Sheet";
 
 // A short checklist at the top of a new fellow's page. It folds away when
@@ -14,6 +15,7 @@ export default function Onboarding({
   initial,
   editUntil,
   readings,
+  ticked,
 }: {
   confirmed: boolean;
   // Their earlier answers, or just their name and email.
@@ -22,6 +24,8 @@ export default function Onboarding({
   // September 27"; otherwise null.
   editUntil: string | null;
   readings: { ids: string[]; done: string[] };
+  // To-dos they ticked off by hand.
+  ticked: string[];
 }) {
   const router = useRouter();
   const [confirmDone, setConfirmDone] = useState(confirmed);
@@ -29,8 +33,8 @@ export default function Onboarding({
   const [answered, setAnswered] = useState(false);
   const [open, setOpen] = useState(true);
   const [doneIds, setDoneIds] = useState(() => new Set(readings.done));
-  const [confirmTicked, tickConfirm] = useTicked("confirm");
-  const [readingsTicked, tickReadings] = useTicked("week1-readings");
+  const [confirmTicked, tickConfirm] = useTicked("confirm", ticked);
+  const [readingsTicked, tickReadings] = useTicked("week1-readings", ticked);
 
   useEffect(() => {
     const onChange = (e: Event) => {
@@ -134,24 +138,17 @@ export default function Onboarding({
   );
 }
 
-// A to-do the person ticks off themselves, remembered on this device.
-export function useTicked(id: string) {
-  const key = `portal:todo:${id}`;
-  const [ticked, setTicked] = useState(false);
-  useEffect(() => {
-    try {
-      setTicked(localStorage.getItem(key) === "1");
-    } catch {}
-  }, [key]);
-  const toggle = () =>
-    setTicked((t) => {
-      try {
-        if (t) localStorage.removeItem(key);
-        else localStorage.setItem(key, "1");
-      } catch {}
-      return !t;
-    });
-  return [ticked, toggle] as const;
+// A to-do the person ticks off themselves, saved to their Fellows row
+// ("Ticked to-dos") so it's remembered wherever they sign in.
+export function useTicked(id: string, ticked: string[]) {
+  const [on, setOn] = useState(ticked.includes(id));
+  const toggle = async () => {
+    const next = !on;
+    setOn(next);
+    const result = await send("POST", "/api/todos", { id, ticked: next });
+    if (!result.ok) setOn(!next);
+  };
+  return [on, toggle] as const;
 }
 
 // One line of a to-do list. `done` comes from what the person has actually
@@ -202,9 +199,9 @@ export function Todo({
 
 // The session feedback to-do for a week: checked once it's sent (straight
 // away, from the form's "feedback-sent" event), or by hand.
-export function FeedbackTodo({ week, sent }: { week: number; sent: boolean }) {
+export function FeedbackTodo({ week, sent, ticked: tickedIds }: { week: number; sent: boolean; ticked: string[] }) {
   const [justSent, setJustSent] = useState(false);
-  const [ticked, tick] = useTicked(`feedback-${week}`);
+  const [ticked, tick] = useTicked(`feedback-${week}`, tickedIds);
   useEffect(() => {
     const onSent = (e: Event) => (e as CustomEvent<{ week: number }>).detail.week === week && setJustSent(true);
     window.addEventListener("feedback-sent", onSent);

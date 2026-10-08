@@ -36,6 +36,8 @@ export const F = {
     applicant: "fldhP4KG5oSAaeg5e",
     timetable: "fld4B6EoiN4YjqOaq",
     feedbackGiven: "fldlzJHbUHKnz4Mxf",
+    // To-dos the fellow ticked off by hand, one key per line.
+    ticked: "fldcVmEfgorbCysdd",
     discord: "fldBRr9I5FAhADSdR",
     // The fellow's row in Confirmation Form.
     confirmation: "fldk8sBVrdZaXTKq1",
@@ -374,7 +376,7 @@ export const isStaffEmail = (email: string) =>
   email.toLowerCase().endsWith("@taisi.ca");
 
 // The application tracks, as spelled in Airtable, and their public
-// curriculum pages at /curriculum/<slug>, which need no account.
+// tabs on the public /curriculum page (/<slug> opens that tab).
 export const CURRICULA = [
   {
     track: "AI Safety Fundamentals",

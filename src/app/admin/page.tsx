@@ -22,7 +22,7 @@ import { dateOf, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
 import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
-import { CAPACITY, CURRICULA, SETTINGS } from "@/lib/schema";
+import { CAPACITY, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
@@ -217,19 +217,17 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <AdminLinks settings={SETTINGS.map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))} />
         <div className="card mt-8 max-w-[760px] space-y-4 p-5">
           <p className="text-[14px] text-text-secondary">
-            Public links, no sign-in needed. The curriculum pages show the published weeks and readings for that track; the confirmation form saves to the
+            Public links, no sign-in needed. The curriculum page shows the published weeks and readings of both tracks, as tabs; the confirmation form saves to the
             Confirmation Form table.
           </p>
           <div>
             <p className="text-[13px] font-semibold">Confirmation form</p>
             <CopyLink url={`https://${host}/confirm`} />
           </div>
-          {CURRICULA.map((c) => (
-            <div key={c.slug}>
-              <p className="text-[13px] font-semibold">{c.title}</p>
-              <CopyLink url={`https://${host}/curriculum/${c.slug}`} />
-            </div>
-          ))}
+          <div>
+            <p className="text-[13px] font-semibold">Curriculum</p>
+            <CopyLink url={`https://${host}/curriculum`} />
+          </div>
         </div>
       </>
     );

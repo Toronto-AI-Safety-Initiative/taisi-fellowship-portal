@@ -42,6 +42,8 @@ export type Fellow = Person & {
   status: string;
   statusReason: string;
   feedbackWeeks: number[];
+  // To-dos they ticked off by hand ("confirm", "week1-readings", "feedback-2").
+  ticked: string[];
   attendance: Record<number, AttendanceStatus | "">;
 };
 
@@ -175,6 +177,7 @@ export const getRoster = cache(async () => {
       status: choice(r.fields[F.fellows.status]),
       statusReason: str(r.fields[F.fellows.statusReason]).trim(),
       feedbackWeeks: weekNumbers(r.fields[F.fellows.feedbackGiven]),
+      ticked: str(r.fields[F.fellows.ticked]).split(/\r?\n/).map((t) => t.trim()).filter(Boolean),
       cohortIds: ids(r.fields[F.fellows.cohort]),
       attendance: Object.fromEntries(
         Object.entries(ATTENDANCE_FIELDS).map(([week, field]) => [week, choice(r.fields[field]) as AttendanceStatus | ""]),
@@ -825,6 +828,7 @@ const standIn = (id: string, name: string): Fellow => ({
   status: "",
   statusReason: "",
   feedbackWeeks: [],
+  ticked: [],
   attendance: {},
 });
 export const DEMO_FELLOWS: Fellow[] = ["Ada Okafor", "Ben Tremblay", "Chloe Nguyen", "Dev Patel", "Emma Laurent", "Farid Haddad", "Grace Kim", "Hugo Moreau"].map(

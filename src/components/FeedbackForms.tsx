@@ -255,10 +255,25 @@ function SessionForm({ cohortId, week, weeks, onSent }: FormProps) {
         help="For example the pacing, the questions asked, or how the discussion was run."
         value={f.facilitatorBetter}
         onChange={(v) => set("facilitatorBetter", v)}
+        required
       />
-      <Text label="Is there anything your facilitator did that worked really well?" help="Something they should keep doing." value={f.facilitatorWell} onChange={(v) => set("facilitatorWell", v)} />
-      <Scale label="Food" help="1 is poor, 5 is great." max={5} value={f.food} onChange={(v) => set("food", v)} required />
-      <Select label="Preparation time" help="Time you spent on this week's readings before the session." options={FELLOW_PREP_TIMES} value={f.prepTime} onChange={(v) => set("prepTime", v)} />
+      <Text
+        label="Is there anything your facilitator did that worked really well?"
+        help="Something they should keep doing."
+        value={f.facilitatorWell}
+        onChange={(v) => set("facilitatorWell", v)}
+        required
+      />
+      <Select
+        label="Preparation time"
+        help="Time you spent on this week's readings before the session."
+        options={FELLOW_PREP_TIMES}
+        value={f.prepTime}
+        onChange={(v) => set("prepTime", v)}
+        required
+      />
+      <h3 className="border-t border-line pt-5 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Optional</h3>
+      <Scale label="Food" help="1 is poor, 5 is great." max={5} value={f.food} onChange={(v) => set("food", v)} />
       <Text label="What worked well" help="About the session as a whole: the readings, activities and discussion." value={f.workedWell} onChange={(v) => set("workedWell", v)} />
       <Text label="What was done not so well?" help="Anything that dragged, confused you or felt off." value={f.notSoWell} onChange={(v) => set("notSoWell", v)} />
       <Text label="Improvement suggestions" help="Changes you'd make to future sessions." value={f.suggestions} onChange={(v) => set("suggestions", v)} />
@@ -276,7 +291,7 @@ function SessionForm({ cohortId, week, weeks, onSent }: FormProps) {
         onChange={(v) => set("diveDeeper", v)}
       />
       <Text label="Additional comments" help="Anything else you'd like your facilitator or the organizers to know." value={f.comments} onChange={(v) => set("comments", v)} />
-      {footer(f.overall === null || f.facilitation === null || f.food === null)}
+      {footer(f.overall === null || f.facilitation === null || !f.facilitatorBetter.trim() || !f.facilitatorWell.trim() || !f.prepTime)}
     </form>
   );
 }
@@ -476,10 +491,24 @@ function Scale({
   );
 }
 
-function Select({ label, help, options, value, onChange }: { label: string; help?: string; options: string[]; value: string; onChange: (v: string) => void }) {
+function Select({
+  label,
+  help,
+  options,
+  value,
+  onChange,
+  required = false,
+}: {
+  label: string;
+  help?: string;
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+  required?: boolean;
+}) {
   return (
     <div>
-      <Chips label={label} options={options} value={value} onChange={onChange} />
+      <Chips label={label} options={options} value={value} onChange={onChange} required={required} />
       <Help text={help} />
     </div>
   );
