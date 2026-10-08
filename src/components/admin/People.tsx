@@ -9,7 +9,7 @@ import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import StatTiles, { type Metric, type WeekCounts } from "@/components/admin/StatTiles";
 import { send } from "@/lib/client";
-import { ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
+import { ATTENDANCE, ATTENDANCE_FIELDS, FELLOW_STATUSES, type AttendanceStatus } from "@/lib/schema";
 
 export type SignupRequest = { id: string; email: string; name: string; created: string };
 export type Candidate = { id: string; role: "fellow" | "facilitator"; name: string; detail: string };
@@ -26,6 +26,8 @@ export type PersonRow = {
   // Fellows only: each week's attendance, and where they went on weeks they
   // sat in on another cohort.
   attendance: Record<number, AttendanceStatus | "">;
+  // Fellows: their own cohort, where attendance is marked.
+  cohortId: string;
   visited: Record<number, string>;
   // Fellows only: weeks an admin has moved them to another cohort for, not
   // yet marked as come by that cohort's facilitator.
@@ -82,6 +84,7 @@ export default function People({
   const open = (p: PersonRow) => setViewing((v) => (v?.id === p.id ? null : p));
   const [details, setDetails] = useState<CohortGroup | null>(null);
   const [editing, setEditing] = useState<PersonRow | null>(null);
+  const [marking, setMarking] = useState<{ person: PersonRow; week: number } | null>(null);
   const cohorts = groups.flatMap((g) => (g.cohort ? [{ id: g.id, label: g.label, meeting: g.meeting }] : []));
   const everyone = [...new Map(groups.flatMap((g) => g.people).map((p) => [p.id, p])).values()];
   const fellows = everyone.filter((p) => p.role === "fellow" && !p.status);
@@ -175,7 +178,7 @@ export default function People({
                     .map((g) => g.label)
                     .join(", ")
                 }
-                onStatus={setEditing}
+                onStatus={setEditing} onMark={(person, week) => setMarking({ person, week })}
                 onOpen={open}
               />
             </div>
@@ -207,7 +210,7 @@ export default function People({
                     {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
                   </div>
                 </div>
-                <PeopleTable rows={shown} onStatus={setEditing} onOpen={open} />
+                <PeopleTable rows={shown} onStatus={setEditing} onMark={(person, week) => setMarking({ person, week })} onOpen={open} />
               </section>
             );
           })}
@@ -222,6 +225,10 @@ export default function People({
         )}
       </Sheet>
 
+
+      <Sheet small open={!!marking} onClose={() => setMarking(null)} title={marking ? `${marking.person.name} · Week ${marking.week}` : ""}>
+        {marking && <MarkForm key={`${marking.person.id}:${marking.week}`} person={marking.person} week={marking.week} onDone={() => setMarking(null)} />}
+      </Sheet>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? editing.name : ""} subtitle={editing?.status ? `Currently: ${editing.status}` : "Currently in the fellowship"}>
         {editing && (
@@ -246,11 +253,13 @@ function PeopleTable({
   rows,
   cohortOf,
   onStatus,
+  onMark,
   onOpen,
 }: {
   rows: PersonRow[];
   cohortOf?: (id: string) => string;
   onStatus: (p: PersonRow) => void;
+  onMark: (p: PersonRow, week: number) => void;
   onOpen: (p: PersonRow) => void;
 }) {
   return (
@@ -335,6 +344,8 @@ function PeopleTable({
                         ★
                       </span>
                     )}
+                    {p.role === "fellow" && p.cohortId ? (
+                      <button type="button" onClick={() => onMark(p, w)} title="Change attendance" className="rounded hover:ring-1 hover:ring-accent">
                     {move && status !== "Attended different cohort" ? (
                       <span
                         title={`Moved to ${move.label} for this week${status ? ` (${status} until marked present there)` : ""}`}
@@ -350,9 +361,13 @@ function PeopleTable({
                         {MARK[status].short}
                       </span>
                     ) : (
-                      <span className="text-muted/50" aria-label="Not marked">
+                      <span className="inline-flex h-6 w-6 items-center justify-center text-muted/50" aria-label="Not marked">
                         ·
                       </span>
+                    )}
+                      </button>
+                    ) : (
+                      <span className="text-muted/50">·</span>
                     )}
                   </td>
                 );
@@ -389,6 +404,29 @@ function PeopleTable({
 }
 
 // Pick a status, then confirm.
+// Sets or clears one week's attendance for a fellow, as their facilitator would.
+function MarkForm({ person, week, onDone }: { person: PersonRow; week: number; onDone: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const current = person.attendance[week] || "Not marked";
+  async function mark(value: string) {
+    setBusy(true);
+    setError("");
+    const result = await send("PUT", "/api/attendance", { cohort: person.cohortId, week, fellow: person.id, status: value === "Not marked" ? null : value });
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    onDone();
+    router.refresh();
+  }
+  return (
+    <div className={busy ? "opacity-60" : ""}>
+      <Chips label="Attendance" options={[...ATTENDANCE, "Not marked"]} value={current} onChange={mark} />
+      {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+    </div>
+  );
+}
+
 // Moves a fellow to another cohort for good. Their attendance so far stays.
 function CohortForm({ person, cohorts, current, onDone }: { person: PersonRow; cohorts: { id: string; label: string; meeting: string }[]; current: string; onDone: () => void }) {
   const router = useRouter();

@@ -355,9 +355,9 @@ function SessionForm({
           <div className="flex flex-wrap gap-2">
             {(
               [
+                ["skip", "Push back a week"],
                 ["sub", "Substitute facilitator"],
                 ["move", "New date or time"],
-                ["skip", "No session this week"],
               ] as const
             ).map(([m, text]) => (
               <button key={m} type="button" className={`btn px-3 py-1.5 text-[13px] ${mode === m ? "btn-primary" : "btn-secondary"}`} onClick={() => setMode(m)}>
@@ -394,7 +394,7 @@ function SessionForm({
           {mode === "skip" && (
             <div className="space-y-2">
               <p className="text-[13px] text-text-secondary">
-                {c?.label} won&apos;t meet on {day(s.date)}. This session and their later ones each move back a week.
+                {c?.label} won&apos;t meet on {day(s.date)}. This session and all their later ones move back a week (past any dates with no sessions).
               </p>
               <button
                 type="button"
@@ -402,7 +402,7 @@ function SessionForm({
                 disabled={busy}
                 onClick={async () => (await onChange({ kind: "No sessions", from: s.date, to: s.date, cohorts: [cohort], note: "" })) && reset()}
               >
-                {busy ? "Saving…" : "Push back a week"}
+                {busy ? "Saving…" : "Push back"}
               </button>
             </div>
           )}

@@ -79,6 +79,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         status: fellow?.status ?? "",
         statusReason: fellow?.statusReason ?? "",
         attendance: fellow?.attendance ?? {},
+        cohortId: fellow?.cohortIds[0] ?? "",
         visited: Object.fromEntries(visits.filter((v) => v.fellowId === p.id).map((v) => [v.week, cohortLabel(v.cohortId)])),
         moves: visits.filter((v) => v.fellowId === p.id && v.planned).map((v) => ({ week: v.week, cohortId: v.cohortId, label: cohortLabel(v.cohortId) })),
         sent: sent.get(p.id) ?? [],
