@@ -375,7 +375,7 @@ function Highlights({
   return (
     <div>
       <p className="text-sm font-semibold">Anyone who did especially well, or we should talk to?</p>
-      <Help text="Optional. Search their name and pick them; only the organizers see this." />
+      <Help text="One of the best ways you can help TAISI is by identifying strong fellows that TAISI execs can reach out to, to build a warm relationship and keep in touch with. Did anyone do particularly well in today's conversation? Are you excited about this person pursuing AI safety full time?" />
       {value.length > 0 && (
         <ul className="mt-2 space-y-2">
           {value.map((h) => (
