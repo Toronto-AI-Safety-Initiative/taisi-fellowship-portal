@@ -325,7 +325,7 @@ export const VISITED = "Attended different cohort" satisfies AttendanceStatus;
 
 // Choices on Fellows.Status, exactly as spelled in Airtable. Empty means
 // they're in the fellowship.
-export const FELLOW_STATUSES = ["Dropped out", "Declined"] as const;
+export const FELLOW_STATUSES = ["Dropped out", "Declined", "Deferred to winter"] as const;
 
 // Choices on the two feedback tables' "Preparation time" fields.
 export const FELLOW_PREP_TIMES = [

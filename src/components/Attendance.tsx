@@ -7,7 +7,8 @@ import { send } from "@/lib/client";
 import type { AttendanceStatus } from "@/lib/schema";
 
 // `away` names the cohort a fellow was moved to for this week. `left` is
-// "Dropped out" or "Declined": they're listed, greyed, with nothing to mark.
+// "Dropped out", "Declined" or "Deferred to winter": they're listed, greyed,
+// with nothing to mark.
 // `note` is what they told the portal about this week, like "can't make it".
 type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string; left?: string; note?: string };
 // `planned` is a visitor the host hasn't marked present yet.

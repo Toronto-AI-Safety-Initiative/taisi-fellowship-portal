@@ -226,7 +226,7 @@ const EXTRA_FIELDS = {
     link("Cohort", "Cohorts"),
     link("Applicant", "Applicants"),
     ...[1, 2, 3, 4, 5, 6].map((n) => select(`Week ${n} attendance`, ATTENDANCE)),
-    select("Status", ["Dropped out", "Declined"]),
+    select("Status", ["Dropped out", "Declined", "Deferred to winter"]),
     long("Status reason"),
     { name: "Feedback given", type: "multipleSelects", options: { choices: [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Week ${n}` })) }, description: "Weeks they sent session feedback. Only marks that they did; the feedback itself isn't linked to them." },
   ],

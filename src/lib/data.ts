@@ -36,7 +36,8 @@ export type Fellow = Person & {
   // Filled in the confirmation form.
   confirmed: boolean;
   timetable: string;
-  // "Dropped out" or "Declined", or "" while they're in the fellowship, and
+  // "Dropped out", "Declined" or "Deferred to winter", or "" while they're in
+  // the fellowship, and
   // why, if an admin noted it.
   status: string;
   statusReason: string;
