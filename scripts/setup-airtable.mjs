@@ -176,6 +176,27 @@ const TABLES = [
     ],
   },
   {
+    name: "Session Changes",
+    description: "Changes to the weekly schedule, from the admin portal: dates with no sessions, one session moved, a substitute facilitator, and facilitators saying they can't make a session.",
+    fields: [
+      text("Name"),
+      select("Kind", ["No sessions", "Moved", "Substitute", "Can't facilitate"]),
+      link("Cohorts", "Cohorts"),
+      { name: "From", type: "date", options: { dateFormat: { name: "iso" } } },
+      { name: "To", type: "date", options: { dateFormat: { name: "iso" } } },
+      num("Week"),
+      { name: "New date", type: "date", options: { dateFormat: { name: "iso" } } },
+      text("Start time"),
+      text("End time"),
+      link("Facilitator", "Facilitators"),
+      link("Substitute", "Facilitators"),
+      text("Substitute name"),
+      select("Status", ["Pending", "Approved", "Declined"]),
+      long("Note"),
+      text("Created by"),
+    ],
+  },
+  {
     name: "Session Requests",
     description: "Fellows asking to miss a session or switch to another cohort for one week, from the portal. Admins approve on the Sessions tab.",
     fields: [

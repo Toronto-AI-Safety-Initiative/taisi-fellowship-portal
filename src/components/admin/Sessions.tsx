@@ -6,10 +6,11 @@ import Chips from "@/components/Chips";
 import Sheet from "@/components/Sheet";
 import { MARK } from "@/components/admin/People";
 import { send } from "@/lib/client";
-import { sessionDate } from "@/lib/schedule";
 import { ATTENDANCE, ATTENDANCE_FIELDS, VISITED, type AttendanceStatus } from "@/lib/schema";
 
-export type SessionCohort = { id: string; label: string; facilitators: string; time: string; first: string };
+// Each week's session as it will happen: date, time, and any substitute.
+export type SessionSlot = { date: string; time: string; sub: string; moved: boolean };
+export type SessionCohort = { id: string; label: string; facilitators: string; sessions: Record<number, SessionSlot> };
 export type SessionFellow = { id: string; name: string; home: string; attendance: Record<number, AttendanceStatus | ""> };
 export type SessionVisit = { fellowId: string; cohortId: string; week: number; planned: boolean };
 
@@ -58,8 +59,8 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
     week,
     sessions: cohorts
       .flatMap((c) => {
-        const date = sessionDate(c.first, week);
-        return date ? [{ ...c, date, past: date < today }] : [];
+        const slot = c.sessions[week];
+        return slot ? [{ ...c, ...slot, past: slot.date < today }] : [];
       })
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)),
   })).filter((w) => w.sessions.length);
@@ -162,8 +163,13 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
                 {s.time && ` · ${s.time}`}
               </p>
               <p className="text-[12.5px] text-muted">
-                {s.facilitators}
-                {s.facilitators && " · "}
+                {s.sub ? (
+                  <span className="font-semibold text-accent">Led by {s.sub} (substitute)</span>
+                ) : (
+                  s.facilitators
+                )}
+                {s.moved && <span className="font-semibold text-accent"> · moved</span>}
+                {(s.sub || s.facilitators) && " · "}
                 {s.past ? "Done" : `${here.length} coming`}
               </p>
               <ul className="mt-2 space-y-1">

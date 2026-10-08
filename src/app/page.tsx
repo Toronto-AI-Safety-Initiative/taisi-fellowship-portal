@@ -34,6 +34,7 @@ import {
   getReportWeeks,
   getRoster,
   getSettings,
+  getChanges,
   getViewer,
   getVisits,
   forTrack,
@@ -49,7 +50,7 @@ import {
 import { confirmationFor } from "@/lib/confirmations";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, headcounts, isOpen, recent, sentAt, sessionLine, type SessionRequest } from "@/lib/requests";
-import { opensOn, sessionDate, sessionWeek, shortDate, torontoToday } from "@/lib/schedule";
+import { dateOf, latestWeekOf, opensOnFor, sessionOf, shortDate, torontoToday } from "@/lib/schedule";
 import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
@@ -98,7 +99,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   };
   const opens = (n: number) => {
     if (!isFellow || !cohort) return null;
-    const dates = [opensOn(cohort.meeting.first, n), hostFor(n) ? opensOn(hostFor(n)!.meeting.first, n) : null];
+    const dates = [opensOnFor(cohort, n), hostFor(n) ? opensOnFor(hostFor(n)!, n) : null];
     if (dates.includes(null)) return null;
     return (dates as string[]).sort()[0];
   };
@@ -150,8 +151,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const sessionWeeks = Object.keys(ATTENDANCE_FIELDS).map(Number);
   // The week of the most recent session (with the cohort a fellow is visiting
   // that week, if any), else the cohort's current week.
-  const lastSession = cohort ? sessionWeek(cohort.meeting.first, today) : null;
-  const sessionNow = lastSession !== null ? sessionWeek((hostFor(lastSession) ?? cohort!).meeting.first, today) : null;
+  const lastSession = cohort ? latestWeekOf(cohort, today) : null;
+  const sessionNow = lastSession !== null ? latestWeekOf(hostFor(lastSession) ?? cohort!, today) : null;
   const latestWeek =
     sessionNow !== null && sessionWeeks.includes(sessionNow)
       ? sessionNow
@@ -162,7 +163,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           : 1;
   // Facilitators' session report opens on this week's session, or the next
   // one once this week's has passed. Fellows' feedback opens on their latest.
-  const upcomingWeek = cohort ? sessionWeeks.find((n) => (sessionDate(cohort.meeting.first, n) ?? "") >= today) ?? sessionWeeks.at(-1)! : latestWeek;
+  const upcomingWeek = cohort ? sessionWeeks.find((n) => (dateOf(cohort, n) ?? "") >= today) ?? sessionWeeks.at(-1)! : latestWeek;
   const feedbackWeek = isFellow ? latestWeek : upcomingWeek;
   const sent = isFellow
     ? (viewer.person as Fellow).feedbackWeeks.includes(feedbackWeek)
@@ -179,7 +180,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   if (isFellow && cohort) {
     const requests = await getRequests();
     const switchWeeks = sessionWeeks.flatMap((n) => {
-      const date = sessionDate(cohort.meeting.first, n);
+      const date = dateOf(cohort, n);
       if (!date || date < today) return [];
       const counts = headcounts(roster.cohorts, roster.fellows, visits, requests, n);
       const zero = { expected: 0, joining: 0, leaving: 0 };
@@ -189,15 +190,15 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           label: `Week ${n} · ${shortDate(date)}`,
           own: { name: cohortName(cohort), line: sessionLine(cohort, n), ...(counts.get(cohort.id) ?? zero) },
           options: roster.cohorts
-            .filter((c) => c.id !== cohort.id && sessionDate(c.meeting.first, n))
-            .sort((a, b) => (sessionDate(a.meeting.first, n) ?? "").localeCompare(sessionDate(b.meeting.first, n) ?? "") || a.meeting.start.localeCompare(b.meeting.start))
+            .filter((c) => c.id !== cohort.id && dateOf(c, n))
+            .sort((a, b) => (dateOf(a, n) ?? "").localeCompare(dateOf(b, n) ?? "") || a.meeting.start.localeCompare(b.meeting.start))
             .map((c) => ({
               id: c.id,
               name: cohortName(c),
               line: sessionLine(c, n),
               track: c.track ? trackShort(c.track) : "",
               // Sessions that already happened that week are listed, greyed out.
-              finished: (sessionDate(c.meeting.first, n) ?? "") < today,
+              finished: (dateOf(c, n) ?? "") < today,
               ...(counts.get(c.id) ?? zero),
             })),
         },
@@ -210,7 +211,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         .filter((r) => r.fellowId === viewer.person.id && r.status !== "Withdrawn" && r.kind !== "Permanent change" && switchWeeks.some((x) => x.week === r.week))
         .map((r) => {
           const to = roster.cohorts.find((c) => c.id === r.toId);
-          const toDate = to ? sessionDate(to.meeting.first, r.week) : null;
+          const toDate = to ? dateOf(to, r.week) : null;
           return { id: r.id, week: r.week, status: r.status, kind: r.kind, toName: to ? cohortName(to) : "", toWhen: toDate ? `Week ${r.week} · ${shortDate(toDate)}` : "", reason: r.reason, sent: sentAt(r.created) };
         }),
     };
@@ -242,6 +243,26 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     if (cohortChange.request) permanent = { toName: cohortChange.request.toName, status: cohortChange.request.status };
   }
   // A preview of a real facilitator doesn't show their private notes or edits.
+  // A facilitator's "Can't make a session": their own cohorts' upcoming
+  // sessions, and what they've asked before and what came of it.
+  let away: Parameters<typeof FeedbackButtons>[0]["away"];
+  if (!isFellow && !isAdmin) {
+    const own = viewer.cohorts.filter((c) => viewer.person.cohortIds.includes(c.id));
+    const changes = await getChanges();
+    away = {
+      cohorts: own.map((c) => ({ id: c.id, label: c.label, sessions: c.sessions.filter((s) => s.date >= today).map((s) => ({ week: s.week, date: s.date })) })),
+      facilitators: roster.facilitators.filter((f) => f.id !== viewer.person.id).map((f) => ({ id: f.id, name: f.name })),
+      requests: changes
+        .filter((r) => r.kind === "Can't facilitate" && r.facilitatorIds.includes(viewer.person.id))
+        .flatMap((r) => {
+          const c = roster.cohorts.find((x) => x.id === r.cohortIds[0]);
+          const s = c && sessionOf(c, r.week);
+          if (!c || !s || s.date < today) return [];
+          const outcome = r.status !== "Approved" ? "" : s.sub ? `${s.sub} is filling in.` : s.moved ? `Moved to ${shortDate(s.date)}, ${clock(s.start)}.` : "";
+          return [{ id: r.id, cohort: c.label, week: r.week, status: r.status, outcome, note: r.note }];
+        }),
+    };
+  }
   const [logs, note] = isAdmin || viewer.preview
     ? [[], { notes: "", guide: "" }]
     : await Promise.all([getReadingLogs(viewer.person.id), getNote(viewer.person.id, week)]);
@@ -281,7 +302,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
       >
         {meetingWith && (
           <NextMeeting
-            meeting={meetingWith.meeting}
+            sessions={
+              // A fellow visiting another cohort this week: that cohort's
+              // session, then their own after it.
+              visitingNow && cohort
+                ? [...visitingNow.sessions.filter((s) => s.week === current), ...cohort.sessions.filter((s) => current !== null && s.week > current)]
+                : meetingWith.sessions
+            }
             location={meetingWith.location}
             address={meetingWith.address}
             oneTime={visitingNow ? cohortName(visitingNow) : ""}
@@ -321,6 +348,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             handbook={!isFellow}
             switcher={switcher}
             cohortChange={cohortChange}
+            away={away}
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
             cohorts={
@@ -442,6 +470,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <>
             <WeekHeading week={weekInfo} />
             {weekInfo.nextWeek.trim() && <NextWeekLink />}
+            {scheduleNote(visiting ?? cohort, week) && <Callout>{scheduleNote(visiting ?? cohort, week)}</Callout>}
             {visiting && (
               <Callout>
                 <span className="font-semibold">This week you&apos;re meeting with {cohortName(visiting)}</span>: {meetingTime(visiting)}
@@ -498,6 +527,19 @@ function clock(hhmm: string) {
 }
 const meetingTime = (c: Cohort) =>
   [c.meeting.day && `${c.meeting.day}s`, c.meeting.start && c.meeting.end && `${clock(c.meeting.start)} to ${clock(c.meeting.end)}`].filter(Boolean).join(", ");
+
+// What's different about a cohort's session in a week, once an admin has
+// settled it: a substitute, or a new date or time. Null if nothing is.
+function scheduleNote(c: Cohort | null | undefined, week: number) {
+  const s = c ? sessionOf(c, week) : undefined;
+  if (!c || !s || (!s.sub && !s.moved)) return null;
+  const usual = c.facilitatorNames.map((n) => n.split(" ")[0]).join(" and ");
+  const parts = [
+    s.moved && `This week's session is on ${shortDate(s.date)}, ${clock(s.start)} to ${clock(s.end)}${s.usualDate !== s.date ? ` (instead of ${shortDate(s.usualDate)})` : ""}.`,
+    s.sub && `${s.moved ? "It's" : "This week's session is"} led by ${s.sub}${usual ? `, filling in for ${usual}` : ""}.`,
+  ];
+  return parts.filter(Boolean).join(" ");
+}
 
 // A highlighted note above a week's page.
 function Callout({ children }: { children: React.ReactNode }) {
@@ -701,8 +743,9 @@ async function FacilitatorWeek({
     <>
       {/* People and Feedback are the same whatever week is open. */}
       {!weekless && <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />}
-      {!weekless && (joining.length > 0 || away.length > 0 || notices.length > 0) && (
+      {!weekless && (joining.length > 0 || away.length > 0 || notices.length > 0 || !!scheduleNote(cohort, week.number)) && (
         <Callout>
+          {scheduleNote(cohort, week.number) && <p className="font-semibold">{scheduleNote(cohort, week.number)}</p>}
           {joining.length > 0 && (
             <p>
               <span className="font-semibold">Joining this week:</span>{" "}

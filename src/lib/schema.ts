@@ -23,6 +23,7 @@ export const T = {
   signupRequests: "tblpF9opbgpNvXGoN",
   sentEmails: "tblFzSpMzowHOAdPa",
   requests: "tblPh8LV40Ecjq7Zr",
+  changes: "tbl4Nq9gcnJzlvn2f",
   confirmations: "tbldFtdeNLu6SGhQv",
 } as const;
 
@@ -224,6 +225,24 @@ export const F = {
     memo: "fldOPQbkNWX56zt5F",
     facilitator: "fldyT8keBpXj3G3rQ",
   },
+  // Changes to the weekly schedule; see CHANGE_KINDS.
+  changes: {
+    name: "fldLFIWaQa4GxTjBM",
+    kind: "fldQhxaA4JlRLiCHI",
+    cohorts: "fldRN17zpUTrWOvw3",
+    from: "fldw69LYI9DyT00Pm",
+    to: "fldhA8DdUknsiaREK",
+    week: "fld9mxxNwp8V9HuyS",
+    newDate: "fldVP5mtQTol51EXZ",
+    start: "fldAE97bGsLz0zhxi",
+    end: "fldOXReTV4DSiB8eU",
+    facilitator: "fldW7AmWnhzEkTlv5",
+    substitute: "flddqlFvlrUN6twVV",
+    substituteName: "fldumr8SCpoyAj5Im",
+    status: "fld62OJYgDYYjUyK9",
+    note: "fldOmdM65iOhKQfrs",
+    createdBy: "fld7TZMQvKNGDRVvq",
+  },
   // A fellow asking to miss a session or switch cohorts for one week.
   requests: {
     name: "fldn837WxieU3KN36",
@@ -381,6 +400,16 @@ export const REQUEST_KINDS = ["Can't make it", "Only if I can switch", "Permanen
 export const REQUEST_STATUSES = ["Pending", "Waiting", "Approved", "Declined", "Withdrawn", "Noted"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+// Schedule changes. "No sessions" blocks a date range for all cohorts (no
+// Cohorts) or some; a session that falls in it moves to the next free week,
+// and every later session moves with it. "Moved" puts one cohort's session
+// for one week on another date or time. "Substitute" has someone else lead
+// one cohort's session for one week. "Can't facilitate" is a facilitator
+// saying they can't make a session: Pending until an admin finds a
+// substitute or moves it, and fellows aren't told until then.
+export const CHANGE_KINDS = ["No sessions", "Moved", "Substitute", "Can't facilitate"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
 // Most fellows at one session, visitors included.
 export const CAPACITY = 10;
 

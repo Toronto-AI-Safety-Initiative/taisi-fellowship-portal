@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { cohortName } from "./plan";
-import { currentSessionWeek, torontoToday } from "./schedule";
+import { buildSessions, currentWeekOf, torontoToday, type ScheduleChange, type Session } from "./schedule";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
 import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
@@ -21,6 +21,8 @@ export type Cohort = {
   // The application track it's for, as fellows chose it when applying.
   track: string;
   meeting: Meeting;
+  // Its six sessions as they'll actually happen (see buildSessions).
+  sessions: Session[];
 };
 
 // When a cohort meets, for "next meeting" in the top bar. Times are 24-hour
@@ -136,7 +138,7 @@ const cleanCohortName = (name: string) => name.replace(/(\s*-\s*)+$/, "").replac
 // cached for a minute since organizers edit it by hand in Airtable.
 export const getRoster = cache(async () => {
   const opts = { cache: { tags: ["roster"] } } as const;
-  const [fellowRows, facilitatorRows, cohortRows, applicantRows] = await Promise.all([
+  const [fellowRows, facilitatorRows, cohortRows, applicantRows, changes] = await Promise.all([
     list(T.fellows, {
       ...opts,
       fields: [...Object.values(F.fellows), ...Object.values(ATTENDANCE_FIELDS)],
@@ -144,6 +146,7 @@ export const getRoster = cache(async () => {
     list(T.facilitators, { ...opts, fields: [F.facilitators.name, F.facilitators.email, F.facilitators.cohorts, F.facilitators.discord] }),
     list(T.cohorts, { ...opts, fields: Object.values(F.cohorts) }),
     list(T.applicants, { ...opts, fields: [F.applicants.schoolEmail, F.applicants.primaryEmail] }),
+    getChanges(),
   ]);
   // Both emails on each fellow's application, so either one works at sign-up.
   const applicationEmails = new Map(
@@ -200,9 +203,7 @@ export const getRoster = cache(async () => {
       groupName,
       facilitatorIds,
       facilitatorNames,
-      // Worked out from the schedule, so it moves on by itself; the Current
-      // Week field is only used for a cohort with no first meeting date.
-      currentWeek: currentSessionWeek(str(r.fields[F.cohorts.firstMeeting]), torontoToday()) ?? (week ? Number(week[1]) : null),
+      currentWeek: week ? Number(week[1]) : null,
       location: str(r.fields[F.cohorts.location]).trim(),
       address: str(r.fields[F.cohorts.address]).trim(),
       format: choice(r.fields[F.cohorts.format]),
@@ -215,11 +216,44 @@ export const getRoster = cache(async () => {
         first: str(r.fields[F.cohorts.firstMeeting]),
         last: str(r.fields[F.cohorts.lastMeeting]),
       },
+      sessions: [],
     };
   });
 
+  // Each cohort's sessions as they'll happen, and its current week worked out
+  // from them, so it moves on by itself (the Current Week field is only used
+  // for a cohort with no first meeting date).
+  const today = torontoToday();
+  for (const c of cohorts) {
+    c.sessions = buildSessions(c.id, c.meeting, changes, (id) => facilitatorName.get(id) ?? "");
+    c.currentWeek = currentWeekOf(c, today) ?? c.currentWeek;
+  }
   return { fellows, facilitators, cohorts };
 });
+
+// Every schedule change (see CHANGE_KINDS in schema.ts).
+export async function getChanges(): Promise<ScheduleChange[]> {
+  const f = F.changes;
+  const rows = await list(T.changes, { fields: Object.values(f), cache: { tags: ["schedule"] } });
+  return rows.map((r) => ({
+    id: r.id,
+    kind: (choice(r.fields[f.kind]) || "No sessions") as ScheduleChange["kind"],
+    cohortIds: ids(r.fields[f.cohorts]),
+    from: str(r.fields[f.from]),
+    to: str(r.fields[f.to]),
+    week: num(r.fields[f.week]) ?? 0,
+    newDate: str(r.fields[f.newDate]),
+    start: str(r.fields[f.start]).trim(),
+    end: str(r.fields[f.end]).trim(),
+    facilitatorIds: ids(r.fields[f.facilitator]),
+    subId: ids(r.fields[f.substitute])[0] || "",
+    subName: str(r.fields[f.substituteName]).trim(),
+    status: (choice(r.fields[f.status]) || "Approved") as ScheduleChange["status"],
+    note: str(r.fields[f.note]).trim(),
+    createdBy: str(r.fields[f.createdBy]),
+    created: r.createdTime,
+  }));
+}
 
 export const getAccounts = cache((fresh = false) => loadAccounts(fresh));
 
@@ -746,7 +780,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const people: Person[] = account.role === "fellow" ? roster.fellows : roster.facilitators;
   const person = people.find((p) => p.id === account.personId);
   if (!person) return null;
-  const cohorts = roster.cohorts.filter((c) => person.cohortIds.includes(c.id));
+  // A facilitator also gets any cohort they're substituting for.
+  const cohorts = roster.cohorts.filter((c) => person.cohortIds.includes(c.id) || (account.role === "facilitator" && c.sessions.some((s) => s.subId === person.id)));
   return { account, person, cohorts };
 });
 

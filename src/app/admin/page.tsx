@@ -13,14 +13,15 @@ import TopBar from "@/components/TopBar";
 import AdminInbox from "@/components/admin/Inbox";
 import People from "@/components/admin/People";
 import Planner from "@/components/admin/Planner";
+import ScheduleAdmin from "@/components/admin/ScheduleAdmin";
 import Sessions from "@/components/admin/Sessions";
 import TabMenu from "@/components/admin/TabMenu";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, recent } from "@/lib/requests";
-import { sessionDate, torontoToday } from "@/lib/schedule";
+import { dateOf, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CAPACITY, CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -48,7 +49,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const roster = await getRoster();
   const unassigned = roster.fellows.filter((f) => !f.cohortIds.length && !f.status).length;
   // Requests waiting for a decision, shown as a red count on the Sessions tab.
-  const waiting = (await getRequests()).filter((r) => r.status === "Pending" || r.status === "Waiting").length;
+  // and facilitators who can't make a session.
+  const waiting =
+    (await getRequests()).filter((r) => r.status === "Pending" || r.status === "Waiting").length +
+    (await getChanges()).filter((c) => c.kind === "Can't facilitate" && c.status === "Pending").length;
 
   let body: React.ReactNode;
   if (tab === "people") {
@@ -121,10 +125,16 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       />
     );
   } else if (tab === "sessions") {
-    const [visits, requests] = await Promise.all([getVisits(), getRequests()]);
+    const [visits, requests, changes] = await Promise.all([getVisits(), getRequests(), getChanges()]);
     const today = torontoToday();
     body = (
       <>
+      <ScheduleAdmin
+        today={today}
+        changes={changes}
+        facilitators={roster.facilitators.map((f) => ({ id: f.id, name: f.name }))}
+        cohorts={roster.cohorts.map((c) => ({ id: c.id, label: c.label, facilitators: c.facilitatorNames.join(", "), sessions: c.sessions }))}
+      />
       <section className="mb-8">
         <h2 className="mb-2 text-[16px] font-semibold">Requests to miss or switch a session</h2>
         <RequestList
@@ -140,8 +150,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           id: c.id,
           label: c.label,
           facilitators: c.facilitatorNames.join(", "),
-          time: c.meeting.start && c.meeting.end ? `${c.meeting.start} to ${c.meeting.end}` : c.meeting.start,
-          first: c.meeting.first,
+          sessions: Object.fromEntries(
+            c.sessions.map((s) => [s.week, { date: s.date, time: s.start && s.end ? `${s.start} to ${s.end}` : s.start, sub: s.sub, moved: s.moved }]),
+          ),
         }))}
         fellows={roster.fellows
           .filter((f) => !f.status && roster.cohorts.some((c) => c.id === f.cohortIds[0]))
@@ -283,11 +294,11 @@ function peopleStats(roster: Awaited<ReturnType<typeof getRoster>>, requests: Aw
   const active = roster.fellows.filter((f) => !f.status);
   const inCohort = active.flatMap((f) => {
     const c = roster.cohorts.find((x) => x.id === f.cohortIds[0]);
-    return c?.meeting.first ? [{ f, first: c.meeting.first }] : [];
+    return c?.sessions.length ? [{ f, first: c }] : [];
   });
   type State = "came" | "absent" | "unmarked" | "upcoming";
-  const stateOf = (f: (typeof active)[number], first: string, w: number): State => {
-    const date = sessionDate(first, w) ?? "";
+  const stateOf = (f: (typeof active)[number], first: (typeof roster.cohorts)[number], w: number): State => {
+    const date = dateOf(first, w) ?? "";
     const mark = f.attendance[w] ?? "";
     const held = date < today || (date === today && mark !== "" && mark !== "Absent with warning");
     if (!held) return "upcoming";

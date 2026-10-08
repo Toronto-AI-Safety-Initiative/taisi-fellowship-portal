@@ -2,7 +2,7 @@ import "server-only";
 import { choice, create, expire, ids, list, num, remove, str, update, upsert } from "./airtable";
 import type { Cohort, Fellow, Visit } from "./data";
 import { sendEmail } from "./email";
-import { sessionDate } from "./schedule";
+import { sessionOf } from "./schedule";
 import { ATTENDANCE_FIELDS, F, T, type AttendanceStatus, type RequestKind, type RequestStatus } from "./schema";
 
 // Session requests: a fellow missing one session, switching to another
@@ -122,10 +122,10 @@ const clock = (hhmm: string) => {
   const h = Number(m[1]);
   return `${h % 12 || 12}${m[2] === "00" ? "" : `:${m[2]}`} ${h < 12 ? "am" : "pm"}`;
 };
-export const sessionLine = (c: Cohort, week: number) =>
-  [dayDate(sessionDate(c.meeting.first, week) ?? ""), c.meeting.start && c.meeting.end ? `${clock(c.meeting.start)} to ${clock(c.meeting.end)}` : "", [c.location, c.address].filter(Boolean).join(", ")]
-    .filter(Boolean)
-    .join(", ");
+export const sessionLine = (c: Cohort, week: number) => {
+  const s = sessionOf(c, week);
+  return [dayDate(s?.date ?? ""), s?.start && s?.end ? `${clock(s.start)} to ${clock(s.end)}` : "", [c.location, c.address].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+};
 
 const facilitatorOf = (c: Cohort) => (c.facilitatorNames.length ? `${c.facilitatorNames.map((n) => n.split(" ")[0]).join(" and ")}'s cohort` : c.label);
 

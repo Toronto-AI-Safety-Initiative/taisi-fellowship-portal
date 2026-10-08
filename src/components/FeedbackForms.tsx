@@ -6,11 +6,12 @@ import { send } from "@/lib/client";
 import { FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES } from "@/lib/schema";
 import Chips, { Star } from "./Chips";
 import Menu from "./Menu";
+import FacilitatorAway, { type AwayCohort, type AwayRequest } from "./FacilitatorAway";
 import CohortChange, { type CohortOption, type CohortRequest } from "./CohortChange";
 import SessionSwitch, { type MyRequest, type SwitchWeek } from "./SessionSwitch";
 import Sheet from "./Sheet";
 
-type Kind = "session" | "anonymous" | "report" | "switch" | "cohort";
+type Kind = "session" | "anonymous" | "report" | "switch" | "cohort" | "away";
 
 // The top bar's form button, and the More menu beside it (the handbook for
 // facilitators, anonymous feedback, sign out). Each form writes one row to
@@ -30,7 +31,10 @@ export default function FeedbackButtons({
   handbook = false,
   switcher,
   cohortChange,
+  away,
 }: {
+  // Facilitators: their upcoming sessions, for "Can't make a session".
+  away?: { cohorts: AwayCohort[]; facilitators: { id: string; name: string }[]; requests: AwayRequest[] };
   // Fellows: the other cohorts, for "Change cohort".
   cohortChange?: { current: string; options: CohortOption[]; request: CohortRequest; capacity: number };
   // Fellows: their upcoming sessions, for "Miss or switch a session".
@@ -85,6 +89,7 @@ export default function FeedbackButtons({
         items={[
           ...(switcher ? [{ label: "Miss or switch a session", onSelect: () => setOpen("switch") }] : []),
           ...(cohortChange ? [{ label: "Change cohort", onSelect: () => setOpen("cohort") }] : []),
+          ...(away ? [{ label: "Can't make a session", onSelect: () => setOpen("away") }] : []),
           ...(handbook ? [{ label: "Facilitation handbook", href: "/handbook" }] : []),
           links.anonymous
             ? { label: "Anonymous feedback", href: links.anonymous, external: true }
@@ -98,6 +103,11 @@ export default function FeedbackButtons({
       {switcher && (
         <Sheet panel open={open === "switch"} onClose={close} title="Miss or switch a session">
           <SessionSwitch {...switcher} />
+        </Sheet>
+      )}
+      {away && (
+        <Sheet panel open={open === "away"} onClose={close} title="Can't make a session">
+          <FacilitatorAway {...away} />
         </Sheet>
       )}
       {cohortChange && (
