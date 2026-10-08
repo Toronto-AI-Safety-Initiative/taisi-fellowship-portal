@@ -212,12 +212,8 @@ function SessionForm({ cohortId, week, weeks, onSent }: FormProps) {
       facilitatorWell: "",
       food: null as number | null,
       prepTime: "",
-      workedWell: "",
-      notSoWell: "",
-      suggestions: "",
       comments: "",
       poorTopic: "",
-      grasped: "",
       diveDeeper: "",
       includeName: false,
     },
@@ -274,16 +270,12 @@ function SessionForm({ cohortId, week, weeks, onSent }: FormProps) {
       />
       <h3 className="border-t border-line pt-5 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Optional</h3>
       <Scale label="Food" help="1 is poor, 5 is great." max={5} value={f.food} onChange={(v) => set("food", v)} />
-      <Text label="What worked well" help="About the session as a whole: the readings, activities and discussion." value={f.workedWell} onChange={(v) => set("workedWell", v)} />
-      <Text label="What was done not so well?" help="Anything that dragged, confused you or felt off." value={f.notSoWell} onChange={(v) => set("notSoWell", v)} />
-      <Text label="Improvement suggestions" help="Changes you'd make to future sessions." value={f.suggestions} onChange={(v) => set("suggestions", v)} />
       <Text
         label="Which topic do you think you currently have a poor understanding of, if any?"
         help="This helps your facilitator know what to go over again."
         value={f.poorTopic}
         onChange={(v) => set("poorTopic", v)}
       />
-      <Text label="Which topic do you think you grasped well?" help="A topic you could explain to someone else." value={f.grasped} onChange={(v) => set("grasped", v)} />
       <Text
         label="Are there any concepts that were mentioned that you'd like to dive deeper into or understand better?"
         help="Ideas or terms from the session you'd like to explore further."
