@@ -48,10 +48,11 @@ import {
   type Week,
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
+import TrackSwitch from "@/components/TrackSwitch";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, headcounts, isOpen, recent, sentAt, sessionLine, type SessionRequest } from "@/lib/requests";
 import { dateOf, latestWeekOf, opensOnFor, sessionOf, shortDate, torontoToday } from "@/lib/schedule";
-import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, WEEK_NUMBERS } from "@/lib/schema";
+import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, CURRICULA, GOVERNANCE_TRACK, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
 
@@ -112,6 +113,11 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const weekInfo = visible.find((w) => w.number === week);
   // Readings for the cohort's track (and those for every track).
   const readings = live.readings.filter((r) => r.week === week && forTrack(r, cohort?.track ?? ""));
+  // Governance cohorts can also read the week as the technical track has it.
+  const TECHNICAL = CURRICULA[0].track;
+  const techLive = cohort?.track === GOVERNANCE_TRACK ? liveContent(content, !isFellow, TECHNICAL) : null;
+  const techRaw = techLive?.weeks.find((w) => w.number === week);
+  const technical = techLive && techRaw ? { week: weekForTrack(techRaw, TECHNICAL), readings: techLive.readings.filter((r) => r.week === week && forTrack(r, TECHNICAL)) } : null;
   // Fellows who dropped out or declined stay listed for their facilitator,
   // after everyone else, marked as not participating.
   let members = cohort
@@ -469,25 +475,35 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         {!weekInfo ? (
           <p className="text-[15px] text-muted">Nothing has been posted yet. Check back soon.</p>
         ) : isFellow ? (
-          <>
-            <WeekHeading week={weekInfo} />
-            {weekInfo.nextWeek.trim() && <NextWeekLink />}
-            {scheduleNote(visiting ?? cohort, week) && <Callout>{scheduleNote(visiting ?? cohort, week)}</Callout>}
-            {visiting && (
-              <Callout>
-                <span className="font-semibold">This week you&apos;re meeting with {cohortName(visiting)}</span>: {meetingTime(visiting)}
-                {visiting.location && `, at ${visiting.location}`}.
-              </Callout>
-            )}
-            <Goals week={weekInfo} />
-            <MemoBox text={memo.text} author={memo.author} />
-            <Readings key={week} readings={readings} logs={logs} editable />
-            {weekInfo.nextWeek.trim() && <NextWeek text={weekInfo.nextWeek} />}
-          </>
+          (() => {
+            const page = (w: Week, rs: Reading[], key: string) => (
+              <>
+                <WeekHeading week={w} />
+                {w.nextWeek.trim() && <NextWeekLink />}
+                {scheduleNote(visiting ?? cohort, week) && <Callout>{scheduleNote(visiting ?? cohort, week)}</Callout>}
+                {visiting && (
+                  <Callout>
+                    <span className="font-semibold">This week you&apos;re meeting with {cohortName(visiting)}</span>: {meetingTime(visiting)}
+                    {visiting.location && `, at ${visiting.location}`}.
+                  </Callout>
+                )}
+                <Goals week={w} />
+                <MemoBox text={memo.text} author={memo.author} />
+                <Readings key={key} readings={rs} logs={logs} editable />
+                {w.nextWeek.trim() && <NextWeek text={w.nextWeek} />}
+              </>
+            );
+            return technical ? (
+              <TrackSwitch key={week} governance={page(weekInfo, readings, `${week}`)} technical={page(technical.week, technical.readings, `${week}:technical`)} />
+            ) : (
+              page(weekInfo, readings, `${week}`)
+            );
+          })()
         ) : (
           <FacilitatorWeek
             week={weekInfo}
             readings={readings}
+            technical={technical}
             logs={logs}
             personalGuide={note.guide}
             memo={memo.text}
@@ -579,6 +595,7 @@ function Goals({ week }: { week: Week }) {
 async function FacilitatorWeek({
   week,
   readings,
+  technical,
   logs,
   personalGuide,
   memo,
@@ -595,6 +612,7 @@ async function FacilitatorWeek({
 }: {
   week: Week & { draft: boolean };
   readings: Reading[];
+  technical: { week: Week; readings: Reading[] } | null;
   logs: ReadingLog[];
   personalGuide: string;
   memo: string;
@@ -660,18 +678,28 @@ async function FacilitatorWeek({
       return <FacilitatorGuide key={week.number} week={week.number} original={week.guide} personal={personalGuide} editable={editable} />;
     }
     if (name === "readings") {
-      return (
+      const section = (w: Week, rs: Reading[], key: string) => (
         <section>
-          {week.nextWeek.trim() && <NextWeekLink />}
-          <Goals week={week} />
+          {w.nextWeek.trim() && <NextWeekLink />}
+          {w !== week && w.title && <h2 className="mb-3 text-[18px] font-semibold">{w.title}</h2>}
+          <Goals week={w} />
           {cohort && editable ? (
             <MemoEditor key={`${cohort.id}:${week.number}`} cohortId={cohort.id} week={week.number} initial={memo} />
           ) : (
             <MemoBox text={memo} author="" />
           )}
-          <Readings key={week.number} readings={readings} logs={logs} editable={editable} />
-          {week.nextWeek.trim() && <NextWeek text={week.nextWeek} />}
+          <Readings key={key} readings={rs} logs={logs} editable={editable} />
+          {w.nextWeek.trim() && <NextWeek text={w.nextWeek} />}
         </section>
+      );
+      return technical ? (
+        <TrackSwitch
+          key={week.number}
+          governance={section(week, readings, `${week.number}`)}
+          technical={section(technical.week, technical.readings, `${week.number}:technical`)}
+        />
+      ) : (
+        section(week, readings, `${week.number}`)
       );
     }
     if (!cohort) return <p className="text-[15px] text-muted">You aren&apos;t linked to a cohort in Airtable yet.</p>;
