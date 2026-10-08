@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { fail, int, withViewer } from "@/lib/api";
 import { expire, update } from "@/lib/airtable";
 import { getContent, type LiveWeek } from "@/lib/data";
-import { F, T } from "@/lib/schema";
+import { CURRICULA, F, T } from "@/lib/schema";
 
 // Publish: copy a week's draft text and readings into its Live field, which
 // is what fellows and facilitators see. Unpublish: clear it, hiding the week
-// from fellows. Nothing changes on anyone's dashboard until one of these.
+// from fellows. `tracks` limits the copy to some application tracks (none
+// means every track). Nothing changes on anyone's dashboard until one of these.
 export const POST = withViewer(
   async (_viewer, body) => {
     const number = int(body.week, 0, 6);
@@ -18,6 +19,8 @@ export const POST = withViewer(
     if (body.action === "unpublish") {
       await update(T.weeks, [{ id: week.id, fields: { [F.weeks.live]: "", [F.weeks.published]: false } }]);
     } else {
+      const known: string[] = CURRICULA.map((c) => c.track);
+      const tracks = Array.isArray(body.tracks) ? body.tracks.filter((t): t is string => typeof t === "string" && known.includes(t)) : [];
       const live: LiveWeek = {
         title: week.title,
         goals: week.goals,
@@ -27,6 +30,7 @@ export const POST = withViewer(
         govNextWeek: week.govNextWeek,
         guide: week.guide,
         readings: content.readings.filter((r) => r.week === number),
+        ...(tracks.length && tracks.length < known.length ? { tracks } : {}),
       };
       await update(T.weeks, [
         {

@@ -126,6 +126,11 @@ function PublishBar({ number, week, changed }: { number: number; week?: Week; ch
   const { state, error, run } = useSave();
   const [showLive, setShowLive] = useState(false);
   const live = week?.live;
+  // Which tracks get this copy: "" for both, or one track.
+  const [track, setTrack] = useState(live?.tracks?.length === 1 ? live.tracks[0] : "");
+  const liveTrack = live?.tracks?.length === 1 ? live.tracks[0] : "";
+  const trackName = (t: string) => CURRICULA.find((c) => c.track === t)?.title ?? "Both tracks";
+  const dirty = changed || (!!live && track !== liveTrack);
 
   return (
     <div className="card mt-6 px-5 py-4">
@@ -133,9 +138,9 @@ function PublishBar({ number, week, changed }: { number: number; week?: Week; ch
         <p className="text-[14px]">
           {live ? (
             <>
-              <span className="font-semibold">Live on dashboards</span>
+              <span className="font-semibold">Live on dashboards{liveTrack && ` for the ${trackName(liveTrack)} only`}</span>
               <span className="text-muted"> · published {week?.publishedAt ? when(week.publishedAt) : ""}</span>
-              {changed && <span className="ml-2 rounded-full bg-amber-mist px-2 py-0.5 text-[12px] font-semibold text-plum-deep">Unpublished changes</span>}
+              {dirty && <span className="ml-2 rounded-full bg-amber-mist px-2 py-0.5 text-[12px] font-semibold text-plum-deep">Unpublished changes</span>}
             </>
           ) : (
             <span className="font-semibold">Not published. Fellows can&apos;t see this week.</span>
@@ -159,12 +164,18 @@ function PublishBar({ number, week, changed }: { number: number; week?: Week; ch
           <button
             type="button"
             className="btn btn-primary px-3 py-1.5 text-[13px]"
-            disabled={!week || state === "saving" || (!!live && !changed)}
-            onClick={() => confirm(`Publish week ${number} to fellows' and facilitators' dashboards?`) && run("POST", "/api/admin/publish", { week: number })}
+            disabled={!week || state === "saving" || (!!live && !dirty)}
+            onClick={() =>
+              confirm(`Publish week ${number} to ${track ? `the ${trackName(track)}'s` : "fellows' and facilitators'"} dashboards?`) &&
+              run("POST", "/api/admin/publish", { week: number, tracks: track ? [track] : [] })
+            }
           >
             {state === "saving" ? "Publishing…" : live ? "Publish changes" : "Publish to dashboards"}
           </button>
         </div>
+      </div>
+      <div className="mt-3">
+        <Chips label="Publish for" size="sm" options={["", ...CURRICULA.map((c) => c.track)]} value={track} onChange={setTrack} format={trackName} />
       </div>
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
       {showLive && live && (

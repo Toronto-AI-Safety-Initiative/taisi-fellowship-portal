@@ -75,6 +75,9 @@ export type LiveWeek = {
   govNextWeek?: string;
   guide: string;
   readings: Reading[];
+  // The application tracks this copy is published for; missing or empty
+  // means every track. Other tracks see the week as unpublished.
+  tracks?: string[];
 };
 
 // A week as a track sees it: the governance track gets its own title and
@@ -351,12 +354,14 @@ export function sortReadings(readings: Reading[]) {
 
 // The weeks and readings as fellows and facilitators see them: each week's
 // published copy. Facilitators also get weeks that haven't been published
-// yet, from the draft, so they can prepare; `draft` marks those.
-export function liveContent(content: Awaited<ReturnType<typeof getContent>>, includeUnpublished: boolean) {
+// yet, from the draft, so they can prepare; `draft` marks those. A week
+// published for some tracks only counts as unpublished for the others; no
+// track (an admin's view) sees every published week.
+export function liveContent(content: Awaited<ReturnType<typeof getContent>>, includeUnpublished: boolean, track = "") {
   const weeks: (Week & { draft: boolean })[] = [];
   const readings: Reading[] = [];
   for (const w of content.weeks) {
-    if (w.live) {
+    if (w.live && (!track || !w.live.tracks?.length || w.live.tracks.includes(track))) {
       weeks.push({
         ...w,
         title: w.live.title,

@@ -82,12 +82,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     isFellow && !viewer.preview ? confirmationFor(viewer.person as Fellow, viewer.account.email) : null,
   ]);
 
-  // Everyone sees each week as last published. Facilitators also see weeks
-  // not yet published, from the draft, so they can prepare.
-  const live = liveContent(content, !isFellow);
   const cohort = isFellow
     ? viewer.cohorts[0] ?? null
     : viewer.cohorts.find((c) => c.id === params.cohort) ?? viewer.cohorts[0] ?? null;
+  // Everyone sees each week as last published for their cohort's track.
+  // Facilitators also see weeks not yet published, from the draft, so they
+  // can prepare.
+  const live = liveContent(content, !isFellow, cohort?.track ?? "");
   // Each track can have its own title and intro for a week. Fellows get a
   // week from the day of their cohort's session before it.
   // A fellow moved to another cohort for a week gets it on whichever

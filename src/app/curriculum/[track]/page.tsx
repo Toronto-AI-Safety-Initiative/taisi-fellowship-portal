@@ -21,7 +21,7 @@ export default async function Curriculum({ params }: { params: Promise<{ track: 
   const { track } = await params;
   const curriculum = CURRICULA.find((c) => c.slug === track);
   if (!curriculum) notFound();
-  const live = liveContent(await getContent(), false);
+  const live = liveContent(await getContent(), false, curriculum.track);
   const weeks = live.weeks.map((w) => weekForTrack(w, curriculum.track));
   const readings = live.readings;
 
