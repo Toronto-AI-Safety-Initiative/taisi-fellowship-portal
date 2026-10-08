@@ -224,7 +224,18 @@ export default function People({
 
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? editing.name : ""} subtitle={editing?.status ? `Currently: ${editing.status}` : "Currently in the fellowship"}>
-        {editing && <StatusForm key={editing.id} person={editing} onDone={() => setEditing(null)} />}
+        {editing && (
+          <div className="space-y-6">
+            <CohortForm
+              key={`c-${editing.id}`}
+              person={editing}
+              cohorts={cohorts}
+              current={groups.find((g) => g.cohort && g.people.some((p) => p.id === editing.id))?.id ?? ""}
+              onDone={() => setEditing(null)}
+            />
+            <StatusForm key={editing.id} person={editing} onDone={() => setEditing(null)} />
+          </div>
+        )}
       </Sheet>
     </div>
   );
@@ -358,7 +369,7 @@ function PeopleTable({
                       p.status ? "text-danger" : "text-muted opacity-0 group-hover:opacity-100 focus:opacity-100"
                     }`}
                   >
-                    {p.status || "Mark as left"}
+                    {p.status || "Edit"}
                   </button>
                 )}
               </td>
@@ -378,6 +389,55 @@ function PeopleTable({
 }
 
 // Pick a status, then confirm.
+// Moves a fellow to another cohort for good. Their attendance so far stays.
+function CohortForm({ person, cohorts, current, onDone }: { person: PersonRow; cohorts: { id: string; label: string; meeting: string }[]; current: string; onDone: () => void }) {
+  const router = useRouter();
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const target = cohorts.find((c) => c.id === to);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    const result = await send("PATCH", "/api/admin/fellows", { fellow: person.id, cohort: to });
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    onDone();
+    router.refresh();
+  }
+
+  return (
+    <div>
+      <Chips
+        label="Cohort"
+        options={cohorts.map((c) => c.id)}
+        value={to || current}
+        onChange={(id) => setTo(id === current ? "" : id)}
+        format={(id) => cohorts.find((c) => c.id === id)?.label ?? ""}
+        size="sm"
+      />
+      {target && (
+        <div className="mt-3 rounded-xl bg-paper px-4 py-3">
+          <p className="text-[14px]">
+            Move <strong>{person.name}</strong> to <strong>{target.label}</strong>
+            {target.meeting && ` (${target.meeting})`} for good? Their attendance so far stays on record.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn btn-primary px-3 py-1.5 text-[13px]" disabled={busy} onClick={save}>
+              {busy ? "Moving…" : "Move them"}
+            </button>
+            <button type="button" className="btn btn-secondary px-3 py-1.5 text-[13px]" onClick={() => setTo("")}>
+              Cancel
+            </button>
+          </div>
+          {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StatusForm({ person, onDone }: { person: PersonRow; onDone: () => void }) {
   const router = useRouter();
   const [target, setTarget] = useState<string | null>(null);
