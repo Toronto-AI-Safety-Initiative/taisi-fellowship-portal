@@ -46,7 +46,9 @@ export default function Menu({ items }: { items: MenuItem[] }) {
         </svg>
       </button>
       {open && (
-        <div role="menu" className="card absolute right-0 z-50 mt-2 w-[min(260px,calc(100vw-32px))] p-1.5 shadow-[0_18px_40px_rgba(60,30,10,0.16)]">
+        // On phones it rises from the bottom of the screen, so it can't open
+        // off the edge whichever side the button lands on.
+        <div role="menu" className="card absolute right-0 z-50 mt-2 w-[min(260px,calc(100vw-32px))] p-1.5 shadow-[0_18px_40px_rgba(60,30,10,0.16)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-3 max-sm:mt-0 max-sm:w-auto max-sm:max-h-[70dvh] max-sm:overflow-y-auto">
           {items.map((item) =>
             item.href ? (
               item.external ? (

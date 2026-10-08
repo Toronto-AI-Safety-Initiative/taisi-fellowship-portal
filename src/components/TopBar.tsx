@@ -18,8 +18,8 @@ export default function TopBar({
   role?: string;
   children?: React.ReactNode;
 }) {
-  return (
-    <header className="z-40 sm:sticky sm:top-0 border-b border-line bg-paper/90 backdrop-blur">
+  return (
+    <header className="z-40 border-b border-line bg-paper sm:sticky sm:top-0 sm:bg-paper/90 sm:backdrop-blur">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <TaisiMark detail="compact" className="h-7 w-7 shrink-0" />
@@ -32,7 +32,7 @@ export default function TopBar({
             {subtitle && <span className="block truncate text-[12.5px] text-muted">{subtitle}</span>}
           </span>
         </Link>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">{children}</div>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">{children}</div>
       </div>
     </header>
   );

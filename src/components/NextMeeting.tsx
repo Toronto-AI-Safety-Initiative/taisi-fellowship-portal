@@ -73,7 +73,9 @@ export default function NextMeeting({
   const place = [location, address].filter(Boolean).join(", ");
   if (!info && !place) return null;
   return (
-    <span className="flex items-center gap-2 text-[13px] text-text-secondary">
+    // A line of its own on phones, so the buttons after it always start on the
+    // next line whatever the date's length.
+    <span className="flex items-center gap-2 text-[13px] text-text-secondary max-sm:w-full">
       {info && <span className={`h-2 w-2 rounded-full ${info.live ? "bg-live shadow-[0_0_0_3px_rgba(46,158,91,0.18)]" : "bg-black/20"}`} aria-hidden />}
       <span>
         {oneTime && (

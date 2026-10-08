@@ -54,7 +54,7 @@ export default function Inbox({ reminders }: { reminders: Reminder[] }) {
         )}
       </button>
       {open && (
-        <div className="card absolute right-0 z-50 mt-2 w-[min(360px,calc(100vw-32px))] p-2 shadow-[0_18px_40px_rgba(60,30,10,0.16)]">
+        <div className="card absolute right-0 z-50 mt-2 w-[min(360px,calc(100vw-32px))] p-2 shadow-[0_18px_40px_rgba(60,30,10,0.16)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-3 max-sm:mt-0 max-sm:w-auto max-sm:max-h-[70dvh] max-sm:overflow-y-auto">
           <p className="px-3 pt-2 pb-1 text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Inbox</p>
           {items.length === 0 && <p className="px-3 py-4 text-[14px] text-muted">You're all caught up.</p>}
           <ul>

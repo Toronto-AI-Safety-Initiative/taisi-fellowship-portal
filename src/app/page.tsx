@@ -330,7 +330,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         {doc ? (
           <a href={doc} target="_blank" rel="noopener noreferrer" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             <DocIcon />
-            {cohort?.sessionDoc ? "Cohort doc" : "Shared doc"}
+            {/* Just the icon on phones, so the top bar's buttons fit on one row. */}
+            <span className="max-sm:sr-only">{cohort?.sessionDoc ? "Cohort doc" : "Shared doc"}</span>
           </a>
         ) : (
           <span
@@ -338,7 +339,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             title={isAdmin ? "Add a doc on the admin Cohorts tab" : "No cohort doc yet"}
           >
             <DocIcon />
-            Cohort doc
+            <span className="max-sm:sr-only">Cohort doc</span>
           </span>
         )}
         {isAdmin ? (
