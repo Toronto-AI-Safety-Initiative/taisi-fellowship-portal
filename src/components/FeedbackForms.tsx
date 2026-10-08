@@ -35,8 +35,9 @@ export default function FeedbackButtons({
   cohortChange?: { current: string; options: CohortOption[]; request: CohortRequest; capacity: number };
   // Fellows: their upcoming sessions, for "Miss or switch a session".
   switcher?: { weeks: SwitchWeek[]; requests: MyRequest[]; capacity: number };
-  // A facilitator's cohorts, so the session report can say which one.
-  cohorts?: { id: string; label: string }[];
+  // A facilitator's cohorts, so the session report can say which one, and
+  // each cohort's fellows, to highlight.
+  cohorts?: { id: string; label: string; fellows?: { id: string; name: string }[] }[];
   role: "fellow" | "facilitator";
   cohortId: string | null;
   week: number;
@@ -290,7 +291,7 @@ function AnonymousForm() {
   );
 }
 
-function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { cohorts: { id: string; label: string }[] }) {
+function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { cohorts: { id: string; label: string; fellows?: { id: string; name: string }[] }[] }) {
   const { f, set, submit, footer } = useFeedbackForm(
     `report:${cohortId}:${week}`,
     {
@@ -303,6 +304,7 @@ function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { co
       guide: "",
       support: "",
       anythingElse: "",
+      highlights: [] as { id: string; note: string }[],
     },
     "report",
     onSent,
@@ -333,9 +335,79 @@ function ReportForm({ cohortId, cohorts, week, weeks, onSent }: FormProps & { co
         value={f.support}
         onChange={(v) => set("support", v)}
       />
+      <Highlights
+        people={cohorts.find((c) => c.id === (f.cohort || cohortId))?.fellows ?? []}
+        value={f.highlights}
+        onChange={(v) => set("highlights", v)}
+      />
       <Text label="Anything else you'd like to share?" help="Anything not covered above." value={f.anythingElse} onChange={(v) => set("anythingElse", v)} />
       {footer(f.overall === null || f.food === null)}
     </form>
+  );
+}
+
+// Fellows the facilitator wants to flag: search a name, pick a suggestion,
+// and optionally say something about each person.
+function Highlights({
+  people,
+  value,
+  onChange,
+}: {
+  people: { id: string; name: string }[];
+  value: { id: string; note: string }[];
+  onChange: (v: { id: string; note: string }[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  if (!people.length) return null;
+  const q = query.trim().toLowerCase();
+  const matches = q ? people.filter((p) => !value.some((v) => v.id === p.id) && p.name.toLowerCase().includes(q)).slice(0, 6) : [];
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
+  return (
+    <div>
+      <p className="text-sm font-semibold">Anyone who did especially well, or we should talk to?</p>
+      <Help text="Optional. Search their name and pick them; only the organizers see this." />
+      {value.length > 0 && (
+        <ul className="mt-2 space-y-2">
+          {value.map((h) => (
+            <li key={h.id} className="rounded-xl bg-paper px-3 py-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[14px] font-semibold">{nameOf(h.id)}</span>
+                <button type="button" className="text-[12.5px] font-semibold text-muted hover:text-danger" onClick={() => onChange(value.filter((v) => v.id !== h.id))}>
+                  Remove
+                </button>
+              </div>
+              <input
+                className="field mt-1.5 px-3 py-1.5 text-[13.5px]"
+                aria-label={`Something about ${nameOf(h.id)}`}
+                placeholder="Anything specific about them? (optional)"
+                value={h.note}
+                onChange={(e) => onChange(value.map((v) => (v.id === h.id ? { ...v, note: e.target.value } : v)))}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <input className="field mt-2" type="search" placeholder="Search a fellow's name" aria-label="Search a fellow to highlight" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {matches.length > 0 && (
+        <ul className="card mt-1.5 p-1.5">
+          {matches.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                className="w-full rounded-lg px-3 py-1.5 text-left text-[14px] hover:bg-paper"
+                onClick={() => {
+                  onChange([...value, { id: p.id, note: "" }]);
+                  setQuery("");
+                }}
+              >
+                {p.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {q && matches.length === 0 && <p className="mt-1.5 text-[13px] text-muted">No one in this cohort matches.</p>}
+    </div>
   );
 }
 

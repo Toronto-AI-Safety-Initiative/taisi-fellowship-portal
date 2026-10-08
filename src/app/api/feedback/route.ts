@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { fail, int, text, withViewer } from "@/lib/api";
 import { create, expire, update, type Fields } from "@/lib/airtable";
 import { readEdit, signEdit } from "@/lib/auth";
-import type { Fellow } from "@/lib/data";
+import { getRoster, type Fellow } from "@/lib/data";
 import { F, FACILITATOR_PREP_TIMES, FELLOW_PREP_TIMES, T } from "@/lib/schema";
 
 // The three forms: a fellow's end-of-session feedback, anonymous feedback,
@@ -78,6 +78,11 @@ export const POST = withViewer(async (viewer, body) => {
 
   if (kind === "report" && role === "facilitator") {
     if (!cohort) return fail(400, "Pick a cohort.");
+    const roster = await getRoster();
+    const highlights = (Array.isArray(body.highlights) ? body.highlights : [])
+      .filter((h): h is { id: string; note?: unknown } => !!h && typeof h === "object" && typeof (h as { id?: unknown }).id === "string")
+      .filter((h) => roster.fellows.some((f) => f.id === h.id && f.cohortIds.includes(cohort.id)))
+      .map((h) => ({ id: h.id, note: text(h.note, 1000).trim() }));
     const overall = int(body.overall, 1, 10);
     if (overall === null) return fail(400, "Rate the session overall.");
     const food = int(body.food, 1, 5);
@@ -96,6 +101,13 @@ export const POST = withViewer(async (viewer, body) => {
       [F.facilitatorReport.poorTopic]: text(body.poorTopic).trim(),
       [F.facilitatorReport.grasped]: text(body.grasped).trim(),
       [F.facilitatorReport.prepTime]: prep,
+      // Fellows the facilitator highlighted (only this cohort's), and what
+      // they said about each, one "Name: note" per line.
+      [F.facilitatorReport.highlighted]: highlights.map((h) => h.id),
+      [F.facilitatorReport.highlightNote]: highlights
+        .filter((h) => h.note)
+        .map((h) => `${roster.fellows.find((f) => f.id === h.id)?.name}: ${h.note}`)
+        .join("\n"),
     });
     await expire("reports");
     return NextResponse.json({ ok: true, edit });

@@ -868,3 +868,23 @@ export async function getReadingLogStats() {
     understanding: num(r.fields[l.understanding]),
   }));
 }
+
+// Fellows facilitators highlighted in their session reports: by fellow, each
+// week it happened, who said so, and what they said about them.
+export type Highlight = { week: number; by: string; note: string };
+export async function getHighlights() {
+  const r = F.facilitatorReport;
+  const rows = await list(T.facilitatorReport, { fields: [r.name, r.week, r.highlighted, r.highlightNote], cache: { tags: ["reports"] } });
+  const roster = await getRoster();
+  const out = new Map<string, Highlight[]>();
+  for (const row of rows) {
+    const week = weekNumbers([row.fields[r.week]])[0] ?? 0;
+    const notes = str(row.fields[r.highlightNote]).split("\n");
+    for (const id of ids(row.fields[r.highlighted])) {
+      const name = roster.fellows.find((f) => f.id === id)?.name ?? "";
+      const line = notes.find((l) => name && l.startsWith(`${name}: `));
+      out.set(id, [...(out.get(id) ?? []), { week, by: str(row.fields[r.name]), note: line ? line.slice(name.length + 2) : "" }]);
+    }
+  }
+  return out;
+}

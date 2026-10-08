@@ -20,7 +20,7 @@ import { describe, getRequests, recent } from "@/lib/requests";
 import { sessionDate, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CAPACITY, CURRICULA, SETTINGS } from "@/lib/schema";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
@@ -52,7 +52,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
   let body: React.ReactNode;
   if (tab === "people") {
-    const [sessionRequests, requests, activity, visits, backgrounds, sent] = await Promise.all([
+    const [highlights, sessionRequests, requests, activity, visits, backgrounds, sent] = await Promise.all([
+      getHighlights(),
       getRequests(),
       getSignupRequests(),
       getPeopleActivity(),
@@ -77,6 +78,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         visited: Object.fromEntries(visits.filter((v) => v.fellowId === p.id).map((v) => [v.week, cohortLabel(v.cohortId)])),
         moves: visits.filter((v) => v.fellowId === p.id && v.planned).map((v) => ({ week: v.week, cohortId: v.cohortId, label: cohortLabel(v.cohortId) })),
         sent: sent.get(p.id) ?? [],
+        highlights: highlights.get(p.id) ?? [],
       };
     };
     // In each cohort: facilitators, then fellows, anyone who left last.

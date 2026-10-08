@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Chips from "@/components/Chips";
 import { CohortCard, DocLink } from "@/components/admin/Cohorts";
-import type { Cohort, SentEmail } from "@/lib/data";
+import type { Cohort, Highlight, SentEmail } from "@/lib/data";
 import Sheet from "@/components/Sheet";
 import PersonPanel, { type Background } from "@/components/admin/PersonPanel";
 import StatTiles, { type Metric, type WeekCounts } from "@/components/admin/StatTiles";
@@ -32,14 +32,16 @@ export type PersonRow = {
   moves: { week: number; cohortId: string; label: string }[];
   // Emails the organizers sent them, newest first.
   sent: SentEmail[];
+  // Fellows: weeks a facilitator highlighted them in a session report.
+  highlights: Highlight[];
 };
 // `cohort` is missing for the "Not in a cohort" group.
 export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[]; cohort?: Cohort };
 
 // Filters that can be combined: each one narrows the list further.
-const FILTERS = ["noAccount", "notConfirmed"] as const;
+const FILTERS = ["noAccount", "notConfirmed", "highlighted"] as const;
 type Filter = (typeof FILTERS)[number];
-const FILTER_LABEL: Record<Filter, string> = { noAccount: "No account yet", notConfirmed: "Not confirmed yet" };
+const FILTER_LABEL: Record<Filter, string> = { noAccount: "No account yet", notConfirmed: "Not confirmed yet", highlighted: "★ Highlighted by a facilitator" };
 const WEEKS = Object.keys(ATTENDANCE_FIELDS).map(Number);
 
 export const MARK: Record<AttendanceStatus, { short: string; style: string }> = {
@@ -86,7 +88,9 @@ export default function People({
   const facilitators = everyone.filter((p) => p.role === "facilitator");
   const left = everyone.filter((p) => p.status).length;
   const keep = (p: PersonRow) =>
-    (!filters.includes("noAccount") || !p.account) && (!filters.includes("notConfirmed") || (p.role === "fellow" && !p.confirmed));
+    (!filters.includes("noAccount") || !p.account) &&
+    (!filters.includes("notConfirmed") || (p.role === "fellow" && !p.confirmed)) &&
+    (!filters.includes("highlighted") || p.highlights.length > 0);
 
   return (
     <div>
@@ -308,8 +312,18 @@ function PeopleTable({
               {WEEKS.map((w) => {
                 const status = p.role === "fellow" ? p.attendance[w] : "";
                 const move = p.role === "fellow" ? p.moves.find((m) => m.week === w) : undefined;
+                const stars = p.highlights.filter((h) => h.week === w);
                 return (
-                  <td key={w} className="px-1 py-2 text-center">
+                  <td key={w} className="relative px-1 py-2 text-center">
+                    {stars.length > 0 && (
+                      <span
+                        className="absolute top-0.5 right-0 text-[12px] leading-none text-amber-deep"
+                        title={stars.map((h) => `Highlighted by ${h.by}${h.note ? `: "${h.note}"` : ""}`).join("\n")}
+                        aria-label="Highlighted by a facilitator"
+                      >
+                        ★
+                      </span>
+                    )}
                     {move && status !== "Attended different cohort" ? (
                       <span
                         title={`Moved to ${move.label} for this week${status ? ` (${status} until marked present there)` : ""}`}

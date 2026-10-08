@@ -323,7 +323,18 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             cohortChange={cohortChange}
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
-            cohorts={isFellow ? [] : viewer.cohorts.map((c) => ({ id: c.id, label: c.label }))}
+            cohorts={
+              isFellow
+                ? []
+                : viewer.cohorts.map((c) => ({
+                    id: c.id,
+                    label: c.label,
+                    fellows: roster.fellows
+                      .filter((f) => f.cohortIds.includes(c.id) && !f.status)
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((f) => ({ id: f.id, name: f.name })),
+                  }))
+            }
             week={feedbackWeek}
             weeks={sessionWeeks}
             sent={sent}

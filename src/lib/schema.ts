@@ -208,6 +208,9 @@ export const F = {
     prepTime: "fldi9SavkgV64wDfV",
     poorTopic: "flds67vtrRO0cO4ap",
     grasped: "fldLn5eMSlR00oovi",
+    // Fellows the facilitator flagged as doing well, or worth talking to.
+    highlighted: "fldJzXRbtxezSq6Rd",
+    highlightNote: "fldXT5v3zfU3AuzgM",
   },
   anonymousFeedback: {
     name: "fldqv1wtRLfwKT716",
