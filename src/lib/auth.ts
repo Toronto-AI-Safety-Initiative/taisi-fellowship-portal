@@ -102,3 +102,13 @@ export function tooMany(key: string, limit: number, windowMs: number) {
 export type EditToken = { table: string; record: string; account: string; exp: number };
 export const signEdit = (t: Omit<EditToken, "exp">) => sign({ purpose: "edit", ...t, exp: Date.now() + 120 * 864e5 });
 export const readEdit = (token: unknown) => (typeof token === "string" ? unsign<EditToken>(token, "edit") : null);
+
+// The private link to every curriculum with its facilitator guides
+// (/guides/<key>). The key is derived from SESSION_SECRET, so it needs no
+// storage; changing the version string (or the secret) retires old links.
+export const guidesKey = () => createHmac("sha256", secret()).update("guides-link-v1").digest("base64url").slice(0, 24);
+export function checkGuidesKey(key: string) {
+  const expected = Buffer.from(guidesKey());
+  const given = Buffer.from(key);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}

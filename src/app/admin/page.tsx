@@ -23,6 +23,7 @@ import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
 import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CAPACITY, SETTINGS } from "@/lib/schema";
+import { guidesKey } from "@/lib/auth";
 
 export const metadata = { title: "Admin | TAISI Fellowship Portal" };
 
@@ -227,6 +228,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <div>
             <p className="text-[13px] font-semibold">Curriculum</p>
             <CopyLink url={`https://${host}/curriculum`} />
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold">Curriculum and facilitator guides (private)</p>
+            <CopyLink url={`https://${host}/guides/${guidesKey()}`} />
           </div>
         </div>
       </>
