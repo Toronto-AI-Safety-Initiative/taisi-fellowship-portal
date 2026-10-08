@@ -42,7 +42,12 @@ export default function ScheduleAdmin({ cohorts, facilitators, changes, today }:
   }
 
   const pending = changes.filter((c) => c.kind === "Can't facilitate" && c.status === "Pending");
-  const blocks = changes.filter((c) => c.kind === "No sessions" && (c.to || c.from) >= today).sort((a, b) => a.from.localeCompare(b.from));
+  const upcomingBlocks = changes.filter((c) => c.kind === "No sessions" && (c.to || c.from) >= today).sort((a, b) => a.from.localeCompare(b.from));
+  // A push back is a no-session day for one cohort ("Push back a week"); it's
+  // listed with the other one-session changes, where it can be undone.
+  const isPush = (c: ScheduleChange) => c.cohortIds.length === 1 && (!c.to || c.to === c.from);
+  const blocks = upcomingBlocks.filter((c) => !isPush(c));
+  const pushes = upcomingBlocks.filter(isPush);
   const single = changes.filter((c) => (c.kind === "Moved" || c.kind === "Substitute") && c.status === "Approved");
 
   return (
@@ -115,8 +120,19 @@ export default function ScheduleAdmin({ cohorts, facilitators, changes, today }:
           busy={busy === "session"}
           onChange={(body) => call("session", "POST", body)}
         />
-        {single.length > 0 && (
+        {single.length + pushes.length > 0 && (
           <ul className="card mt-3 px-4">
+            {pushes.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 border-b border-line py-2.5 text-[14px] last:border-b-0">
+                <span>
+                  <span className="font-semibold">{label(p.cohortIds[0])}</span>
+                  <span className="text-text-secondary"> · no session on {day(p.from)}, later sessions pushed back a week</span>
+                </span>
+                <button type="button" className="shrink-0 text-[13px] font-semibold text-muted hover:text-danger" disabled={!!busy} onClick={() => call(p.id, "DELETE", { id: p.id })}>
+                  {busy === p.id ? "Undoing…" : "Undo push back"}
+                </button>
+              </li>
+            ))}
             {single.map((c) => {
               const s = cohorts.find((x) => x.id === c.cohortIds[0])?.sessions.find((x) => x.week === c.week);
               return (
