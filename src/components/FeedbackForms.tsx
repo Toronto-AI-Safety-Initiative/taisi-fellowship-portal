@@ -168,6 +168,9 @@ function useFeedbackForm<T extends object>(key: string, initial: T, kind: Kind, 
     if (!result.ok) return setError(result.error);
     setNotice(state.edit ? "Your response is updated." : "Sent. You can come back to change your answers and update it.");
     setState((s) => ({ ...s, edit: result.data.edit ?? s.edit, sentAs: serialized }));
+    // Lets the week's to-do list check off the session feedback at once.
+    const week = (state.answers as { week?: unknown }).week;
+    if (kind === "session" && typeof week === "number") window.dispatchEvent(new CustomEvent("feedback-sent", { detail: { week } }));
     onSent?.();
   }
 

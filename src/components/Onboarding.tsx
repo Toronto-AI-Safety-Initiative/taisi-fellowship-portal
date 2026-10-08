@@ -29,6 +29,8 @@ export default function Onboarding({
   const [answered, setAnswered] = useState(false);
   const [open, setOpen] = useState(true);
   const [doneIds, setDoneIds] = useState(() => new Set(readings.done));
+  const [confirmTicked, tickConfirm] = useTicked("confirm");
+  const [readingsTicked, tickReadings] = useTicked("week1-readings");
 
   useEffect(() => {
     const onChange = (e: Event) => {
@@ -61,7 +63,7 @@ export default function Onboarding({
 
   const readingCount = readings.ids.filter((id) => doneIds.has(id)).length;
   const readingsDone = readings.ids.length > 0 && readingCount >= readings.ids.length;
-  const done = [confirmDone, readingsDone].filter(Boolean).length;
+  const done = [confirmDone || confirmTicked, readingsDone || readingsTicked].filter(Boolean).length;
   // Stays up while the confirmation can still be edited.
   if (done === 2 && !editUntil) return null;
 
@@ -80,10 +82,12 @@ export default function Onboarding({
         <ul className="mt-4 space-y-3">
           <Todo
             done={confirmDone}
+            ticked={confirmTicked}
+            onTick={tickConfirm}
             title="Fill out the confirmation form"
             detail={confirmDone && editUntil ? `You can edit your answers until ${editUntil}.` : ""}
           >
-            {!confirmDone ? (
+            {!confirmDone && !confirmTicked ? (
               <button type="button" className="btn btn-primary px-3 py-1.5 text-[13px]" onClick={() => setConfirmOpen(true)}>
                 Start
               </button>
@@ -95,8 +99,8 @@ export default function Onboarding({
               )
             )}
           </Todo>
-          <Todo done={readingsDone} title="Complete week 1 readings" detail={readings.ids.length ? `${readingCount} of ${readings.ids.length}` : ""}>
-            {!readingsDone && (
+          <Todo done={readingsDone} ticked={readingsTicked} onTick={tickReadings} title="Complete week 1 readings" detail={readings.ids.length ? `${readingCount} of ${readings.ids.length}` : ""}>
+            {!readingsDone && !readingsTicked && (
               <Link href="/?week=1" scroll={false} className="btn btn-secondary px-3 py-1.5 text-[13px]">
                 Go to week 1
               </Link>
@@ -130,27 +134,81 @@ export default function Onboarding({
   );
 }
 
-export function Todo({ done, title, detail, children }: { done: boolean; title: string; detail?: string; children?: React.ReactNode }) {
+// A to-do the person ticks off themselves, remembered on this device.
+export function useTicked(id: string) {
+  const key = `portal:todo:${id}`;
+  const [ticked, setTicked] = useState(false);
+  useEffect(() => {
+    try {
+      setTicked(localStorage.getItem(key) === "1");
+    } catch {}
+  }, [key]);
+  const toggle = () =>
+    setTicked((t) => {
+      try {
+        if (t) localStorage.removeItem(key);
+        else localStorage.setItem(key, "1");
+      } catch {}
+      return !t;
+    });
+  return [ticked, toggle] as const;
+}
+
+// One line of a to-do list. `done` comes from what the person has actually
+// done; `ticked` is them checking it off by hand, which they can undo.
+export function Todo({
+  done,
+  ticked = false,
+  onTick,
+  title,
+  detail,
+  children,
+}: {
+  done: boolean;
+  ticked?: boolean;
+  onTick?: () => void;
+  title: string;
+  detail?: string;
+  children?: React.ReactNode;
+}) {
+  const checked = done || ticked;
+  const circle = `mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${checked ? "bg-live text-white" : "border-[1.5px] border-black/20"}`;
+  const tick = checked && (
+    <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden>
+      <path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+    </svg>
+  );
   return (
     <li className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-start gap-3">
-        <span
-          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${done ? "bg-live text-white" : "border-[1.5px] border-black/20"}`}
-          aria-label={done ? "Done" : "To do"}
-          role="img"
-        >
-          {done && (
-            <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden>
-              <path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
-            </svg>
-          )}
-        </span>
+        {onTick && !done ? (
+          <button type="button" role="checkbox" aria-checked={checked} aria-label={title} onClick={onTick} className={`${circle} cursor-pointer hover:border-accent`}>
+            {tick}
+          </button>
+        ) : (
+          <span className={circle} aria-label={checked ? "Done" : "To do"} role="img">
+            {tick}
+          </span>
+        )}
         <div>
-          <p className={`text-[14.5px] font-semibold ${done ? "text-muted line-through decoration-black/20" : ""}`}>{title}</p>
+          <p className={`text-[14.5px] font-semibold ${checked ? "text-muted line-through decoration-black/20" : ""}`}>{title}</p>
           {detail && <p className="text-[13px] text-muted">{detail}</p>}
         </div>
       </div>
       {children}
     </li>
   );
+}
+
+// The session feedback to-do for a week: checked once it's sent (straight
+// away, from the form's "feedback-sent" event), or by hand.
+export function FeedbackTodo({ week, sent }: { week: number; sent: boolean }) {
+  const [justSent, setJustSent] = useState(false);
+  const [ticked, tick] = useTicked(`feedback-${week}`);
+  useEffect(() => {
+    const onSent = (e: Event) => (e as CustomEvent<{ week: number }>).detail.week === week && setJustSent(true);
+    window.addEventListener("feedback-sent", onSent);
+    return () => window.removeEventListener("feedback-sent", onSent);
+  }, [week]);
+  return <Todo done={sent || justSent} ticked={ticked} onTick={tick} title="Fill out the session feedback at the end of your session" />;
 }

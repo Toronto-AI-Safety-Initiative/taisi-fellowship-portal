@@ -14,7 +14,7 @@ import Reload from "@/components/Reload";
 import NextMeeting from "@/components/NextMeeting";
 import { NextWeek, NextWeekLink } from "@/components/NextWeek";
 import NotesPanel from "@/components/NotesPanel";
-import Onboarding, { Todo } from "@/components/Onboarding";
+import Onboarding, { FeedbackTodo } from "@/components/Onboarding";
 import PortalLayout from "@/components/PortalLayout";
 import Readings from "@/components/Readings";
 import PreviewFrame from "@/components/PreviewFrame";
@@ -59,6 +59,7 @@ type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
 // Opens on the cohort's current week unless another week is picked.
 // "Technical track" -> "Technical curriculum".
 const curriculumLabel = (title: string) => title.replace(/ track$/, " curriculum");
+const trackName = (title: string) => title.replace(/ track$/, "").toLowerCase();
 
 function pickWeek(requested: string | undefined, available: number[], current: number | null) {
   const asked = requested !== undefined ? Number(requested) : NaN;
@@ -121,13 +122,24 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const otherTrack = own && CURRICULA.find((c) => c.track !== own.track);
   const otherLive = otherTrack ? liveContent(content, !isFellow, otherTrack.track) : null;
   const otherRaw = otherLive?.weeks.find((w) => w.number === week);
+  const otherWeek = otherRaw && otherTrack ? weekForTrack(otherRaw, otherTrack.track) : null;
+  const otherReadings = otherLive && otherTrack ? otherLive.readings.filter((r) => r.week === week && forTrack(r, otherTrack.track)) : [];
+  // Weeks both tracks share (the same text and readings) get no switch.
+  const same =
+    !!weekInfo &&
+    !!otherWeek &&
+    weekInfo.title === otherWeek.title &&
+    weekInfo.goals === otherWeek.goals &&
+    weekInfo.nextWeek === otherWeek.nextWeek &&
+    readings.map((r) => r.id).join() === otherReadings.map((r) => r.id).join();
   const other =
-    own && otherTrack && otherLive && otherRaw
+    own && otherTrack && otherWeek && !same
       ? {
           ownLabel: curriculumLabel(own.title),
           label: curriculumLabel(otherTrack.title),
-          week: weekForTrack(otherRaw, otherTrack.track),
-          readings: otherLive.readings.filter((r) => r.week === week && forTrack(r, otherTrack.track)),
+          warning: `You are in the ${trackName(own.title)} cohort. These are the readings for the ${trackName(otherTrack.title)} cohort.`,
+          week: otherWeek,
+          readings: otherReadings,
         }
       : null;
   // Fellows who dropped out or declined stay listed for their facilitator,
@@ -467,7 +479,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         {isFellow && week >= 2 && ATTENDANCE_FIELDS[week] && weekInfo && (
           <section className="card mb-5 px-5 py-4">
             <ul>
-              <Todo done={(viewer.person as Fellow).feedbackWeeks.includes(week)} title="Fill out the session feedback at the end of your session" />
+              <FeedbackTodo key={week} week={week} sent={(viewer.person as Fellow).feedbackWeeks.includes(week)} />
             </ul>
           </section>
         )}
@@ -510,7 +522,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
                 key={week}
                 views={[
                   { label: other.ownLabel, content: page(weekInfo, readings, `${week}`) },
-                  { label: other.label, content: page(other.week, other.readings, `${week}:other`) },
+                  { label: other.label, warning: other.warning, content: page(other.week, other.readings, `${week}:other`) },
                 ]}
               />
             ) : (
@@ -630,7 +642,7 @@ async function FacilitatorWeek({
 }: {
   week: Week & { draft: boolean };
   readings: Reading[];
-  other: { ownLabel: string; label: string; week: Week; readings: Reading[] } | null;
+  other: { ownLabel: string; label: string; warning: string; week: Week; readings: Reading[] } | null;
   logs: ReadingLog[];
   personalGuide: string;
   memo: string;
@@ -715,7 +727,7 @@ async function FacilitatorWeek({
           key={week.number}
           views={[
             { label: other.ownLabel, content: section(week, readings, `${week.number}`) },
-            { label: other.label, content: section(other.week, other.readings, `${week.number}:other`) },
+            { label: other.label, warning: other.warning, content: section(other.week, other.readings, `${week.number}:other`) },
           ]}
         />
       ) : (
