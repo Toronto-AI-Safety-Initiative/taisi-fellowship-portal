@@ -49,6 +49,7 @@ import {
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
 import TrackSwitch from "@/components/TrackSwitch";
+import PreviewPicker from "@/components/PreviewPicker";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, headcounts, isOpen, recent, sentAt, sessionLine, type SessionRequest } from "@/lib/requests";
 import { dateOf, latestWeekOf, opensOnFor, sessionOf, shortDate, torontoToday } from "@/lib/schedule";
@@ -345,6 +346,14 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             oneTime={visitingNow ? cohortName(visitingNow) : ""}
           />
         )}
+        {viewer.preview && viewer.account.role === "facilitator" && viewer.account.personId && !viewer.account.personId.startsWith("demo") && (
+          <PreviewPicker
+            current={viewer.account.personId}
+            facilitators={roster.facilitators
+              .map((f) => ({ id: f.id, name: f.name, cohorts: roster.cohorts.filter((c) => f.cohortIds.includes(c.id)).map(cohortName).join(", ") }))
+              .sort((a, b) => a.name.localeCompare(b.name))}
+          />
+        )}
         {viewer.preview && (
           <a href="/preview/exit" className="btn btn-secondary px-3 py-1.5 text-[13px]">
             Exit preview
@@ -538,7 +547,9 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             logs={logs}
             personalGuide={note.guide}
             memo={memo.text}
-            editable={!isAdmin}
+            // Previews show the page without anything to edit.
+            editable={!isAdmin && !viewer.preview}
+            readOnly={!!viewer.preview}
             cohort={cohort}
             members={members}
             fellows={roster.fellows}
@@ -631,6 +642,7 @@ async function FacilitatorWeek({
   personalGuide,
   memo,
   editable,
+  readOnly,
   cohort,
   members,
   fellows,
@@ -648,6 +660,8 @@ async function FacilitatorWeek({
   personalGuide: string;
   memo: string;
   editable: boolean;
+  // A preview: attendance and requests are shown but can't be changed.
+  readOnly: boolean;
   cohort: Cohort | null;
   members: Fellow[];
   fellows: Fellow[];
@@ -771,7 +785,7 @@ async function FacilitatorWeek({
         </>
       );
     return (
-      <>
+      <fieldset disabled={readOnly} className="contents">
       {requestList}
       <Attendance
         key={`${cohort.id}:${week.number}`}
@@ -791,7 +805,7 @@ async function FacilitatorWeek({
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((f) => ({ id: f.id, name: f.name, home: cohortLabel(f) }))}
       />
-      </>
+      </fieldset>
     );
   }
 
