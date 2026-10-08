@@ -52,11 +52,14 @@ import TrackSwitch from "@/components/TrackSwitch";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, headcounts, isOpen, recent, sentAt, sessionLine, type SessionRequest } from "@/lib/requests";
 import { dateOf, latestWeekOf, opensOnFor, sessionOf, shortDate, torontoToday } from "@/lib/schedule";
-import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, CURRICULA, GOVERNANCE_TRACK, WEEK_NUMBERS } from "@/lib/schema";
+import { ATTENDANCE_FIELDS, CAPACITY, CONFIRM, CURRICULA, WEEK_NUMBERS } from "@/lib/schema";
 
 type Params = { week?: string; cohort?: string; tab?: string; pin?: string };
 
 // Opens on the cohort's current week unless another week is picked.
+// "Technical track" -> "Technical curriculum".
+const curriculumLabel = (title: string) => title.replace(/ track$/, " curriculum");
+
 function pickWeek(requested: string | undefined, available: number[], current: number | null) {
   const asked = requested !== undefined ? Number(requested) : NaN;
   if (available.includes(asked)) return asked;
@@ -113,11 +116,20 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const weekInfo = visible.find((w) => w.number === week);
   // Readings for the cohort's track (and those for every track).
   const readings = live.readings.filter((r) => r.week === week && forTrack(r, cohort?.track ?? ""));
-  // Governance cohorts can also read the week as the technical track has it.
-  const TECHNICAL = CURRICULA[0].track;
-  const techLive = cohort?.track === GOVERNANCE_TRACK ? liveContent(content, !isFellow, TECHNICAL) : null;
-  const techRaw = techLive?.weeks.find((w) => w.number === week);
-  const technical = techLive && techRaw ? { week: weekForTrack(techRaw, TECHNICAL), readings: techLive.readings.filter((r) => r.week === week && forTrack(r, TECHNICAL)) } : null;
+  // Each track's cohorts can also read the week as the other track has it.
+  const own = CURRICULA.find((c) => c.track === cohort?.track);
+  const otherTrack = own && CURRICULA.find((c) => c.track !== own.track);
+  const otherLive = otherTrack ? liveContent(content, !isFellow, otherTrack.track) : null;
+  const otherRaw = otherLive?.weeks.find((w) => w.number === week);
+  const other =
+    own && otherTrack && otherLive && otherRaw
+      ? {
+          ownLabel: curriculumLabel(own.title),
+          label: curriculumLabel(otherTrack.title),
+          week: weekForTrack(otherRaw, otherTrack.track),
+          readings: otherLive.readings.filter((r) => r.week === week && forTrack(r, otherTrack.track)),
+        }
+      : null;
   // Fellows who dropped out or declined stay listed for their facilitator,
   // after everyone else, marked as not participating.
   let members = cohort
@@ -493,8 +505,14 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
                 {w.nextWeek.trim() && <NextWeek text={w.nextWeek} />}
               </>
             );
-            return technical ? (
-              <TrackSwitch key={week} governance={page(weekInfo, readings, `${week}`)} technical={page(technical.week, technical.readings, `${week}:technical`)} />
+            return other ? (
+              <TrackSwitch
+                key={week}
+                views={[
+                  { label: other.ownLabel, content: page(weekInfo, readings, `${week}`) },
+                  { label: other.label, content: page(other.week, other.readings, `${week}:other`) },
+                ]}
+              />
             ) : (
               page(weekInfo, readings, `${week}`)
             );
@@ -503,7 +521,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <FacilitatorWeek
             week={weekInfo}
             readings={readings}
-            technical={technical}
+            other={other}
             logs={logs}
             personalGuide={note.guide}
             memo={memo.text}
@@ -595,7 +613,7 @@ function Goals({ week }: { week: Week }) {
 async function FacilitatorWeek({
   week,
   readings,
-  technical,
+  other,
   logs,
   personalGuide,
   memo,
@@ -612,7 +630,7 @@ async function FacilitatorWeek({
 }: {
   week: Week & { draft: boolean };
   readings: Reading[];
-  technical: { week: Week; readings: Reading[] } | null;
+  other: { ownLabel: string; label: string; week: Week; readings: Reading[] } | null;
   logs: ReadingLog[];
   personalGuide: string;
   memo: string;
@@ -692,11 +710,13 @@ async function FacilitatorWeek({
           {w.nextWeek.trim() && <NextWeek text={w.nextWeek} />}
         </section>
       );
-      return technical ? (
+      return other ? (
         <TrackSwitch
           key={week.number}
-          governance={section(week, readings, `${week.number}`)}
-          technical={section(technical.week, technical.readings, `${week.number}:technical`)}
+          views={[
+            { label: other.ownLabel, content: section(week, readings, `${week.number}`) },
+            { label: other.label, content: section(other.week, other.readings, `${week.number}:other`) },
+          ]}
         />
       ) : (
         section(week, readings, `${week.number}`)
