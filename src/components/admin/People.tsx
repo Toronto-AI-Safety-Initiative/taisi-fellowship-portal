@@ -1,6 +1,7 @@
 "use client";
 
 import FeedbackPeek from "@/components/FeedbackPeek";
+import FormIcon from "@/components/FormIcon";
 import type { Answer } from "@/lib/feedbackQuestions";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -166,6 +167,14 @@ export default function People({
                   {status}
                 </span>
               ))}
+              <span className="flex items-center gap-1.5">
+                <FormIcon />
+                Session feedback (click to read)
+              </span>
+              <span className="flex items-center gap-1.5">
+                <FormIcon anonymous />
+                Session feedback, anonymous
+              </span>
             </p>
           </div>
 
