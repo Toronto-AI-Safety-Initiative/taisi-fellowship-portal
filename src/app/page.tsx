@@ -510,9 +510,9 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           <p className="text-[15px] text-muted">Nothing has been posted yet. Check back soon.</p>
         ) : isFellow ? (
           (() => {
-            const page = (w: Week, rs: Reading[], key: string) => (
+            const page = (w: Week, rs: Reading[], key: string, heading = true) => (
               <>
-                <WeekHeading week={w} />
+                {heading && <WeekHeading week={w} />}
                 {w.nextWeek.trim() && <NextWeekLink />}
                 {scheduleNote(visiting ?? cohort, week) && <Callout>{scheduleNote(visiting ?? cohort, week)}</Callout>}
                 {visiting && (
@@ -531,8 +531,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
               <TrackSwitch
                 key={week}
                 views={[
-                  { label: other.ownLabel, content: page(weekInfo, readings, `${week}`) },
-                  { label: other.label, warning: other.warning, content: page(other.week, other.readings, `${week}:other`) },
+                  { label: other.ownLabel, heading: <WeekHeading week={weekInfo} />, content: page(weekInfo, readings, `${week}`, false) },
+                  {
+                    label: other.label,
+                    warning: other.warning,
+                    heading: <WeekHeading week={other.week} />,
+                    content: page(other.week, other.readings, `${week}:other`, false),
+                  },
                 ]}
               />
             ) : (
