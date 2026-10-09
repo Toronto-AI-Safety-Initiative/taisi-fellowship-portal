@@ -21,7 +21,7 @@ import { describe, getRequests, recent } from "@/lib/requests";
 import { dateOf, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getBackgrounds, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getBackgrounds, getNamedFeedback, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CAPACITY, SETTINGS } from "@/lib/schema";
 import { guidesKey } from "@/lib/auth";
 
@@ -57,7 +57,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
   let body: React.ReactNode;
   if (tab === "people") {
-    const [highlights, sessionRequests, requests, activity, visits, backgrounds, sent] = await Promise.all([
+    const [highlights, sessionRequests, requests, activity, visits, backgrounds, sent, named] = await Promise.all([
       getHighlights(),
       getRequests(),
       getSignupRequests(),
@@ -65,6 +65,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       getVisits(),
       getBackgrounds(),
       getSentEmails(),
+      getNamedFeedback(),
     ]);
     const cohortLabel = (id: string) => roster.cohorts.find((c) => c.id === id)?.label ?? "another cohort";
     const row = (p: (typeof roster.fellows)[number] | (typeof roster.facilitators)[number]) => {
@@ -86,6 +87,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         sent: sent.get(p.id) ?? [],
         highlights: highlights.get(p.id) ?? [],
         feedback: fellow?.feedbackWeeks ?? [],
+        answers: Object.fromEntries((fellow?.feedbackWeeks ?? []).map((w) => [w, named.get(`${p.name.trim().toLowerCase()}|${w}`) ?? null])),
       };
     };
     // In each cohort: facilitators, then fellows, anyone who left last.
@@ -128,7 +130,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       />
     );
   } else if (tab === "sessions") {
-    const [visits, requests, changes] = await Promise.all([getVisits(), getRequests(), getChanges()]);
+    const [visits, requests, changes, named] = await Promise.all([getVisits(), getRequests(), getChanges(), getNamedFeedback()]);
+    const sessionAnswers = (f: (typeof roster.fellows)[number]) =>
+      Object.fromEntries(f.feedbackWeeks.map((w) => [w, named.get(`${f.name.trim().toLowerCase()}|${w}`) ?? null]));
     const today = torontoToday();
     body = (
       <>
@@ -159,7 +163,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         }))}
         fellows={roster.fellows
           .filter((f) => !f.status && roster.cohorts.some((c) => c.id === f.cohortIds[0]))
-          .map((f) => ({ id: f.id, name: f.name, home: f.cohortIds[0], attendance: f.attendance, feedback: f.feedbackWeeks }))}
+          .map((f) => ({ id: f.id, name: f.name, home: f.cohortIds[0], attendance: f.attendance, feedback: f.feedbackWeeks, answers: sessionAnswers(f) }))}
         visits={visits.map((v) => ({ fellowId: v.fellowId, cohortId: v.cohortId, week: v.week, planned: v.planned }))}
       />
       </>

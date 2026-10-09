@@ -1,6 +1,7 @@
 "use client";
 
-import FormIcon from "@/components/FormIcon";
+import FeedbackPeek from "@/components/FeedbackPeek";
+import type { Answer } from "@/lib/feedbackQuestions";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Chips from "@/components/Chips";
@@ -39,6 +40,8 @@ export type PersonRow = {
   highlights: Highlight[];
   // Fellows: weeks they sent session feedback.
   feedback: number[];
+  // Their answers by week, or null where they sent it anonymously.
+  answers?: Record<number, Answer[] | null>;
 };
 // `cohort` is missing for the "Not in a cohort" group.
 export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[]; cohort?: Cohort };
@@ -338,7 +341,7 @@ function PeopleTable({
                 const stars = p.highlights.filter((h) => h.week === w);
                 return (
                   <td key={w} className="relative px-1 py-2 text-center">
-                    {p.feedback?.includes(w) && <FormIcon className="absolute top-0.5 left-0.5 leading-none" />}
+                    {p.feedback?.includes(w) && <FeedbackPeek name={p.name} week={w} answers={p.answers?.[w] ?? null} className="absolute top-0.5 left-0.5 leading-none" />}
                     {stars.length > 0 && (
                       <span
                         className="absolute top-0.5 right-0 text-[12px] leading-none text-amber-deep"

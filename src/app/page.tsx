@@ -35,6 +35,7 @@ import {
   getRoster,
   getSettings,
   getChanges,
+  getNamedFeedback,
   getViewer,
   getVisits,
   forTrack,
@@ -772,6 +773,8 @@ async function FacilitatorWeek({
     if (name === "feedback") return <FacilitatorFeedback rows={await getFacilitatorFeedback(cohort.id)} />;
     // Requests to leave or join this cohort, for any week still to come.
     const mine = requests.filter((r) => (r.fromId === cohort.id || r.toId === cohort.id) && recent(r, torontoToday()));
+    // Fellows who sent this week's feedback with their name: their answers.
+    const named = await getNamedFeedback();
     const requestList = mine.length > 0 && (
       <section className="mb-8">
         <h3 className="mb-2 text-[15px] font-semibold">Requests to miss or switch a session</h3>
@@ -801,6 +804,7 @@ async function FacilitatorWeek({
           name: m.name,
           status: m.attendance[week.number] ?? "",
           feedback: m.feedbackWeeks.includes(week.number),
+          answers: named.get(`${m.name.trim().toLowerCase()}|${week.number}`) ?? null,
           left: m.status,
           away: away.find((a) => a.id === m.id)?.host.label ?? "",
           note: noteFor(m.id),

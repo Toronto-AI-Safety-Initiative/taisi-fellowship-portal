@@ -5,6 +5,7 @@ import { choice, formulaString, ids, list, num, str } from "./airtable";
 import { cohortName } from "./plan";
 import { buildSessions, currentWeekOf, torontoToday, type ScheduleChange, type Session } from "./schedule";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
+import { SESSION_QUESTIONS, type Answer } from "./feedbackQuestions";
 import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
 export type Cohort = {
@@ -741,6 +742,27 @@ export type SessionFeedbackRow = {
   prepTime: string;
   answers: Record<string, string>;
 };
+// The session feedback fellows sent with their name ticked, by name and
+// week ("name|week"), as question and answer pairs (only questions they
+// answered). Anonymous responses can't be tied to anyone, so they're left out.
+export async function getNamedFeedback(): Promise<Map<string, Answer[]>> {
+  const f = F.sessionFeedback;
+  const rows = await list(T.sessionFeedback, { fields: Object.values(f), cache: { tags: ["session-feedback"] } });
+  const out = new Map<string, Answer[]>();
+  for (const r of rows) {
+    const name = str(r.fields[f.name]).trim().toLowerCase();
+    const week = Number(/(\d+)/.exec(choice(r.fields[f.week]))?.[1] ?? NaN);
+    if (!name || !week) continue;
+    const answers = SESSION_QUESTIONS.flatMap(([key, q]) => {
+      const v = r.fields[f[key]];
+      const a = typeof v === "number" ? `${v} out of ${key === "food" ? 5 : 10}` : choice(v) || str(v).trim();
+      return a ? [{ q, a }] : [];
+    });
+    out.set(`${name}|${week}`, answers);
+  }
+  return out;
+}
+
 export async function getFacilitatorFeedback(cohortId: string): Promise<SessionFeedbackRow[]> {
   const f = F.sessionFeedback;
   const texts = { facilitatorBetter: f.facilitatorBetter, facilitatorWell: f.facilitatorWell, workedWell: f.workedWell, notSoWell: f.notSoWell, suggestions: f.suggestions, poorTopic: f.poorTopic, grasped: f.grasped, diveDeeper: f.diveDeeper, comments: f.comments };
