@@ -17,7 +17,7 @@ import ScheduleAdmin from "@/components/admin/ScheduleAdmin";
 import Sessions from "@/components/admin/Sessions";
 import TabMenu from "@/components/admin/TabMenu";
 import RequestList from "@/components/RequestList";
-import { describe, getRequests, recent } from "@/lib/requests";
+import { describe, getRequests, isOpen, recent } from "@/lib/requests";
 import { dateOf, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
@@ -134,23 +134,37 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     const sessionAnswers = (f: (typeof roster.fellows)[number]) =>
       Object.fromEntries(f.feedbackWeeks.map((w) => [w, named.get(`${f.name.trim().toLowerCase()}|${w}`) ?? null]));
     const today = torontoToday();
+    // New requests first; ones already approved, noted or declined fold away
+    // beneath them (or show plainly when nothing is waiting).
+    const shown = requests.filter((r) => recent(r, today));
+    const ctx = { fellows: roster.fellows, cohorts: roster.cohorts, visits, requests };
+    const waiting = shown.filter(isOpen);
+    const settled = shown.filter((r) => !isOpen(r));
+    const settledList = <RequestList admin capacity={CAPACITY} empty="No requests yet." rows={describe(settled, ctx, () => true)} />;
     body = (
       <>
+      <section className="mb-8">
+        <h2 className="mb-2 text-[16px] font-semibold">Requests to miss or switch a session</h2>
+        {waiting.length > 0 ? (
+          <>
+            <RequestList admin capacity={CAPACITY} empty="" rows={describe(waiting, ctx, () => true)} />
+            {settled.length > 0 && (
+              <details className="mt-3">
+                <summary className="cursor-pointer text-[13.5px] font-semibold text-text-secondary hover:text-accent">Approved and noted ({settled.length})</summary>
+                <div className="mt-2">{settledList}</div>
+              </details>
+            )}
+          </>
+        ) : (
+          settledList
+        )}
+      </section>
       <ScheduleAdmin
         today={today}
         changes={changes}
         facilitators={roster.facilitators.map((f) => ({ id: f.id, name: f.name }))}
         cohorts={roster.cohorts.map((c) => ({ id: c.id, label: c.label, facilitators: c.facilitatorNames.join(", "), sessions: c.sessions }))}
       />
-      <section className="mb-8">
-        <h2 className="mb-2 text-[16px] font-semibold">Requests to miss or switch a session</h2>
-        <RequestList
-          admin
-          capacity={CAPACITY}
-          empty="No requests yet."
-          rows={describe(requests.filter((r) => recent(r, today)), { fellows: roster.fellows, cohorts: roster.cohorts, visits, requests }, () => true)}
-        />
-      </section>
       <Sessions
         today={torontoToday()}
         cohorts={roster.cohorts.map((c) => ({

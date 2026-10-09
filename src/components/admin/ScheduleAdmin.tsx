@@ -25,6 +25,8 @@ export default function ScheduleAdmin({ cohorts, facilitators, changes, today }:
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  // The form for a new date range opens from the + beside the heading.
+  const [adding, setAdding] = useState(false);
   const label = (id: string) => cohorts.find((c) => c.id === id)?.label ?? "a cohort";
   const facName = (id: string) => facilitators.find((f) => f.id === id)?.name ?? "";
 
@@ -88,7 +90,19 @@ export default function ScheduleAdmin({ cohorts, facilitators, changes, today }:
       )}
 
       <div>
-        <h3 className="mb-2 text-[14px] font-semibold">Dates with no sessions</h3>
+        <div className="mb-2 flex items-center gap-2">
+          <h3 className="text-[14px] font-semibold">Dates with no sessions</h3>
+          <button
+            type="button"
+            onClick={() => setAdding((a) => !a)}
+            aria-expanded={adding}
+            aria-label={adding ? "Hide the form for a new date range" : "Add a date range with no sessions"}
+            title={adding ? "Hide" : "Add dates"}
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-line text-[16px] leading-none font-semibold text-text-secondary hover:border-accent hover:text-accent"
+          >
+            {adding ? "−" : "+"}
+          </button>
+        </div>
         {blocks.length > 0 && (
           <ul className="card mb-3 px-4">
             {blocks.map((b) => (
@@ -108,7 +122,17 @@ export default function ScheduleAdmin({ cohorts, facilitators, changes, today }:
             ))}
           </ul>
         )}
-        <BlockForm cohorts={cohorts} busy={busy === "block"} onAdd={(b) => call("block", "POST", { kind: "No sessions", ...b })} />
+        {adding && (
+          <BlockForm
+            cohorts={cohorts}
+            busy={busy === "block"}
+            onAdd={async (b) => {
+              const ok = await call("block", "POST", { kind: "No sessions", ...b });
+              if (ok) setAdding(false);
+              return ok;
+            }}
+          />
+        )}
       </div>
 
       <div>
