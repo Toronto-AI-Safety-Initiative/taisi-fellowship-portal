@@ -2,20 +2,38 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { send } from "@/lib/client";
+import { send, type Result } from "@/lib/client";
 
-// The links behind the portal's buttons. Each saves on its own.
-export default function AdminLinks({ settings }: { settings: { name: string; help: string; url: string }[] }) {
+// The links behind the portal's buttons, then each cohort's doc (the
+// top bar's Cohort doc button). Each saves on its own.
+export default function AdminLinks({ settings, cohorts }: { settings: { name: string; help: string; url: string }[]; cohorts: { id: string; label: string; doc: string }[] }) {
   return (
-    <ul className="card px-5">
-      {settings.map((s) => (
-        <LinkRow key={s.name} {...s} />
-      ))}
-    </ul>
+    <>
+      <ul className="card px-5">
+        {settings.map((s) => (
+          <LinkRow key={s.name} {...s} save={(url) => send<{ url: string }>("PUT", "/api/admin/settings", { name: s.name, url })} />
+        ))}
+      </ul>
+      <h2 className="mt-8 mb-2 text-[16px] font-semibold">Cohort docs</h2>
+      <ul className="card px-5">
+        {cohorts.map((c) => (
+          <LinkRow
+            key={c.id}
+            name={c.label}
+            help="The Cohort doc button for this cohort's fellows and facilitator."
+            url={c.doc}
+            save={async (url) => {
+              const result = await send("PATCH", "/api/admin/cohorts", { id: c.id, sessionDoc: url });
+              return result.ok ? { ok: true as const, data: { url: url.trim() } } : result;
+            }}
+          />
+        ))}
+      </ul>
+    </>
   );
 }
 
-function LinkRow({ name, help, url }: { name: string; help: string; url: string }) {
+function LinkRow({ name, help, url, save: saveUrl }: { name: string; help: string; url: string; save: (url: string) => Promise<Result<{ url: string }>> }) {
   const router = useRouter();
   const [value, setValue] = useState(url);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
@@ -25,7 +43,7 @@ function LinkRow({ name, help, url }: { name: string; help: string; url: string 
     e.preventDefault();
     setState("saving");
     setError("");
-    const result = await send<{ url: string }>("PUT", "/api/admin/settings", { name, url: value });
+    const result = await saveUrl(value);
     if (!result.ok) {
       setState("idle");
       return setError(result.error);

@@ -216,7 +216,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     const host = (await headers()).get("host") ?? "fellowship.taisi.ca";
     body = (
       <>
-        <AdminLinks settings={SETTINGS.map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))} />
+        <AdminLinks
+          // Each cohort has its own doc now (below), so the old fellowship-wide
+          // Shared doc is no longer offered here.
+          settings={SETTINGS.filter((s) => s.name !== "Shared doc").map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))}
+          cohorts={roster.cohorts.map((c) => ({ id: c.id, label: c.label, doc: c.sessionDoc }))}
+        />
         <div className="card mt-8 max-w-[760px] space-y-4 p-5">
           <p className="text-[14px] text-text-secondary">
             Public links, no sign-in needed. The curriculum page shows the published weeks and readings of both tracks, as tabs; the confirmation form saves to the
