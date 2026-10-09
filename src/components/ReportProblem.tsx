@@ -58,7 +58,7 @@ export default function ReportProblem() {
 
   const sent = state === "sent";
   return (
-    <div ref={box} className="pointer-events-none fixed right-5 bottom-5 z-50 flex flex-col items-end max-sm:hidden">
+    <div ref={box} className="pointer-events-none fixed print:hidden right-5 bottom-5 z-50 flex flex-col items-end max-sm:hidden">
       <form
         onSubmit={submit}
         aria-hidden={!open}

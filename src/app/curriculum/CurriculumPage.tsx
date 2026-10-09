@@ -10,10 +10,12 @@ import { CURRICULA } from "@/lib/schema";
 // Both curricula, one track at a time: the public /curriculum (published
 // weeks only), and the private /guides/<key>, which adds each week's
 // facilitator guide (in a folder tab beside the readings) and the weeks not
-// published yet, as facilitators see them. Neither track is open until the
-// visitor picks one (or arrives from /technical or /governance); then the
-// weeks run down the side, as in the portal. Everything is in the address
-// (?track=, &week=, &view=guide) so any view can be shared.
+// published yet, as facilitators see them. It opens on the technical track
+// unless another is asked for (/governance links ask for it); the weeks run
+// down the side, as in the portal, and the header stays put while the page
+// scrolls. Everything is in the address (?track=, &week=, &view=guide) so any
+// view can be shared, and the PDF buttons open a printable copy
+// (<base>/print) of the week or the whole track.
 export default async function CurriculumPage({
   base,
   track,
@@ -27,17 +29,20 @@ export default async function CurriculumPage({
   view?: string;
   guides?: boolean;
 }) {
-  const curriculum = CURRICULA.find((c) => c.slug === track);
+  // Opens on the technical track unless another is asked for.
+  const curriculum = CURRICULA.find((c) => c.slug === track) ?? CURRICULA[0];
   const href = (q: Record<string, string>) => `${base}?${new URLSearchParams(q)}`;
 
-  let body: React.ReactNode = <p className="mt-8 text-center text-[15px] text-muted">Pick a curriculum to see its weeks and readings.</p>;
-  if (curriculum) {
+  let body: React.ReactNode = null;
+  let pdfWeek = "";
+  {
     const live = liveContent(await getContent(), guides, curriculum.track);
     const weeks = live.weeks.map((w) => weekForTrack(w, curriculum.track));
     // Weeks with no readings for this track are greyed out and can't be opened.
     const readingsOf = (n: number) => live.readings.filter((r) => r.week === n && forTrack(r, curriculum.track));
     const filled = weeks.filter((x) => readingsOf(x.number).length > 0);
     const w = filled.find((x) => String(x.number) === week) ?? filled[0];
+    pdfWeek = w ? String(w.number) : "";
 
     const showGuide = guides && view === "guide" && !!w?.guide.trim();
     const weekHref = (n: number, v?: string) => href({ track: curriculum.slug, week: String(n), ...(v && { view: v }) });
@@ -54,6 +59,7 @@ export default async function CurriculumPage({
             })}
             selected={w.number}
             current={null}
+            resetScroll
           />
         </aside>
         <article className="min-w-0">
@@ -121,7 +127,7 @@ export default async function CurriculumPage({
 
   return (
     <>
-      <header className="border-b border-line bg-paper/90">
+      <header className="sticky top-0 z-30 border-b border-line bg-paper">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <span className="flex items-center gap-3">
             <TaisiMark detail="compact" className="h-7 w-7 shrink-0" />
@@ -136,7 +142,7 @@ export default async function CurriculumPage({
         </div>
       </header>
       <main className="mx-auto max-w-[1200px] px-4 pt-6 pb-28 sm:px-6">
-        <div className={`flex ${curriculum ? "" : "justify-center pt-6"}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="tablist" aria-label="Curriculum" className="inline-flex rounded-xl border border-line bg-card p-1">
             {CURRICULA.map((c) => {
               const on = c.slug === curriculum?.slug;
@@ -154,9 +160,30 @@ export default async function CurriculumPage({
               );
             })}
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {pdfWeek && (
+              <a href={`${base}/print?${new URLSearchParams({ track: curriculum.slug, week: pdfWeek })}`} target="_blank" className="btn btn-secondary gap-1.5 px-3 py-1.5 text-[13px]">
+                <PdfIcon />
+                Week {pdfWeek} as PDF
+              </a>
+            )}
+            <a href={`${base}/print?${new URLSearchParams({ track: curriculum.slug })}`} target="_blank" className="btn btn-secondary gap-1.5 px-3 py-1.5 text-[13px]">
+              <PdfIcon />
+              Whole curriculum as PDF
+            </a>
+          </div>
         </div>
         {body}
       </main>
     </>
+  );
+}
+
+function PdfIcon() {
+  return (
+    <svg width="13" height="14" viewBox="0 0 13 14" aria-hidden>
+      <path d="M2 1.5h6l3 3V12.5H2z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M6.5 6v4M4.8 8.4l1.7 1.7 1.7-1.7" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

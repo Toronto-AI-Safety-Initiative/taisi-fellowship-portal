@@ -7,7 +7,9 @@ import Link from "next/link";
 export type WeekTab = { number: number; title: string; available: boolean; href: string; opens?: string; locked?: boolean; soon?: boolean; empty?: boolean };
 
 // Weeks down the side on wide screens, across the top on phones.
-export default function WeekMenu({ weeks, selected, current }: { weeks: WeekTab[]; selected: number; current: number | null }) {
+// `resetScroll` scrolls to the top on switching weeks (the portal keeps the
+// place instead).
+export default function WeekMenu({ weeks, selected, current, resetScroll = false }: { weeks: WeekTab[]; selected: number; current: number | null; resetScroll?: boolean }) {
   return (
     <nav aria-label="Weeks" className="lg:sticky lg:top-24">
       <ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
@@ -47,7 +49,7 @@ export default function WeekMenu({ weeks, selected, current }: { weeks: WeekTab[
               {w.available ? (
                 <Link
                   href={w.href}
-                  scroll={false}
+                  scroll={resetScroll}
                   aria-current={isSelected ? "page" : undefined}
                   className={`${base} ${isSelected ? "bg-card text-accent shadow-[0_1px_0_rgba(90,60,30,0.08)] ring-1 ring-line" : "text-text-secondary hover:bg-card/60 hover:text-accent"}`}
                 >
