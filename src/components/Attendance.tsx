@@ -1,5 +1,6 @@
 "use client";
 
+import FormIcon from "./FormIcon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LeftBadge } from "@/components/CohortPeople";
@@ -10,7 +11,7 @@ import type { AttendanceStatus } from "@/lib/schema";
 // "Dropped out", "Declined" or "Deferred to winter": they're listed, greyed,
 // with nothing to mark.
 // `note` is what they told the portal about this week, like "can't make it".
-type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string; left?: string; note?: string };
+type Member = { id: string; name: string; status: AttendanceStatus | ""; away?: string; left?: string; note?: string; feedback?: boolean };
 // `planned` is a visitor the host hasn't marked present yet.
 type Other = { id: string; name: string; home: string; planned?: boolean };
 
@@ -117,6 +118,7 @@ export default function Attendance({
           <li key={m.id} className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[15px] font-semibold">
               {m.name}
+              {m.feedback && <FormIcon className="ml-1.5 inline-block align-[1px]" />}
               {(m.away || status[m.id] === "Attended different cohort") && (
                 <span className="ml-2 text-[13px] font-normal text-muted">at {m.away || "another cohort"} this week</span>
               )}

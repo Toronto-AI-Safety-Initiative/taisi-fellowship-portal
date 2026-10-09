@@ -795,6 +795,7 @@ async function FacilitatorWeek({
           id: m.id,
           name: m.name,
           status: m.attendance[week.number] ?? "",
+          feedback: m.feedbackWeeks.includes(week.number),
           left: m.status,
           away: away.find((a) => a.id === m.id)?.host.label ?? "",
           note: noteFor(m.id),

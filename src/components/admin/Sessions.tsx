@@ -1,5 +1,6 @@
 "use client";
 
+import FormIcon from "@/components/FormIcon";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Chips from "@/components/Chips";
@@ -11,7 +12,7 @@ import { ATTENDANCE, ATTENDANCE_FIELDS, VISITED, type AttendanceStatus } from "@
 // Each week's session as it will happen: date, time, and any substitute.
 export type SessionSlot = { date: string; time: string; sub: string; moved: boolean };
 export type SessionCohort = { id: string; label: string; facilitators: string; sessions: Record<number, SessionSlot> };
-export type SessionFellow = { id: string; name: string; home: string; attendance: Record<number, AttendanceStatus | ""> };
+export type SessionFellow = { id: string; name: string; home: string; attendance: Record<number, AttendanceStatus | "">; feedback?: number[] };
 export type SessionVisit = { fellowId: string; cohortId: string; week: number; planned: boolean };
 
 const WEEKS = Object.keys(ATTENDANCE_FIELDS).map(Number);
@@ -194,10 +195,11 @@ export default function Sessions({ cohorts, fellows, visits, today }: { cohorts:
                         }}
                         onClick={() => setPicked({ fellow: f, week })}
                         title={visit ? `From ${label(f.home)}, this week only` : mine || undefined}
-                        className={`flex w-full items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 text-left text-[14px] lg:py-1 lg:text-[13.5px] ${
+                        className={`relative flex w-full items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 text-left text-[14px] lg:py-1 lg:text-[13.5px] ${
                           visit ? "border-dashed border-accent text-accent" : "border-line bg-card"
                         } ${fixed ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
                       >
+                        {f.feedback?.includes(week) && <FormIcon className="absolute -top-1 -left-1 rounded bg-card leading-none" />}
                         <span className="min-w-0 truncate">{f.name}</span>
                         {visit ? (
                           <span className="shrink-0 text-[11.5px]">{visit.came ? "came" : "visiting"}</span>

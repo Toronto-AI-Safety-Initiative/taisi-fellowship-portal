@@ -85,6 +85,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         moves: visits.filter((v) => v.fellowId === p.id && v.planned).map((v) => ({ week: v.week, cohortId: v.cohortId, label: cohortLabel(v.cohortId) })),
         sent: sent.get(p.id) ?? [],
         highlights: highlights.get(p.id) ?? [],
+        feedback: fellow?.feedbackWeeks ?? [],
       };
     };
     // In each cohort: facilitators, then fellows, anyone who left last.
@@ -158,7 +159,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         }))}
         fellows={roster.fellows
           .filter((f) => !f.status && roster.cohorts.some((c) => c.id === f.cohortIds[0]))
-          .map((f) => ({ id: f.id, name: f.name, home: f.cohortIds[0], attendance: f.attendance }))}
+          .map((f) => ({ id: f.id, name: f.name, home: f.cohortIds[0], attendance: f.attendance, feedback: f.feedbackWeeks }))}
         visits={visits.map((v) => ({ fellowId: v.fellowId, cohortId: v.cohortId, week: v.week, planned: v.planned }))}
       />
       </>
