@@ -43,6 +43,9 @@ export type PersonRow = {
   feedback: number[];
   // Their answers by week, or null where they sent it anonymously.
   answers?: Record<number, Answer[] | null>;
+  // Facilitators: by cohort, then week, each session held so far: "" when
+  // they led it, else the substitute's name.
+  led?: Record<string, Record<number, string>>;
 };
 // `cohort` is missing for the "Not in a cohort" group.
 export type CohortGroup = { id: string; label: string; meeting: string; people: PersonRow[]; cohort?: Cohort };
@@ -168,6 +171,14 @@ export default function People({
                 </span>
               ))}
               <span className="flex items-center gap-1.5">
+                <span className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded text-[10.5px] font-semibold ${LED.held}`}>F</span>
+                Facilitated
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded text-[10.5px] font-semibold ${LED.sub}`}>S</span>
+                Substitute (hover for who)
+              </span>
+              <span className="flex items-center gap-1.5">
                 <FormIcon />
                 Session feedback (click to read)
               </span>
@@ -225,7 +236,7 @@ export default function People({
                     {emails.length > 0 && <CopyButton text={emails.join(", ")} label={emails.length === 1 ? "Copy email" : `Copy ${emails.length} emails`} />}
                   </div>
                 </div>
-                <PeopleTable rows={shown} onStatus={setEditing} onMark={(person, week) => setMarking({ person, week })} onOpen={open} />
+                <PeopleTable rows={shown} cohortId={g.id} onStatus={setEditing} onMark={(person, week) => setMarking({ person, week })} onOpen={open} />
               </section>
             );
           })}
@@ -266,12 +277,15 @@ export default function People({
 // One table of people. `cohortOf` adds a Cohort column, for the single list.
 function PeopleTable({
   rows,
+  cohortId,
   cohortOf,
   onStatus,
   onMark,
   onOpen,
 }: {
   rows: PersonRow[];
+  // The cohort this table is for, when it's one cohort's.
+  cohortId?: string;
   cohortOf?: (id: string) => string;
   onStatus: (p: PersonRow) => void;
   onMark: (p: PersonRow, week: number) => void;
@@ -360,7 +374,9 @@ function PeopleTable({
                         ★
                       </span>
                     )}
-                    {p.role === "fellow" && p.cohortId ? (
+                    {p.role === "facilitator" ? (
+                      <LedMark led={p.led} cohortId={cohortId} week={w} />
+                    ) : p.role === "fellow" && p.cohortId ? (
                       <button type="button" onClick={() => onMark(p, w)} title="Change attendance" className="rounded hover:ring-1 hover:ring-accent">
                     {move && status !== "Attended different cohort" ? (
                       <span
@@ -652,5 +668,23 @@ function RequestCard({ request, candidates }: { request: SignupRequest; candidat
       )}
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
     </div>
+  );
+}
+
+// A facilitator's week: F once a session they led has happened, S (with the
+// substitute's name on hover) when someone else led it, nothing before then.
+const LED = { held: "bg-accent text-white", sub: "border border-dashed border-accent text-accent" };
+function LedMark({ led, cohortId, week }: { led?: Record<string, Record<number, string>>; cohortId?: string; week: number }) {
+  const held = (cohortId ? [led?.[cohortId]] : Object.values(led ?? {})).map((m) => m?.[week]).filter((v): v is string => v !== undefined);
+  if (!held.length) return <span className="text-muted/50">·</span>;
+  const subs = held.filter(Boolean);
+  return subs.length ? (
+    <span title={`Substitute: ${subs.join(", ")}`} className={`inline-flex h-6 w-6 items-center justify-center rounded text-[12px] font-semibold ${LED.sub}`}>
+      S
+    </span>
+  ) : (
+    <span title="Facilitated" className={`inline-flex h-6 w-6 items-center justify-center rounded text-[12px] font-semibold ${LED.held}`}>
+      F
+    </span>
   );
 }

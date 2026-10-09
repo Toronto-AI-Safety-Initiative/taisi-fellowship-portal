@@ -68,6 +68,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       getNamedFeedback(),
     ]);
     const cohortLabel = (id: string) => roster.cohorts.find((c) => c.id === id)?.label ?? "another cohort";
+    const peopleToday = torontoToday();
     const row = (p: (typeof roster.fellows)[number] | (typeof roster.facilitators)[number]) => {
       const fellow = p.role === "fellow" ? (p as (typeof roster.fellows)[number]) : null;
       return {
@@ -88,6 +89,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         highlights: highlights.get(p.id) ?? [],
         feedback: fellow?.feedbackWeeks ?? [],
         answers: Object.fromEntries((fellow?.feedbackWeeks ?? []).map((w) => [w, named.get(`${p.name.trim().toLowerCase()}|${w}`) ?? null])),
+        // Facilitators: each of their cohorts' sessions so far, by week, with
+        // the substitute's name when someone else led it ("" when they did).
+        led: fellow
+          ? undefined
+          : Object.fromEntries(
+              roster.cohorts
+                .filter((c) => p.cohortIds.includes(c.id))
+                .map((c) => [c.id, Object.fromEntries(c.sessions.filter((s) => s.date && s.date <= peopleToday).map((s) => [s.week, s.sub]))]),
+            ),
       };
     };
     // In each cohort: facilitators, then fellows, anyone who left last.
