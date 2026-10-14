@@ -7,10 +7,11 @@ import { useEffect, useState } from "react";
 // shows again.
 export default function Announcement({ text, url }: { text: string; url: string }) {
   const [hidden, setHidden] = useState(true);
-  const key = "portal:announcement-closed";
+  // Each closed announcement is remembered by its text.
+  const key = `portal:announcement-closed:${text.slice(0, 80)}`;
   useEffect(() => {
     try {
-      setHidden(localStorage.getItem(key) === text);
+      setHidden(localStorage.getItem(key) === text || localStorage.getItem("portal:announcement-closed") === text);
     } catch {
       setHidden(false);
     }
@@ -25,7 +26,7 @@ export default function Announcement({ text, url }: { text: string; url: string 
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-5 z-40 flex w-[min(420px,calc(100vw-40px))] items-start gap-3 rounded-2xl border-2 border-amber bg-accent px-4 py-3 text-white shadow-[0_14px_36px_rgba(40,10,70,0.35)] max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto print:hidden"
+      className="flex items-start gap-3 rounded-2xl border-2 border-amber bg-accent px-4 py-3 text-white shadow-[0_14px_36px_rgba(40,10,70,0.35)]"
     >
       <span aria-hidden className="mt-0.5 text-[18px] leading-none">📣</span>
       <div className="min-w-0 flex-1 text-[14px] leading-snug">

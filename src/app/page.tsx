@@ -34,7 +34,7 @@ import {
   getReportWeeks,
   getRoster,
   getSettings,
-  getAnnouncement,
+  getAnnouncementsFor,
   getChanges,
   getNamedFeedback,
   getViewer,
@@ -81,7 +81,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const isAdmin = viewer.account.role === "admin";
   if (isAdmin && !params.cohort) redirect("/admin");
   const isFellow = viewer.account.role === "fellow";
-  const [content, roster, settings, inbox, visits, confirmation, announcement] = await Promise.all([
+  const [content, roster, settings, inbox, visits, confirmation, announcements] = await Promise.all([
     getContent(),
     getRoster(),
     getSettings(),
@@ -89,7 +89,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     getVisits(),
     // Previews stand in for a fellow, so there's nothing of theirs to find.
     isFellow && !viewer.preview ? confirmationFor(viewer.person as Fellow, viewer.account.email) : null,
-    getAnnouncement(),
+    getAnnouncementsFor(viewer.person.id),
   ]);
 
   const cohort = isFellow
@@ -571,7 +571,13 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           />
         )}
       </PortalLayout>
-      {announcement.live && <Announcement text={announcement.text} url={announcement.url} />}
+      {announcements.length > 0 && (
+        <div className="fixed bottom-5 left-5 z-40 flex w-[min(420px,calc(100vw-40px))] flex-col gap-3 max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto print:hidden">
+          {announcements.map((a) => (
+            <Announcement key={a.text} text={a.text} url={a.url} />
+          ))}
+        </div>
+      )}
     </>
   );
 }

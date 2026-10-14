@@ -396,22 +396,38 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
 // "2026-10-16T15:15". Empty text, or a time that's passed, means no banner;
 // `live` says which, while the admin form still gets the saved text.
 export const ANNOUNCEMENT_SETTING = "Announcement";
-export const getAnnouncement = cache(async (): Promise<{ text: string; url: string; until: string; live: boolean }> => {
-  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
-  const row = rows.find((r) => str(r.fields[F.settings.name]).trim() === ANNOUNCEMENT_SETTING);
-  const data = str(row?.fields[F.settings.data]).trim();
+type Announcement = { text: string; url: string; until: string; live: boolean; for: string[] };
+function parseAnnouncement(fields: Record<string, unknown> | undefined): Announcement {
+  const data = str(fields?.[F.settings.data]).trim();
   let text = data;
   let until = "";
+  let only: string[] = [];
   if (data.startsWith("{")) {
     try {
       const parsed = JSON.parse(data);
       text = str(parsed.text).trim();
       until = str(parsed.until).trim();
+      if (Array.isArray(parsed.for)) only = parsed.for.map(String);
     } catch {}
   }
   // Toronto's wall-clock time now, in the same shape as `until`.
   const now = new Date().toLocaleString("sv-SE", { timeZone: "America/Toronto" }).replace(" ", "T").slice(0, 16);
-  return { text, url: str(row?.fields[F.settings.url]).trim(), until, live: !!text && (!until || now < until) };
+  return { text, url: str(fields?.[F.settings.url]).trim(), until, live: !!text && (!until || now < until), for: only };
+}
+export const getAnnouncement = cache(async (): Promise<Announcement> => {
+  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
+  return parseAnnouncement(rows.find((r) => str(r.fields[F.settings.name]).trim() === ANNOUNCEMENT_SETTING)?.fields);
+});
+
+// Every banner showing now for this person: the main one, plus any
+// "Announcement: …" rows whose Data has "for": [Fellow or Facilitator record
+// IDs] naming them (a note for one person, like a facilitator reminder).
+export const getAnnouncementsFor = cache(async (personId: string): Promise<Announcement[]> => {
+  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
+  return rows
+    .filter((r) => str(r.fields[F.settings.name]).trim().startsWith(ANNOUNCEMENT_SETTING))
+    .map((r) => parseAnnouncement(r.fields))
+    .filter((a) => a.live && (!a.for.length || a.for.includes(personId)));
 });
 
 export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {
