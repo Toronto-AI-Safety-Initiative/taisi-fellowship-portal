@@ -13,7 +13,7 @@ export default function AdminLinks({
 }: {
   settings: { name: string; help: string; url: string }[];
   cohorts: { id: string; label: string; doc: string }[];
-  announcement: { text: string; url: string };
+  announcement: { text: string; url: string; until: string };
 }) {
   return (
     <>
@@ -94,14 +94,14 @@ function LinkRow({ name, help, url, save: saveUrl }: { name: string; help: strin
 
 // The amber banner at the bottom left of every portal page. Empty text takes
 // it down.
-function AnnouncementForm({ text, url }: { text: string; url: string }) {
+function AnnouncementForm({ text, url, until }: { text: string; url: string; until: string }) {
   const router = useRouter();
-  const [value, setValue] = useState({ text, url });
+  const [value, setValue] = useState({ text, url, until });
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
-  const changed = value.text !== text || value.url !== url;
+  const changed = value.text !== text || value.url !== url || value.until !== until;
 
-  async function save(next: { text: string; url: string }) {
+  async function save(next: { text: string; url: string; until: string }) {
     setState("saving");
     setError("");
     const result = await send("PUT", "/api/admin/announcement", next);
@@ -124,7 +124,9 @@ function AnnouncementForm({ text, url }: { text: string; url: string }) {
     >
       <div>
         <p className="text-[15px] font-semibold">Announcement banner</p>
-        <p className="text-[13px] text-muted">Shown in amber at the bottom left of every fellow&apos;s and facilitator&apos;s page until they close it. Empty takes it down.</p>
+        <p className="text-[13px] text-muted">
+          Shown in amber at the bottom left of every fellow&apos;s and facilitator&apos;s page until they close it, or until the time below. The first line is in bold. Empty takes it down.
+        </p>
       </div>
       <label className="block max-w-[720px]">
         <span className="text-[13px] font-semibold">Text</span>
@@ -134,12 +136,17 @@ function AnnouncementForm({ text, url }: { text: string; url: string }) {
         <span className="text-[13px] font-semibold">Luma link</span>
         <input type="url" className="field mt-1" placeholder="https://luma.com/…" value={value.url} onChange={(e) => (setValue({ ...value, url: e.target.value }), setState("idle"))} />
       </label>
+      <label className="block max-w-[320px]">
+        <span className="text-[13px] font-semibold">Show until</span>
+        <span className="ml-1.5 text-[12.5px] text-muted">optional, Toronto time</span>
+        <input type="datetime-local" className="field mt-1" value={value.until} onChange={(e) => (setValue({ ...value, until: e.target.value }), setState("idle"))} />
+      </label>
       <div className="flex items-center gap-3">
         <button type="submit" className="btn btn-primary px-3 py-1.5 text-[13px]" disabled={state === "saving" || !changed}>
           {state === "saving" ? "Saving…" : "Save"}
         </button>
         {(text || url) && (
-          <button type="button" className="text-[13px] font-semibold text-muted hover:text-danger" onClick={() => save({ text: "", url: "" })}>
+          <button type="button" className="text-[13px] font-semibold text-muted hover:text-danger" onClick={() => save({ text: "", url: "", until: "" })}>
             Take down
           </button>
         )}

@@ -571,7 +571,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           />
         )}
       </PortalLayout>
-      <Announcement text={announcement.text} url={announcement.url} />
+      {announcement.live && <Announcement text={announcement.text} url={announcement.url} />}
     </>
   );
 }

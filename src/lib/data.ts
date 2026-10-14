@@ -390,13 +390,28 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
 }
 
 // The announcement banner shown across the portal: its text and link, from
-// the "Announcement" row in Portal Settings (text in Data, link in URL).
-// Empty text means no banner.
+// the "Announcement" row in Portal Settings (link in URL; Data holds
+// {"text", "until"} as JSON, or plain text from before there was an end).
+// `until` is when it comes down, a Toronto date and time like
+// "2026-10-16T15:15". Empty text, or a time that's passed, means no banner;
+// `live` says which, while the admin form still gets the saved text.
 export const ANNOUNCEMENT_SETTING = "Announcement";
-export const getAnnouncement = cache(async (): Promise<{ text: string; url: string }> => {
+export const getAnnouncement = cache(async (): Promise<{ text: string; url: string; until: string; live: boolean }> => {
   const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
   const row = rows.find((r) => str(r.fields[F.settings.name]).trim() === ANNOUNCEMENT_SETTING);
-  return { text: str(row?.fields[F.settings.data]).trim(), url: str(row?.fields[F.settings.url]).trim() };
+  const data = str(row?.fields[F.settings.data]).trim();
+  let text = data;
+  let until = "";
+  if (data.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(data);
+      text = str(parsed.text).trim();
+      until = str(parsed.until).trim();
+    } catch {}
+  }
+  // Toronto's wall-clock time now, in the same shape as `until`.
+  const now = new Date().toLocaleString("sv-SE", { timeZone: "America/Toronto" }).replace(" ", "T").slice(0, 16);
+  return { text, url: str(row?.fields[F.settings.url]).trim(), until, live: !!text && (!until || now < until) };
 });
 
 export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {
