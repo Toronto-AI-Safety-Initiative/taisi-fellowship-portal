@@ -147,6 +147,9 @@ export const F = {
     firstRead: "fldq1F8fCNP7kYAGT",
     lastRead: "fldjj2Abx5jNwOVZL",
     lastUnread: "fldFi1zr2VqEpEXLu",
+    // The quick question after marking it read: how long it took next to its
+    // listed time ("Less", "About" or "More").
+    estimate: "fldcKbEO5Ppk81Kls",
     // From the ⋯ menu: a flagged problem, and feedback on the reading.
     problem: "fldQ8n8dhWFfaEjUI",
     feedback: "fldOkFIO05HhzO2gz",

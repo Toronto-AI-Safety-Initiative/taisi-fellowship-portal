@@ -18,6 +18,9 @@ async function findReading(viewer: Viewer, readingId: unknown): Promise<Reading 
 
 const keyOf = (viewer: Viewer, reading: Reading) => `${viewer.person.id}:${reading.id}`;
 
+// The answers to the quick "How long did this reading take?" question.
+const ESTIMATES = ["Less", "About", "More"];
+
 function save(viewer: Viewer, reading: Reading, fields: Fields) {
   const person = viewer.person;
   return upsert(T.readingLogs, F.readingLogs.key, [
@@ -80,6 +83,10 @@ export const PATCH = withViewer(async (viewer, body) => {
       [F.readingLogs.agree]: agree,
       [F.readingLogs.understanding]: understanding,
     });
+  }
+  if ("estimate" in body) {
+    if (!ESTIMATES.includes(body.estimate as string)) return fail(400, "Pick less, about or more.");
+    fields[F.readingLogs.estimate] = body.estimate as string;
   }
   if (!Object.keys(fields).length) return fail(400, "Nothing to save.");
   await save(viewer, reading, fields);

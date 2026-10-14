@@ -197,13 +197,15 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
   const { state, error } = useAutosave(draft, (d) => send("PUT", "/api/logs", { reading: reading.id, ...d }), 400);
   // A problem they've reported shows as a small warning on the card's corner.
   const [problem, setProblem] = useState(log?.problem ?? false);
+  // The quick question after marking it read, while it's running.
+  const [asking, setAsking] = useState(false);
   // Lets the "Get started" checklist keep its reading count current.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("reading-done", { detail: { id: reading.id, done: draft.done } }));
   }, [reading.id, draft.done]);
 
   return (
-    <li className={`card relative flex items-start gap-3 px-4 py-3 transition-colors ${draft.done ? "bg-card/60" : ""}`}>
+    <li className={`card relative flex flex-wrap items-start gap-3 px-4 py-3 transition-colors ${draft.done ? "bg-card/60" : ""}`}>
       {problem && (
         <svg width="16" height="15" viewBox="0 0 16 15" className="absolute -top-1.5 -right-1.5" role="img" aria-label="You reported a problem with this reading">
           <title>You reported a problem with this reading</title>
@@ -247,7 +249,11 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
           <button
             type="button"
             aria-pressed={draft.done}
-            onClick={() => setDraft((d) => ({ ...d, done: !d.done }))}
+            onClick={() => {
+              if (!draft.done && timeQuestionOn() && reading.time && !log?.estimate) setAsking(true);
+              if (draft.done) setAsking(false);
+              setDraft((d) => ({ ...d, done: !d.done }));
+            }}
             title={draft.done ? "Click to mark unread" : "Mark as read"}
             className={`flex h-8 items-center gap-1.5 border px-2.5 text-[12.5px] font-semibold transition-colors ${
               draft.done ? "border-accent bg-accent text-white" : "border-line text-muted hover:border-accent hover:text-accent"
@@ -270,6 +276,7 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
           />
         </div>
       )}
+      {asking && <TimeQuestion reading={reading} onDone={() => setAsking(false)} />}
     </li>
   );
 }
@@ -550,4 +557,65 @@ export function SaveNote({ state, error }: { state: SaveState; error: string }) 
       </span>
     );
   return null;
+}
+
+// For now (until week 3 is over), marking a reading read asks how long it
+// took next to its listed time, to check the estimates. "Don't show again"
+// is remembered on the device.
+const TIME_QUESTION_UNTIL = "2026-11-01";
+const TIME_QUESTION_OFF = "portal:time-question-off";
+function timeQuestionOn() {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  if (today > TIME_QUESTION_UNTIL) return false;
+  try {
+    return localStorage.getItem(TIME_QUESTION_OFF) !== "1";
+  } catch {
+    return true;
+  }
+}
+
+function TimeQuestion({ reading, onDone }: { reading: Reading; onDone: () => void }) {
+  const [off, setOff] = useState(false);
+  const answer = (estimate: string) => {
+    onDone();
+    send("PATCH", "/api/logs", { reading: reading.id, estimate });
+  };
+  const choices = [
+    ["Less", `Less than ${reading.time}`],
+    ["About", `About ${reading.time}`],
+    ["More", `More than ${reading.time}`],
+  ] as const;
+  return (
+    <div className="basis-full rounded-xl border border-line bg-paper px-4 py-3">
+      <p className="text-[12px] font-semibold tracking-[0.1em] text-muted uppercase">Quick question for this week</p>
+      <p className="mt-0.5 text-[14.5px] font-semibold">How long did this reading take?</p>
+      <div className="mt-2.5 grid grid-cols-3 gap-2">
+        {choices.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => answer(value)}
+            className={`rounded-lg border px-2 py-2 text-[13px] font-semibold hover:border-accent hover:text-accent ${value === "About" ? "border-accent/50 text-text" : "border-line text-text-secondary"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <label className="mt-2.5 flex items-center gap-2 text-[12.5px] text-muted">
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5 accent-accent"
+          checked={off}
+          onChange={(e) => {
+            setOff(e.target.checked);
+            try {
+              if (e.target.checked) localStorage.setItem(TIME_QUESTION_OFF, "1");
+              else localStorage.removeItem(TIME_QUESTION_OFF);
+            } catch {}
+          }}
+        />
+        Don&apos;t show again
+      </label>
+    </div>
+  );
 }

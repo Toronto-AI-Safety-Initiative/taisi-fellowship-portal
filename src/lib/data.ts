@@ -126,6 +126,8 @@ export type ReadingLog = {
   feedback: string;
   agree: number | null;
   understanding: number | null;
+  // Their answer to "How long did this reading take?", if they gave one.
+  estimate: string;
 };
 // A fellow at another cohort's session for one week. Planned means an admin
 // moved them there ahead of time and the host hasn't marked them as come yet.
@@ -522,7 +524,7 @@ export async function getPeopleActivity() {
 // facilitator.
 export async function getReadingLogs(personId: string): Promise<ReadingLog[]> {
   const rows = await list(T.readingLogs, {
-    fields: [F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done, F.readingLogs.problem, F.readingLogs.feedback, F.readingLogs.agree, F.readingLogs.understanding],
+    fields: [F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done, F.readingLogs.problem, F.readingLogs.feedback, F.readingLogs.agree, F.readingLogs.understanding, F.readingLogs.estimate],
     filter: `LEFT({Key}, 18) = ${formulaString(`${personId}:`)}`,
     cache: "none",
   });
@@ -532,6 +534,7 @@ export async function getReadingLogs(personId: string): Promise<ReadingLog[]> {
     minutes: num(r.fields[F.readingLogs.minutes]),
     done: r.fields[F.readingLogs.done] === true,
     problem: r.fields[F.readingLogs.problem] === true,
+    estimate: choice(r.fields[F.readingLogs.estimate]),
     feedback: str(r.fields[F.readingLogs.feedback]),
     agree: num(r.fields[F.readingLogs.agree]),
     understanding: num(r.fields[F.readingLogs.understanding]),
@@ -654,7 +657,7 @@ export async function getFeedback() {
     list(T.facilitatorReport, { fields: Object.values(F.facilitatorReport), cache: "none" }),
     list(T.anonymousFeedback, { fields: [F.anonymousFeedback.notes], cache: "none" }),
     list(T.readingLogs, {
-      fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done, F.readingLogs.problem, F.readingLogs.feedback, F.readingLogs.agree, F.readingLogs.understanding],
+      fields: [F.readingLogs.fellow, F.readingLogs.reading, F.readingLogs.rating, F.readingLogs.minutes, F.readingLogs.done, F.readingLogs.problem, F.readingLogs.feedback, F.readingLogs.agree, F.readingLogs.understanding, F.readingLogs.estimate],
       cache: "none",
     }),
   ]);
@@ -713,6 +716,7 @@ export async function getFeedback() {
       rating: num(r.fields[F.readingLogs.rating]),
       minutes: num(r.fields[F.readingLogs.minutes]),
       done: r.fields[F.readingLogs.done] === true,
+      estimate: choice(r.fields[F.readingLogs.estimate]),
       problem: r.fields[F.readingLogs.problem] === true,
       feedback: str(r.fields[F.readingLogs.feedback]),
       agree: num(r.fields[F.readingLogs.agree]),

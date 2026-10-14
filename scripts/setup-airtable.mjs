@@ -93,6 +93,7 @@ const TABLES = [
       link("Reading", "Readings"),
       link("Facilitator", "Facilitators"),
       { name: "Rating", type: "rating", options: { icon: "star", max: 5, color: "yellowBright" } },
+      { name: "Time vs estimate", type: "singleSelect", options: { choices: [{ name: "Less" }, { name: "About" }, { name: "More" }] }, description: "How long the reading took next to its listed time, from the quick question after marking it read. Written by the portal." },
       num("Minutes", "How long the reading took them."),
       check("Done", "They marked the reading as completed."),
     ],
