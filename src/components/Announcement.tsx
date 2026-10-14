@@ -29,7 +29,9 @@ export default function Announcement({ text, url }: { text: string; url: string 
     >
       <span aria-hidden className="mt-0.5 text-[18px] leading-none">📣</span>
       <div className="min-w-0 flex-1 text-[14px] leading-snug">
-        <p className="font-semibold whitespace-pre-wrap">{text}</p>
+        {/* The first line is the headline; any further lines are the details. */}
+        <p className="font-semibold">{text.split("\n")[0]}</p>
+        {text.includes("\n") && <p className="mt-1 whitespace-pre-wrap">{text.slice(text.indexOf("\n") + 1)}</p>}
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block rounded-lg bg-plum-deep px-3 py-1.5 text-[13px] font-semibold text-amber hover:opacity-90">
             Register on Luma →
