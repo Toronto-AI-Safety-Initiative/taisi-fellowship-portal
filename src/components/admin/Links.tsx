@@ -125,7 +125,7 @@ function AnnouncementForm({ text, url, until }: { text: string; url: string; unt
       <div>
         <p className="text-[15px] font-semibold">Announcement banner</p>
         <p className="text-[13px] text-muted">
-          Shown in amber at the bottom left of every fellow&apos;s and facilitator&apos;s page until they close it, or until the time below. The first line is in bold. Empty takes it down.
+          Shown at the bottom left of every fellow&apos;s and facilitator&apos;s page until they close it, or until the time below. The first line is the headline; put **stars** around words to bold them. Empty takes it down.
         </p>
       </div>
       <label className="block max-w-[720px]">
