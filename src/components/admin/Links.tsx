@@ -6,9 +6,18 @@ import { send, type Result } from "@/lib/client";
 
 // The links behind the portal's buttons, then each cohort's doc (the
 // top bar's Cohort doc button). Each saves on its own.
-export default function AdminLinks({ settings, cohorts }: { settings: { name: string; help: string; url: string }[]; cohorts: { id: string; label: string; doc: string }[] }) {
+export default function AdminLinks({
+  settings,
+  cohorts,
+  announcement,
+}: {
+  settings: { name: string; help: string; url: string }[];
+  cohorts: { id: string; label: string; doc: string }[];
+  announcement: { text: string; url: string };
+}) {
   return (
     <>
+      <AnnouncementForm {...announcement} />
       <ul className="card px-5">
         {settings.map((s) => (
           <LinkRow key={s.name} {...s} save={(url) => send<{ url: string }>("PUT", "/api/admin/settings", { name: s.name, url })} />
@@ -80,5 +89,63 @@ function LinkRow({ name, help, url, save: saveUrl }: { name: string; help: strin
         {error && <p className="mt-1.5 text-[13px] text-danger">{error}</p>}
       </form>
     </li>
+  );
+}
+
+// The amber banner at the bottom left of every portal page. Empty text takes
+// it down.
+function AnnouncementForm({ text, url }: { text: string; url: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState({ text, url });
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState("");
+  const changed = value.text !== text || value.url !== url;
+
+  async function save(next: { text: string; url: string }) {
+    setState("saving");
+    setError("");
+    const result = await send("PUT", "/api/admin/announcement", next);
+    if (!result.ok) {
+      setState("idle");
+      return setError(result.error);
+    }
+    setValue(next);
+    setState("saved");
+    router.refresh();
+  }
+
+  return (
+    <form
+      className="card mb-8 space-y-3 px-5 py-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(value);
+      }}
+    >
+      <div>
+        <p className="text-[15px] font-semibold">Announcement banner</p>
+        <p className="text-[13px] text-muted">Shown in amber at the bottom left of every fellow&apos;s and facilitator&apos;s page until they close it. Empty takes it down.</p>
+      </div>
+      <label className="block max-w-[720px]">
+        <span className="text-[13px] font-semibold">Text</span>
+        <textarea className="field mt-1" rows={2} value={value.text} onChange={(e) => (setValue({ ...value, text: e.target.value }), setState("idle"))} />
+      </label>
+      <label className="block max-w-[720px]">
+        <span className="text-[13px] font-semibold">Luma link</span>
+        <input type="url" className="field mt-1" placeholder="https://luma.com/…" value={value.url} onChange={(e) => (setValue({ ...value, url: e.target.value }), setState("idle"))} />
+      </label>
+      <div className="flex items-center gap-3">
+        <button type="submit" className="btn btn-primary px-3 py-1.5 text-[13px]" disabled={state === "saving" || !changed}>
+          {state === "saving" ? "Saving…" : "Save"}
+        </button>
+        {(text || url) && (
+          <button type="button" className="text-[13px] font-semibold text-muted hover:text-danger" onClick={() => save({ text: "", url: "" })}>
+            Take down
+          </button>
+        )}
+        {state === "saved" && <span className="text-[13px] text-muted">Saved. Pages update within a minute.</span>}
+      </div>
+      {error && <p className="text-[13px] text-danger">{error}</p>}
+    </form>
   );
 }

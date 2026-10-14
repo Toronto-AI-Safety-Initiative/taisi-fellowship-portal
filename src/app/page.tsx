@@ -34,6 +34,7 @@ import {
   getReportWeeks,
   getRoster,
   getSettings,
+  getAnnouncement,
   getChanges,
   getNamedFeedback,
   getViewer,
@@ -50,6 +51,7 @@ import {
 } from "@/lib/data";
 import { confirmationFor } from "@/lib/confirmations";
 import TrackSwitch from "@/components/TrackSwitch";
+import Announcement from "@/components/Announcement";
 import PreviewPicker from "@/components/PreviewPicker";
 import RequestList from "@/components/RequestList";
 import { describe, getRequests, headcounts, isOpen, recent, sentAt, sessionLine, type SessionRequest } from "@/lib/requests";
@@ -79,7 +81,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const isAdmin = viewer.account.role === "admin";
   if (isAdmin && !params.cohort) redirect("/admin");
   const isFellow = viewer.account.role === "fellow";
-  const [content, roster, settings, inbox, visits, confirmation] = await Promise.all([
+  const [content, roster, settings, inbox, visits, confirmation, announcement] = await Promise.all([
     getContent(),
     getRoster(),
     getSettings(),
@@ -87,6 +89,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
     getVisits(),
     // Previews stand in for a fellow, so there's nothing of theirs to find.
     isFellow && !viewer.preview ? confirmationFor(viewer.person as Fellow, viewer.account.email) : null,
+    getAnnouncement(),
   ]);
 
   const cohort = isFellow
@@ -568,6 +571,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
           />
         )}
       </PortalLayout>
+      <Announcement text={announcement.text} url={announcement.url} />
     </>
   );
 }

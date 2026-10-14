@@ -387,6 +387,16 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
   return { weeks, readings };
 }
 
+// The announcement banner shown across the portal: its text and link, from
+// the "Announcement" row in Portal Settings (text in Data, link in URL).
+// Empty text means no banner.
+export const ANNOUNCEMENT_SETTING = "Announcement";
+export const getAnnouncement = cache(async (): Promise<{ text: string; url: string }> => {
+  const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
+  const row = rows.find((r) => str(r.fields[F.settings.name]).trim() === ANNOUNCEMENT_SETTING);
+  return { text: str(row?.fields[F.settings.data]).trim(), url: str(row?.fields[F.settings.url]).trim() };
+});
+
 export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {
   const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url], cache: { tags: ["settings"] } });
   const found = new Map(rows.map((r) => [str(r.fields[F.settings.name]).trim(), str(r.fields[F.settings.url]).trim()]));

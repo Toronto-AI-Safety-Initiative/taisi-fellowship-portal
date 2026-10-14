@@ -21,7 +21,7 @@ import { describe, getRequests, isOpen, recent } from "@/lib/requests";
 import { dateOf, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getBackgrounds, getNamedFeedback, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getAnnouncement, getBackgrounds, getNamedFeedback, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CAPACITY, SETTINGS } from "@/lib/schema";
 import { guidesKey } from "@/lib/auth";
 
@@ -249,6 +249,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           // Shared doc is no longer offered here.
           settings={SETTINGS.filter((s) => s.name !== "Shared doc").map((s) => ({ name: s.name, help: s.help, url: settings[s.name] }))}
           cohorts={roster.cohorts.map((c) => ({ id: c.id, label: c.label, doc: c.sessionDoc }))}
+          announcement={await getAnnouncement()}
         />
         <div className="card mt-8 max-w-[760px] space-y-4 p-5">
           <p className="text-[14px] text-text-secondary">
