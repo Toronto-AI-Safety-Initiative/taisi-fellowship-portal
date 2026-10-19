@@ -132,6 +132,19 @@ export type ReadingLog = {
 // A fellow at another cohort's session for one week. Planned means an admin
 // moved them there ahead of time and the host hasn't marked them as come yet.
 export type Visit = { id: string; fellowId: string; cohortId: string; week: number; planned: boolean };
+
+const ABSENT: (AttendanceStatus | "")[] = ["Absent with warning", "Absent without warning"];
+
+// The fellows expected at a cohort's session in a week: its own fellows who
+// aren't at another cohort that week or already marked absent, plus fellows
+// visiting from other cohorts.
+export function fellowsAtSession(cohortId: string, week: number, fellows: Fellow[], visits: Visit[]) {
+  const active = fellows.filter((f) => !f.status);
+  const away = (f: Fellow) => visits.some((v) => v.fellowId === f.id && v.week === week && v.cohortId !== cohortId);
+  const staying = active.filter((f) => f.cohortIds[0] === cohortId && !away(f) && !ABSENT.includes(f.attendance[week] ?? ""));
+  const visitors = active.filter((f) => f.cohortIds[0] !== cohortId && visits.some((v) => v.fellowId === f.id && v.week === week && v.cohortId === cohortId));
+  return { staying, visitors };
+}
 export type Reminder = { id: string; title: string; message: string; link: string; audience: string; cohortId: string; created: string };
 
 const emailsOf = (...values: unknown[]) =>
@@ -396,23 +409,48 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
 // "2026-10-16T15:15". Empty text, or a time that's passed, means no banner;
 // `live` says which, while the admin form still gets the saved text.
 export const ANNOUNCEMENT_SETTING = "Announcement";
-type Announcement = { text: string; url: string; until: string; live: boolean; for: string[] };
+type Announcement = {
+  text: string;
+  url: string;
+  until: string;
+  live: boolean;
+  for: string[];
+  session: { cohort: string; week: number } | null;
+};
 function parseAnnouncement(fields: Record<string, unknown> | undefined): Announcement {
   const data = str(fields?.[F.settings.data]).trim();
   let text = data;
   let until = "";
   let only: string[] = [];
+  let session: Announcement["session"] = null;
   if (data.startsWith("{")) {
     try {
       const parsed = JSON.parse(data);
       text = str(parsed.text).trim();
       until = str(parsed.until).trim();
       if (Array.isArray(parsed.for)) only = parsed.for.map(String);
+      if (parsed.session && typeof parsed.session === "object") {
+        const cohort = str(parsed.session.cohort).trim();
+        const week = Number(parsed.session.week);
+        if (cohort && Number.isInteger(week)) session = { cohort, week };
+      }
     } catch {}
   }
   // Toronto's wall-clock time now, in the same shape as `until`.
   const now = new Date().toLocaleString("sv-SE", { timeZone: "America/Toronto" }).replace(" ", "T").slice(0, 16);
-  return { text, url: str(fields?.[F.settings.url]).trim(), until, live: !!text && (!until || now < until), for: only };
+  return { text, url: str(fields?.[F.settings.url]).trim(), until, live: !!text && (!until || now < until), for: only, session };
+}
+
+// Who a session banner is for: the fellows expected at that cohort's session
+// that week (fellowsAtSession, so switches and moves count) and whoever leads
+// it (the substitute, if there is one, else the cohort's facilitators).
+async function sessionAudience({ cohort: cohortId, week }: { cohort: string; week: number }) {
+  const [{ fellows, cohorts }, visits] = await Promise.all([getRoster(), getVisits()]);
+  const cohort = cohorts.find((c) => c.id === cohortId);
+  if (!cohort) return [];
+  const { staying, visitors } = fellowsAtSession(cohortId, week, fellows, visits);
+  const subId = cohort.sessions.find((s) => s.week === week)?.subId;
+  return [...staying, ...visitors].map((f) => f.id).concat(subId ? [subId] : cohort.facilitatorIds);
 }
 export const getAnnouncement = cache(async (): Promise<Announcement> => {
   const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
@@ -420,14 +458,25 @@ export const getAnnouncement = cache(async (): Promise<Announcement> => {
 });
 
 // Every banner showing now for this person: the main one, plus any
-// "Announcement: …" rows whose Data has "for": [Fellow or Facilitator record
-// IDs] naming them (a note for one person, like a facilitator reminder).
+// "Announcement: …" rows whose Data names them, either by "for": [Fellow or
+// Facilitator record IDs] (a note for one person, like a facilitator
+// reminder) or by "session": {"cohort": <Cohort record ID>, "week": N} (for
+// everyone at that session, worked out when the page loads). A row with both
+// shows to either.
 export const getAnnouncementsFor = cache(async (personId: string): Promise<Announcement[]> => {
   const rows = await list(T.settings, { fields: [F.settings.name, F.settings.url, F.settings.data], cache: { tags: ["settings"] } });
-  return rows
+  const live = rows
     .filter((r) => str(r.fields[F.settings.name]).trim().startsWith(ANNOUNCEMENT_SETTING))
     .map((r) => parseAnnouncement(r.fields))
-    .filter((a) => a.live && (!a.for.length || a.for.includes(personId)));
+    .filter((a) => a.live);
+  const shown = await Promise.all(
+    live.map(async (a) => {
+      if (!a.for.length && !a.session) return true;
+      if (a.for.includes(personId)) return true;
+      return !!a.session && (await sessionAudience(a.session)).includes(personId);
+    }),
+  );
+  return live.filter((_, i) => shown[i]);
 });
 
 export const getSettings = cache(async (): Promise<Record<SettingName, string>> => {

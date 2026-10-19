@@ -1,6 +1,6 @@
 import "server-only";
 import { choice, create, expire, ids, list, num, remove, str, update, upsert } from "./airtable";
-import type { Cohort, Fellow, Visit } from "./data";
+import { fellowsAtSession, type Cohort, type Fellow, type Visit } from "./data";
 import { sendEmail } from "./email";
 import { sessionOf } from "./schedule";
 import { ATTENDANCE_FIELDS, F, T, type AttendanceStatus, type RequestKind, type RequestStatus } from "./schema";
@@ -44,7 +44,6 @@ export async function getRequests(): Promise<SessionRequest[]> {
   }));
 }
 
-const ABSENT: (AttendanceStatus | "")[] = ["Absent with warning", "Absent without warning"];
 const WARNED = "Absent with warning" satisfies AttendanceStatus;
 export const isOpen = (r: SessionRequest) => r.status === "Pending" || r.status === "Waiting";
 
@@ -53,13 +52,9 @@ export const isOpen = (r: SessionRequest) => r.status === "Pending" || r.status 
 // counted apart, as people asking to join or leave.
 export type Headcount = { expected: number; joining: number; leaving: number };
 export function headcounts(cohorts: Cohort[], fellows: Fellow[], visits: Visit[], requests: SessionRequest[], week: number) {
-  const active = fellows.filter((f) => !f.status);
   const out = new Map<string, Headcount>();
   for (const c of cohorts) {
-    const home = active.filter((f) => f.cohortIds[0] === c.id);
-    const away = (f: Fellow) => visits.some((v) => v.fellowId === f.id && v.week === week && v.cohortId !== c.id);
-    const staying = home.filter((f) => !away(f) && !ABSENT.includes(f.attendance[week] ?? ""));
-    const visitors = visits.filter((v) => v.week === week && v.cohortId === c.id && active.some((f) => f.id === v.fellowId && f.cohortIds[0] !== c.id));
+    const { staying, visitors } = fellowsAtSession(c.id, week, fellows, visits);
     const open = requests.filter((r) => isOpen(r) && r.week === week);
     out.set(c.id, {
       expected: staying.length + visitors.length,
