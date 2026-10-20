@@ -102,7 +102,7 @@ function StandIns({ items, logs, editable }: { items: Reading[]; logs: Map<strin
   return (
     <li className="sm:ml-5">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
-        {items.length === 1 ? "Or look at this instead" : items.length === 2 ? "Or look at either of these instead" : "Or look at any one of these instead"}
+        {items.length === 1 ? "Or look at this instead" : items.length === 2 ? "Or look at either of these instead" : "Or look at any one of these instead"} if you're running low on time
         <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
           <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
         </svg>

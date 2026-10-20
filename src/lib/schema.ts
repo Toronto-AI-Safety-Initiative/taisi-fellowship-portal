@@ -124,6 +124,8 @@ export const F = {
     // read instead of.
     heading: "fldSgIsr6BEmJSpcJ",
     insteadOf: "fldyE9Nk6FJAeQgQl",
+    // The cohorts it's shown to; empty means every cohort.
+    cohorts: "fldAkDFcd02KJR2Ie",
   },
   accounts: {
     email: "fldvMQXCpFxrrSoKY",

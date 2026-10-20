@@ -39,6 +39,7 @@ import {
   getNamedFeedback,
   getViewer,
   getVisits,
+  forCohort,
   forTrack,
   liveContent,
   weekForTrack,
@@ -121,14 +122,14 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   const week = pickWeek(params.week, available, current);
   const weekInfo = visible.find((w) => w.number === week);
   // Readings for the cohort's track (and those for every track).
-  const readings = live.readings.filter((r) => r.week === week && forTrack(r, cohort?.track ?? ""));
+  const readings = live.readings.filter((r) => r.week === week && forTrack(r, cohort?.track ?? "") && forCohort(r, cohort?.id ?? ""));
   // Each track's cohorts can also read the week as the other track has it.
   const own = CURRICULA.find((c) => c.track === cohort?.track);
   const otherTrack = own && CURRICULA.find((c) => c.track !== own.track);
   const otherLive = otherTrack ? liveContent(content, !isFellow, otherTrack.track) : null;
   const otherRaw = otherLive?.weeks.find((w) => w.number === week);
   const otherWeek = otherRaw && otherTrack ? weekForTrack(otherRaw, otherTrack.track) : null;
-  const otherReadings = otherLive && otherTrack ? otherLive.readings.filter((r) => r.week === week && forTrack(r, otherTrack.track)) : [];
+  const otherReadings = otherLive && otherTrack ? otherLive.readings.filter((r) => r.week === week && forTrack(r, otherTrack.track) && forCohort(r, cohort?.id ?? "")) : [];
   // Weeks both tracks share (the same text and readings) get no switch.
   const same =
     !!weekInfo &&

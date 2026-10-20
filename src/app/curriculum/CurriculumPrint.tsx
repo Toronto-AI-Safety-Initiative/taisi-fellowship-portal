@@ -1,5 +1,5 @@
 import Markdown from "@/components/Markdown";
-import { forTrack, getContent, liveContent, sortReadings, weekForTrack, type Reading } from "@/lib/data";
+import { forCohort, forTrack, getContent, liveContent, sortReadings, weekForTrack, type Reading } from "@/lib/data";
 import { CURRICULA } from "@/lib/schema";
 import AutoPrint from "./AutoPrint";
 
@@ -10,7 +10,7 @@ import AutoPrint from "./AutoPrint";
 export default async function CurriculumPrint({ track, week, guides = false }: { track?: string; week?: string; guides?: boolean }) {
   const curriculum = CURRICULA.find((c) => c.slug === track) ?? CURRICULA[0];
   const live = liveContent(await getContent(), guides, curriculum.track);
-  const readingsOf = (n: number) => sortReadings(live.readings.filter((r) => r.week === n && forTrack(r, curriculum.track)));
+  const readingsOf = (n: number) => sortReadings(live.readings.filter((r) => r.week === n && forTrack(r, curriculum.track) && forCohort(r, "")));
   const weeks = live.weeks
     .map((w) => weekForTrack(w, curriculum.track))
     .filter((w) => readingsOf(w.number).length > 0 && (!week || String(w.number) === week));

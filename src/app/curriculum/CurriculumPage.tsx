@@ -4,7 +4,7 @@ import { NextWeek } from "@/components/NextWeek";
 import Readings from "@/components/Readings";
 import TaisiMark from "@/components/TaisiMark";
 import WeekMenu from "@/components/WeekMenu";
-import { forTrack, getContent, liveContent, weekForTrack } from "@/lib/data";
+import { forCohort, forTrack, getContent, liveContent, weekForTrack } from "@/lib/data";
 import { CURRICULA } from "@/lib/schema";
 
 // Both curricula, one track at a time: the public /curriculum (published
@@ -39,7 +39,7 @@ export default async function CurriculumPage({
     const live = liveContent(await getContent(), guides, curriculum.track);
     const weeks = live.weeks.map((w) => weekForTrack(w, curriculum.track));
     // Weeks with no readings for this track are greyed out and can't be opened.
-    const readingsOf = (n: number) => live.readings.filter((r) => r.week === n && forTrack(r, curriculum.track));
+    const readingsOf = (n: number) => live.readings.filter((r) => r.week === n && forTrack(r, curriculum.track) && forCohort(r, ""));
     const filled = weeks.filter((x) => readingsOf(x.number).length > 0);
     const w = filled.find((x) => String(x.number) === week) ?? filled[0];
     pdfWeek = w ? String(w.number) : "";

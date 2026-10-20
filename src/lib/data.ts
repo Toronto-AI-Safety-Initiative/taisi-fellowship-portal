@@ -111,9 +111,15 @@ export type Reading = {
   // can be read instead of (it's listed under that one).
   heading: string;
   insteadOf: string;
+  // The only cohorts that see it; empty means every cohort.
+  cohorts: string[];
 };
 
 // Whether a reading is for a track. No track (e.g. an admin's view) shows all.
+// Whether a reading is for a cohort. Readings for some cohorts only are left
+// out where there's no cohort (the public curriculum).
+export const forCohort = (r: Reading, cohortId: string) => !r.cohorts?.length || r.cohorts.includes(cohortId);
+
 export const forTrack = (r: Reading, track: string) => !track || !r.tracks?.length || r.tracks.includes(track);
 
 export type ReadingLog = {
@@ -341,6 +347,7 @@ export const getContent = cache(async () => {
         tag: str(r.fields[F.readings.tag]).trim(),
         heading: str(r.fields[F.readings.heading]).trim(),
         insteadOf: ids(r.fields[F.readings.insteadOf])[0] ?? "",
+        cohorts: ids(r.fields[F.readings.cohorts]),
       },
       order: num(r.fields[F.readings.order]) ?? Number.MAX_SAFE_INTEGER,
     }))
@@ -393,7 +400,7 @@ export function liveContent(content: Awaited<ReturnType<typeof getContent>>, inc
         draft: false,
       });
       // Copies published before readings had tracks count as every track.
-      readings.push(...w.live.readings.map((r) => ({ ...r, tracks: r.tracks ?? [], tag: r.tag ?? "", heading: r.heading ?? "", insteadOf: r.insteadOf ?? "", week: w.number })));
+      readings.push(...w.live.readings.map((r) => ({ ...r, tracks: r.tracks ?? [], tag: r.tag ?? "", heading: r.heading ?? "", insteadOf: r.insteadOf ?? "", cohorts: r.cohorts ?? [], week: w.number })));
     } else if (includeUnpublished) {
       weeks.push({ ...w, draft: true });
       readings.push(...content.readings.filter((r) => r.week === w.number));
