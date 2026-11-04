@@ -68,15 +68,19 @@ export default function Readings({ readings, logs, editable }: { readings: Readi
   );
 }
 
-// Reading times are free text ("13 min", "35-40 min", "1.5-2 hr"), so a
-// section's total is worked out from whatever each one says. Readings with
-// no time, or one that can't be read, are left out of the total.
+// Reading times are free text ("13 min", "35-40 min", "1.5-2 hr",
+// "1 hr 15 min"), so a section's total is worked out from whatever each one
+// says. Readings with no time, or one that can't be read, are left out of the
+// total.
 function minutes(time: string): [number, number] | null {
-  const m = /(\d+(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i.exec(time);
+  const m = /(\d+(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|h|minutes?|mins?|m)\b(?:\s*(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)\b)?/i.exec(time);
   if (!m) return null;
-  const scale = /^h/i.test(m[3]) ? 60 : 1;
-  const low = Number(m[1]) * scale;
-  return [low, m[2] ? Number(m[2]) * scale : low];
+  const hours = /^h/i.test(m[3]);
+  // The minutes after an hour count, as in "1 hr 15 min".
+  const extra = hours && m[4] ? Number(m[4]) : 0;
+  const scale = hours ? 60 : 1;
+  const low = Number(m[1]) * scale + extra;
+  return [low, (m[2] ? Number(m[2]) * scale : Number(m[1]) * scale) + extra];
 }
 
 function duration(total: number) {
