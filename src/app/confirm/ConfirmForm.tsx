@@ -286,20 +286,22 @@ const TEN = Array.from({ length: 10 }, (_, i) => String(i + 1));
 
 // A numbered scale: a row of steps, coloured from one end to the other, with
 // the end labels underneath and the picked step's words between (unless it is
-// numbers only). Picking the chosen step again clears it.
-
-function Likert({
+// numbers only). Picking the chosen step again clears it. Steps are numbered
+// from 1, or from `from` (0 for a 0 to 10 scale).
+export function Likert({
   label,
   labels,
   value,
   onChange,
   numbersOnly = false,
+  from = 1,
 }: {
   label: string;
   labels: readonly string[];
   value: number | null;
   onChange: (v: number | null) => void;
   numbersOnly?: boolean;
+  from?: number;
 }) {
   const n = labels.length;
   const t = (i: number) => (i - (n - 1) / 2) / ((n - 1) / 2);
@@ -308,24 +310,24 @@ function Likert({
       <div
         role="radiogroup"
         aria-label={label}
-        className="grid gap-1.5"
+        className={`grid ${n > 7 ? "gap-1 sm:gap-1.5" : "gap-1.5"}`}
         style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
       >
         {labels.map((words, i) => {
-          const on = value === i + 1;
+          const on = value === i + from;
           return (
             <button
               key={i}
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={numbersOnly ? words : `${i + 1}: ${words}`}
+              aria-label={numbersOnly ? words : `${i + from}: ${words}`}
               title={numbersOnly ? undefined : words}
-              onClick={() => onChange(on ? null : i + 1)}
+              onClick={() => onChange(on ? null : i + from)}
               style={tone(t(i), on)}
               className={`h-9 rounded-[10px] text-[14px] font-semibold tabular-nums transition-[filter,box-shadow] hover:brightness-95 ${on ? "shadow-[0_3px_10px_rgba(0,0,0,0.15)]" : ""}`}
             >
-              {i + 1}
+              {i + from}
             </button>
           );
         })}
@@ -336,10 +338,12 @@ function Likert({
           <span
             className="text-center font-semibold"
             style={
-              value ? { color: tone(t(value - 1), false).color } : undefined
+              value !== null
+                ? { color: tone(t(value - from), false).color }
+                : undefined
             }
           >
-            {value ? labels[value - 1] : ""}
+            {value !== null ? labels[value - from] : ""}
           </span>
           <span className="text-right">{labels[n - 1]}</span>
         </div>

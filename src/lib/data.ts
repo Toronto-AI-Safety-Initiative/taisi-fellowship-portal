@@ -6,6 +6,7 @@ import { cohortName } from "./plan";
 import { buildSessions, currentWeekOf, torontoToday, type ScheduleChange, type Session } from "./schedule";
 import { readSession, SESSION_COOKIE, fingerprint, type Role } from "./auth";
 import { SESSION_QUESTIONS, type Answer } from "./feedbackQuestions";
+import type { SurveyWeek } from "./finalSurvey";
 import { ATTENDANCE_FIELDS, CONFIRM, F, GOVERNANCE_TRACK, PLAN_SETTING, SETTINGS, T, type AttendanceStatus, type SettingName } from "./schema";
 
 export type Cohort = {
@@ -989,6 +990,28 @@ export type ConfirmAnswers = {
   excitement: number | null;
   anythingElse: string;
 };
+// Weeks 1 to 6 as a fellow's track has them, with each week's core reading
+// titles (not stand-ins), for rating each week's readings in the end of
+// fellowship feedback. Weeks not published yet come from the draft.
+export async function surveyWeeks(track: string, cohortId: string): Promise<SurveyWeek[]> {
+  const live = liveContent(await getContent(), true, track);
+  return live.weeks
+    .filter((w) => w.number >= 1 && w.number <= 6)
+    .map((w) => ({
+      number: w.number,
+      title: weekForTrack(w, track).title,
+      readings: live.readings
+        .filter((r) => r.week === w.number && r.section === "Core" && !r.partOf && !r.insteadOf && forTrack(r, track) && forCohort(r, cohortId))
+        .map((r) => r.title.split(" – ")[0]),
+    }));
+}
+
+// Whether a fellow has sent the end of fellowship feedback.
+export async function finalSurveySent(fellowId: string) {
+  const rows = await list(T.finalSurvey, { fields: [F.finalSurvey.key], cache: { tags: ["final-survey"] } });
+  return rows.some((r) => str(r.fields[F.finalSurvey.key]) === fellowId);
+}
+
 export type Confirmation = { id: string; fellowIds: string[]; createdTime: string; answers: ConfirmAnswers };
 
 // Every confirmation form row, oldest first. Read fresh.

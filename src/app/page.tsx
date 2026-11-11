@@ -5,6 +5,7 @@ import CohortPeople from "@/components/CohortPeople";
 import FeedbackButtons from "@/components/FeedbackForms";
 import FacilitatorFeedback from "@/components/FacilitatorFeedback";
 import FacilitatorGuide from "@/components/FacilitatorGuide";
+import { FinalFeedbackStart } from "@/components/FinalFeedback";
 import PanelGrid, { PinIcon } from "@/components/PanelGrid";
 import Inbox from "@/components/Inbox";
 import Markdown from "@/components/Markdown";
@@ -41,6 +42,7 @@ import {
   getVisits,
   forCohort,
   forTrack,
+  finalSurveySent,
   liveContent,
   weekForTrack,
   type Cohort,
@@ -202,8 +204,12 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
   // one once this week's has passed. Fellows' feedback opens on their latest.
   const upcomingWeek = cohort ? sessionWeeks.find((n) => (dateOf(cohort, n) ?? "") >= today) ?? sessionWeeks.at(-1)! : latestWeek;
   const feedbackWeek = isFellow ? latestWeek : upcomingWeek;
+  // Week 6's feedback is the end of fellowship feedback.
+  const finalSent = isFellow ? await finalSurveySent(viewer.person.id) : false;
   const sent = isFellow
-    ? (viewer.person as Fellow).feedbackWeeks.includes(feedbackWeek)
+    ? feedbackWeek === 6
+      ? finalSent
+      : (viewer.person as Fellow).feedbackWeeks.includes(feedbackWeek)
     : cohort && !isAdmin
       ? (await getReportWeeks(cohort.id, viewer.person.name)).includes(feedbackWeek)
       : false;
@@ -395,6 +401,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             switcher={switcher}
             cohortChange={cohortChange}
             away={away}
+            final={isFellow}
             role={isFellow ? "fellow" : "facilitator"}
             cohortId={cohort?.id ?? null}
             cohorts={
@@ -489,8 +496,17 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
             </ul>
           </section>
         )}
+        {/* Week 6 ends with the end of fellowship feedback, which includes
+            that session's feedback. */}
+        {isFellow && week === 6 && (
+          <section className="card mb-5 border-2 border-accent/25 px-5 py-5">
+            <h2 className="text-[19px] font-semibold">End of fellowship feedback</h2>
+            <p className="mt-1 text-[14.5px] text-text-secondary">Your week 6 session feedback, and a few questions about the whole fellowship. It takes about 15 minutes.</p>
+            <FinalFeedbackStart sent={finalSent} />
+          </section>
+        )}
         {/* From week 2 on, the one thing to do is the session feedback. */}
-        {isFellow && week >= 2 && ATTENDANCE_FIELDS[week] && weekInfo && (
+        {isFellow && week >= 2 && week < 6 && ATTENDANCE_FIELDS[week] && weekInfo && (
           <section className="card mb-5 px-5 py-4">
             <ul>
               <FeedbackTodo key={week} week={week} sent={(viewer.person as Fellow).feedbackWeeks.includes(week)} ticked={(viewer.person as Fellow).ticked ?? []} />
@@ -841,6 +857,12 @@ async function FacilitatorWeek({
     <>
       {/* People and Feedback are the same whatever week is open. */}
       {!weekless && <WeekHeading week={week} note={week.draft ? "Not published yet, so fellows can't see this week. This is the draft." : undefined} />}
+      {!weekless && week.number === 6 && (
+        <Callout>
+          <span className="font-semibold">Leave 15 minutes at the end of this session for fellows to fill out the end of fellowship feedback form.</span> They open it from their
+          week 6 page or the button in their top bar.
+        </Callout>
+      )}
       {!weekless && (joining.length > 0 || away.length > 0 || notices.length > 0 || !!scheduleNote(cohort, week.number)) && (
         <Callout>
           {scheduleNote(cohort, week.number) && <p className="font-semibold">{scheduleNote(cohort, week.number)}</p>}

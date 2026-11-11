@@ -9,9 +9,10 @@ import Menu from "./Menu";
 import FacilitatorAway, { type AwayCohort, type AwayRequest } from "./FacilitatorAway";
 import CohortChange, { type CohortOption, type CohortRequest } from "./CohortChange";
 import SessionSwitch, { type MyRequest, type SwitchWeek } from "./SessionSwitch";
+import Link from "next/link";
 import Sheet from "./Sheet";
 
-type Kind = "session" | "anonymous" | "report" | "switch" | "cohort" | "away";
+type Kind = "session" | "anonymous" | "report" | "switch" | "cohort" | "away" | "final";
 
 // The top bar's form button, and the More menu beside it (the handbook for
 // facilitators, anonymous feedback, sign out). Each form writes one row to
@@ -32,7 +33,11 @@ export default function FeedbackButtons({
   switcher,
   cohortChange,
   away,
+  final,
 }: {
+  // Fellows: week 6's button opens the end of fellowship feedback, on its own
+  // page, instead of the session feedback.
+  final?: boolean;
   // Facilitators: their upcoming sessions, for "Can't make a session".
   away?: { cohorts: AwayCohort[]; facilitators: { id: string; name: string }[]; requests: AwayRequest[] };
   // Fellows: the other cohorts, for "Change cohort".
@@ -59,8 +64,9 @@ export default function FeedbackButtons({
     router.refresh();
   };
   const check = sent || justSent;
-  const main: Kind = role === "fellow" ? "session" : "report";
-  const label = role === "fellow" ? "Session feedback" : "Session report";
+  const isFinal = role === "fellow" && !!final && week === 6;
+  const main: Kind = role === "fellow" ? (isFinal ? "final" : "session") : "report";
+  const label = role === "fellow" ? (isFinal ? "End of fellowship feedback" : "Session feedback") : "Session report";
 
   const content = (
     <>
@@ -76,7 +82,11 @@ export default function FeedbackButtons({
 
   return (
     <>
-      {links[main] ? (
+      {main === "final" ? (
+        <Link href="/feedback/final" className={cls}>
+          {content}
+        </Link>
+      ) : links[main] ? (
         <a href={links[main]} target="_blank" rel="noopener noreferrer" className={cls}>
           {content}
         </a>

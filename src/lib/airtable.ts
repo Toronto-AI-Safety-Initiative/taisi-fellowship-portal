@@ -21,7 +21,7 @@ export type AirRecord = { id: string; createdTime: string; fields: Fields };
 type Cache = { tags: readonly string[] } | "none";
 
 const TTL = 60;
-export const CACHE_TAGS = ["roster", "accounts", "content", "settings", "reminders", "reports", "visits", "memos", "session-feedback", "requests", "schedule"];
+export const CACHE_TAGS = ["roster", "accounts", "content", "settings", "reminders", "reports", "visits", "memos", "session-feedback", "requests", "schedule", "final-survey"];
 const shared = () =>
   process.env.VERCEL ? getCache({ namespace: "airtable", keyHashFunction: (key) => createHash("sha256").update(key).digest("hex") }) : localCache();
 

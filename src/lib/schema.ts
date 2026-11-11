@@ -25,6 +25,7 @@ export const T = {
   requests: "tblPh8LV40Ecjq7Zr",
   changes: "tbl4Nq9gcnJzlvn2f",
   confirmations: "tbldFtdeNLu6SGhQv",
+  finalSurvey: "tbl3aESQ0izJR8XSs",
 } as const;
 
 export const F = {
@@ -294,6 +295,55 @@ export const F = {
     excitement: "fldcXI8oRFo7Eqi4m",
     anythingElse: "fld9SQpdXRogrqGma",
     fellow: "fld28m8M8gcYd6dTN",
+  },
+  // End of Fellowship Survey: one row per fellow, upserted on Key (their
+  // Fellows record ID). `answers` maps each question id in
+  // src/lib/finalSurvey.ts (and "id:row" for grid and readings rows) to its
+  // field.
+  finalSurvey: {
+    name: "fldGCRDJtLUkUW067",
+    key: "flda9kKeHXM9htiSZ",
+    fellow: "fldRgXjG29P0NWCvf",
+    cohort: "fldihiMULqHJAQnpj",
+    track: "fldRMjkmPrZ38x5wq",
+    sentAt: "fldRgAMnXneABwf3j",
+    comments: "fldSuo77eCORm9oR1",
+    answers: {
+      confirm6: "fldvY9H0FcsOmw48b",
+      confirm0: "fldpwbT9GBlk6MumP",
+      confirm1: "fldZn78pRs8Zocv4c",
+      confirm2: "flddlVbTlDd00jdqh",
+      rsi: "fldwfNY2CDp2LsYus",
+      confirm3: "fldCk1rLPwlyQuKHd",
+      confirm4: "fld9tccxy8JDtfP3s",
+      confirm5: "fldqFGHPpucltAKrH",
+      fellowshipOverall: "fldAt8HqYXh6g8Q50",
+      recommend: "fldJHzabkU1RfVrZa",
+      "readings:1": "fldMFTw582uPRHrF0",
+      "readings:2": "fldgZaSYsNSZ1Ll0t",
+      "readings:3": "fldMya3MTrfjd7gQD",
+      "readings:4": "fldOdF9tCPg5oEI2N",
+      "readings:5": "fldMHtdVoyGnSM12Q",
+      "readings:6": "fldOdHi8221w3oONw",
+      discussions: "fld4La0QHJq2Jlhks",
+      "parts:Your cohort": "fld376Msu3rq56fIB",
+      "parts:Logistics (venue, food, scheduling)": "fldrd1nCvYcllhJVc",
+      workload: "fldvSNJa9dI75MMup",
+      length: "fldz3yddRt18Ht0aT",
+      format: "fldcDLMXJ30z0u5HB",
+      didWell: "fldMgtuuP0TULdlqn",
+      oneNegative: "fldq26LKPd0BRGFVX",
+      counterfactual: "fldwGuszmJtL1qYct",
+      events: "fldC2PPsWJu1c1Bpz",
+      bottlenecks: "fldNRVwDDArDcOLks",
+      initiatives: "fldlHR8LSBXAFS8Gg",
+      "initiatives:other": "fld4J3xfxla7bXGjy",
+      chat: "fldQxXMhbpDQjMJuM",
+      premortem: "fldFZX5nTyvtVWCkc",
+      success: "fldkgtI42nyXq6QhJ",
+      mentalHealth: "fld7HlEsHwytGb5Y2",
+      memberProgram: "fldxKm07QAvWjABHR",
+    } as Record<string, string>,
   },
   signupRequests: {
     email: "fldo379y9ZWo9lZO5",
