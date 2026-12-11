@@ -9,7 +9,7 @@ import Sheet from "./Sheet";
 // A reading's own tag, set per reading in the admin view.
 function Tag({ text }: { text: string }) {
   if (!text) return null;
-  return <span className="ml-2 inline-block rounded-full bg-accent/10 px-2 align-[2px] text-[11px] leading-[18px] font-semibold text-accent">{text}</span>;
+  return <span className="reading-tag ml-2 inline-block rounded-full bg-accent/10 px-2 align-[2px] text-[11px] leading-[18px] font-semibold text-accent">{text}</span>;
 }
 
 // A small tag beside a section's name, like "Required" for Core.
@@ -40,18 +40,18 @@ export default function Readings({ readings, logs, editable }: { readings: Readi
     <div className="space-y-8">
       {sections.map((s) => (
         <section key={s.name}>
-          <h3 className="mb-2.5 flex items-baseline gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
+          <h3 className="reading-section mb-2.5 flex items-baseline gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
             {s.name}
             {SECTION_TAGS[s.name] && (
-              <span className="rounded-full bg-accent/10 px-2 text-[11px] leading-[18px] font-semibold tracking-normal text-accent normal-case">{SECTION_TAGS[s.name]}</span>
+              <span className="reading-tag rounded-full bg-accent/10 px-2 text-[11px] leading-[18px] font-semibold tracking-normal text-accent normal-case">{SECTION_TAGS[s.name]}</span>
             )}
-            {sectionTime(s.items, partsOf) && <span className="tracking-normal normal-case">· {sectionTime(s.items, partsOf)}</span>}
+            {sectionTime(s.items, partsOf) && <span className="reading-section-time tracking-normal normal-case">· {sectionTime(s.items, partsOf)}</span>}
           </h3>
           <ul className="space-y-2">
             {s.items.map((r, i) => (
               <Fragment key={r.id}>
                 {r.heading && r.heading !== s.items[i - 1]?.heading && (
-                  <li className={`text-[13px] font-semibold text-text-secondary ${i ? "pt-3" : ""}`}>{r.heading}</li>
+                  <li className={`reading-heading text-[13px] font-semibold text-text-secondary ${i ? "pt-3" : ""}`}>{r.heading}</li>
                 )}
                 {partsOf(r.id).length ? (
                   <ReadingGroup reading={r} parts={partsOf(r.id)} logs={byReading} editable={editable} />
@@ -105,7 +105,7 @@ function StandIns({ items, logs, editable }: { items: Reading[]; logs: Map<strin
   const [open, setOpen] = useState(true);
   return (
     <li className="sm:ml-5">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="reading-toggle flex items-center gap-1.5 text-[13px] font-semibold text-accent">
         {items.length === 1 ? "Or look at this instead" : items.length === 2 ? "Or look at either of these instead" : "Or look at any one of these instead"} if you're running low on time
         <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
           <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -148,14 +148,14 @@ function ReadingGroup({ reading, parts, logs, editable }: { reading: Reading; pa
         <SiteIcon url={reading.url} />
         <div className="min-w-0 flex-1">
           {reading.url ? (
-            <a href={reading.url} target="_blank" rel="noopener noreferrer" className="text-[15px] leading-snug font-semibold text-text hover:text-accent">
+            <a href={reading.url} target="_blank" rel="noopener noreferrer" className="reading-title text-[15px] leading-snug font-semibold text-text hover:text-accent">
               {reading.title}
               <svg className="ml-1.5 inline-block align-[-1px] text-accent" width="11" height="11" viewBox="0 0 12 12" aria-hidden>
                 <path d="M4 2h6v6M10 2L3 9" fill="none" stroke="currentColor" strokeWidth="1.6" />
               </svg>
             </a>
           ) : (
-            <span className="text-[15px] leading-snug font-semibold">{reading.title}</span>
+            <span className="reading-title text-[15px] leading-snug font-semibold">{reading.title}</span>
           )}
           <Tag text={reading.tag} />
           {reading.note && (
@@ -164,7 +164,7 @@ function ReadingGroup({ reading, parts, logs, editable }: { reading: Reading; pa
             </div>
           )}
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="reading-toggle flex items-center gap-1.5 text-[13px] font-semibold text-accent">
               {editable ? `${read.size} of ${parts.length} read` : `${parts.length} parts`}
               <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden className={open ? "rotate-180" : ""}>
                 <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -172,14 +172,14 @@ function ReadingGroup({ reading, parts, logs, editable }: { reading: Reading; pa
             </button>
             {/* Tags on the parts, counted, so they show while the list is closed. */}
             {[...new Set(parts.map((p) => p.tag).filter(Boolean))].map((tag) => (
-              <span key={tag} className="rounded-full bg-accent/10 px-2 text-[11px] leading-[18px] font-semibold text-accent">
+              <span key={tag} className="reading-tag rounded-full bg-accent/10 px-2 text-[11px] leading-[18px] font-semibold text-accent">
                 {parts.filter((p) => p.tag === tag).length} {tag.toLowerCase()}
               </span>
             ))}
           </span>
         </div>
         {reading.time && (
-          <span className="mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
+          <span className="reading-time mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
             {reading.time}
           </span>
         )}
@@ -221,14 +221,14 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
       <SiteIcon url={reading.url} />
       <div className="min-w-0 flex-1">
         {reading.url ? (
-          <a href={reading.url} target="_blank" rel="noopener noreferrer" className="text-[15px] leading-snug font-semibold text-text hover:text-accent">
+          <a href={reading.url} target="_blank" rel="noopener noreferrer" className="reading-title text-[15px] leading-snug font-semibold text-text hover:text-accent">
             {reading.title}
             <svg className="ml-1.5 inline-block align-[-1px] text-accent" width="11" height="11" viewBox="0 0 12 12" aria-hidden>
               <path d="M4 2h6v6M10 2L3 9" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </a>
         ) : (
-          <span className="text-[15px] leading-snug font-semibold">{reading.title}</span>
+          <span className="reading-title text-[15px] leading-snug font-semibold">{reading.title}</span>
         )}
         <Tag text={reading.tag} />
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
@@ -244,7 +244,7 @@ function ReadingItem({ reading, log, editable }: { reading: Reading; log?: Readi
       </div>
 
       {reading.time && (
-        <span className="mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
+        <span className="reading-time mt-0.5 shrink-0 rounded-full bg-black/[0.07] px-2.5 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-text tabular-nums">
           {reading.time}
         </span>
       )}

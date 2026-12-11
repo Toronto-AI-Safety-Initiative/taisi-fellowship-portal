@@ -21,7 +21,7 @@ import { describe, getRequests, isOpen, recent } from "@/lib/requests";
 import { dateOf, torontoToday } from "@/lib/schedule";
 import { fromSlots, parseTimetable } from "@/lib/availability";
 import { planFromDraft, planFromRoster } from "@/lib/plan";
-import { getAccounts, getAnnouncement, getBackgrounds, getNamedFeedback, getSentEmails, getContent, getFeedback, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
+import { getAccounts, getAnnouncement, getBackgrounds, getNamedFeedback, getSentEmails, getContent, getFeedback, getFinalSurveys, getPeopleActivity, getChanges, getHighlights, getPlannerData, getReadingLogStats, getReminders, getSignupRequests, getRoster, getSettings, getViewer, getVisits, liveContent } from "@/lib/data";
 import { CAPACITY, SETTINGS } from "@/lib/schema";
 import { guidesKey } from "@/lib/auth";
 
@@ -193,10 +193,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       </>
     );
   } else if (tab === "feedback") {
-    const [feedback, content] = await Promise.all([getFeedback(), getContent()]);
+    const [feedback, content, final] = await Promise.all([getFeedback(), getContent(), getFinalSurveys()]);
     body = (
       <AdminFeedback
         {...feedback}
+        final={final}
         cohorts={roster.cohorts.map((c) => ({ id: c.id, name: c.label }))}
         readings={[...new Map([...liveContent(content, true).readings, ...content.readings].map((r) => [r.id, { id: r.id, title: r.title, week: r.week }])).values()]}
       />

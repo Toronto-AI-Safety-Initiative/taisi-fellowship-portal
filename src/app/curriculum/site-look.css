@@ -1,0 +1,607 @@
+/* The public curriculum in the new taisi.ca look (taisi-site-v2, assets/site.css):
+   warm paper, Source Serif 4 at 400 for headings, Hanken Grotesk for everything
+   else, never bold, soft watercolour washes and the intro fellowship's painted
+   shard. Everything is scoped to .site-look, so the rest of the portal (and the
+   private /guides page, which shares CurriculumPage) is untouched. Unlayered on
+   purpose: it beats the Tailwind utilities inside the shared components.
+   Assets are copies from the site, in public/site/. */
+
+.site-look {
+  /* The site's tokens. */
+  --purple: #501684;
+  --purple-deep: #3a0e63;
+  --lilac: #c4a3e8;
+  --lilac-wash: #f2ecf8;
+  --ink: #18141f;
+  --body: #3b3546;
+  --muted-ink: #625b6c;
+  --line-soft: #e7e2e9;
+  --line-strong: #d3ccd9;
+  --serif: var(--font-site-serif), Georgia, "Times New Roman", serif;
+  --sans: var(--font-site-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* The portal's Tailwind colours, remapped inside this page only. */
+  --color-accent: var(--purple);
+  --color-accent-hover: var(--purple-deep);
+  --color-text: var(--ink);
+  --color-text-secondary: var(--body);
+  --color-muted: var(--muted-ink);
+  --color-line: var(--line-soft);
+  --color-card: #ffffff;
+  --color-paper: #faf8f5;
+  /* The panel and its open tab: near-white, letting the washes show faintly. */
+  --panel: rgba(255, 255, 255, 0.7);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  /* clip, not hidden: no scroll box, so the sticky header and week list still stick. */
+  overflow: clip;
+  background: #faf8f5 url("/site/paper.svg");
+  color: var(--body);
+  font-family: var(--sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.site-look button,
+.site-look input {
+  font-family: inherit;
+}
+/* No bold: controls and names at 500, reading at 400. */
+.site-look .font-semibold,
+.site-look strong,
+.site-look b {
+  font-weight: 500;
+}
+.site-look h1,
+.site-look h2,
+.site-look h3,
+.site-look h4 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-optical-sizing: auto;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+}
+.site-look a {
+  transition: color 0.15s;
+}
+.site-look :focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ---------- Header: the site's sticky, softly blurred bar ---------- */
+.site-look .cur-header {
+  background: rgba(250, 248, 245, 0.94);
+  border-bottom-color: transparent;
+  box-shadow: 0 1px 0 rgba(24, 20, 31, 0.05);
+  backdrop-filter: saturate(1.3) blur(10px);
+  -webkit-backdrop-filter: saturate(1.3) blur(10px);
+}
+.site-look .cur-header > div {
+  min-height: 64px;
+}
+.site-look .cur-brand {
+  font: 400 19px/1.1 var(--serif);
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+.site-look .cur-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted-ink);
+}
+
+/* ---------- Buttons: the site's outlined button ---------- */
+.site-look .btn {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font: 500 14px/1 var(--sans);
+  letter-spacing: 0.01em;
+}
+.site-look .btn-secondary {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.site-look .btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* ---------- Track tabs: file tabs on top of the panel ---------- */
+/* wrap-reverse: when the PDF buttons don't fit beside the tabs they go above
+   them, so the tabs always sit on the panel. */
+.site-look .cur-toolbar {
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  row-gap: 14px;
+}
+.site-look .cur-toolbar > div:not(.cur-tracks) {
+  margin-bottom: 8px;
+}
+.site-look .cur-tracks {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.site-look .cur-tracks a {
+  margin-bottom: -1px;
+  padding: 11px 20px 12px;
+  border: 1px solid var(--line-soft);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: rgba(244, 240, 236, 0.75);
+  font: 500 14.5px/1.2 var(--sans);
+  color: var(--muted-ink);
+  transition: color 0.15s, background-color 0.15s;
+}
+.site-look .cur-tracks a:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink);
+}
+/* The open tab is the panel's own colour and covers the panel's top edge. */
+.site-look .cur-tracks a[aria-selected="true"] {
+  padding-bottom: 13px;
+  background: var(--panel);
+  color: var(--purple);
+}
+.site-look .cur-panel {
+  position: relative;
+  padding: 26px 28px 32px;
+  border: 1px solid var(--line-soft);
+  border-radius: 0 14px 14px 14px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(24, 20, 31, 0.03), 0 18px 48px -28px rgba(80, 22, 132, 0.18);
+}
+.site-look .cur-panel > .cur-grid,
+.site-look .cur-panel > p {
+  margin-top: 0;
+}
+
+/* ---------- Washes and the shard ---------- */
+.site-look .cur-main {
+  position: relative;
+}
+.site-look .cur-wash {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.site-look .cur-wash.is-top {
+  left: -14%;
+  top: -150px;
+  width: min(760px, 120vw);
+  opacity: 0.6;
+}
+.site-look .cur-wash.is-low {
+  right: -18%;
+  bottom: 40px;
+  width: min(680px, 110vw);
+  opacity: 0.55;
+  transform: rotate(150deg);
+}
+.site-look .cur-head {
+  position: relative;
+  margin-top: 8px;
+}
+/* The week's shard floats under the PDF icons, so the title and intro wrap around it. */
+.site-look .cur-shard {
+  float: right;
+  width: 136px;
+  height: 136px;
+  margin: 34px -10px 6px 20px;
+  pointer-events: none;
+}
+/* PDF downloads in the week's top right corner. */
+.site-look .cur-pdfs {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+}
+.site-look .cur-pdfs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: 500 13px/1 var(--sans);
+  color: var(--muted-ink);
+  white-space: nowrap;
+  transition: color 0.15s, background-color 0.15s;
+}
+.site-look .cur-pdfs a:hover {
+  background: var(--lilac-wash);
+  color: var(--purple);
+}
+.site-look .cur-kicker {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--purple);
+}
+/* "Week N" with an arrow either side, to the previous and next week. */
+.site-look .cur-step-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+}
+.site-look .cur-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: var(--purple);
+  transition: background-color 0.15s, color 0.15s;
+}
+.site-look a.cur-step:hover {
+  background: var(--lilac-wash);
+  color: var(--purple-deep);
+}
+.site-look .cur-step.is-off {
+  color: var(--line-strong);
+}
+/* Previous and next week at the end of the page. */
+.site-look .cur-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 40px;
+}
+.site-look .cur-pager a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--body);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.site-look .cur-pager a:hover {
+  border-color: var(--line-strong);
+  background: #fff;
+}
+.site-look .cur-pager .is-next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: right;
+}
+.site-look .cur-pager-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 13.5px/1.2 var(--sans);
+  color: var(--purple);
+}
+.site-look .cur-pager-week {
+  font: 400 18px/1.3 var(--serif);
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+.site-look .cur-pager a:hover .cur-pager-week {
+  color: var(--purple);
+}
+
+/* The button that folds the weeks sidebar away: only where there is a sidebar. */
+.site-look .cur-fold {
+  display: none;
+}
+.site-look .cur-title {
+  margin-top: 6px;
+  font-size: clamp(30px, 3.4vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+/* ---------- Weeks down the side (across the top on phones) ---------- */
+.site-look nav[aria-label="Weeks"] ul {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.site-look nav[aria-label="Weeks"] ul::-webkit-scrollbar {
+  display: none;
+}
+.site-look nav[aria-label="Weeks"] a,
+.site-look nav[aria-label="Weeks"] [aria-disabled] {
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.site-look nav[aria-label="Weeks"] a > span:first-child,
+.site-look nav[aria-label="Weeks"] [aria-disabled] > span:first-child {
+  font: 500 14px/1.3 var(--sans);
+}
+.site-look nav[aria-label="Weeks"] a > span + span,
+.site-look nav[aria-label="Weeks"] [aria-disabled] > span + span {
+  margin-top: 2px;
+  font-size: 13px;
+}
+.site-look nav[aria-label="Weeks"] a {
+  color: var(--body);
+}
+.site-look nav[aria-label="Weeks"] a:hover {
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--purple);
+}
+/* The open week sits on a lilac brush stroke instead of a box. The stroke is
+   a stretched copy of the site's brush-lilac.svg (preserveAspectRatio none),
+   so its painted edges always show instead of being cropped at the box. */
+.site-look nav[aria-label="Weeks"] a[aria-current="page"] {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  box-shadow: none;
+  --tw-ring-shadow: 0 0 #0000;
+  color: var(--ink);
+}
+.site-look nav[aria-label="Weeks"] a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: -2px -6px;
+  z-index: -1;
+  background: url("/site/brush-lilac-stretch.svg") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+.site-look.is-governance nav[aria-label="Weeks"] a[aria-current="page"]::before {
+  background-image: url("/site/brush-rose-stretch.svg");
+}
+
+/* The sidebar from tablet and laptop widths up (the portal's own switch is at 1024px). */
+@media (min-width: 768px) {
+  .site-look .cur-fold {
+    position: absolute;
+    top: 26px;
+    left: 14px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--muted-ink);
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .site-look .cur-fold:hover {
+    background: var(--lilac-wash);
+    color: var(--purple);
+  }
+  .site-look .cur-panel:not(.is-collapsed) .cur-grid > aside {
+    padding-top: 62px;
+  }
+  .site-look .cur-panel.is-collapsed {
+    padding-left: 64px;
+  }
+  .site-look .cur-panel.is-collapsed .cur-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-look .cur-panel.is-collapsed .cur-grid > aside {
+    display: none;
+  }
+  .site-look .cur-grid {
+    grid-template-columns: 184px minmax(0, 1fr);
+    gap: 32px;
+  }
+  .site-look .cur-grid > aside {
+    margin: -26px 0 -32px -12px;
+    padding: 22px 16px 32px 0;
+    border-right: 1px solid var(--line-soft);
+  }
+  .site-look nav[aria-label="Weeks"] {
+    position: sticky;
+    top: 92px;
+  }
+  .site-look nav[aria-label="Weeks"] ul {
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .site-look nav[aria-label="Weeks"] ul a,
+  .site-look nav[aria-label="Weeks"] ul [aria-disabled] {
+    min-width: 0;
+  }
+}
+.site-look nav[aria-label="Weeks"] a[aria-current="page"] > span + span {
+  color: var(--body);
+}
+
+/* ---------- The week's intro (Markdown) ---------- */
+.site-look .prose {
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--body);
+}
+.site-look .prose a {
+  color: var(--ink);
+  text-decoration-color: var(--lilac);
+  text-decoration-thickness: 1px;
+}
+.site-look .prose a:hover {
+  color: var(--purple);
+  text-decoration-color: var(--purple);
+}
+.site-look .prose strong {
+  color: var(--ink);
+}
+.site-look .prose ul li::marker {
+  color: var(--lilac);
+}
+.site-look .prose blockquote {
+  border-left-color: var(--lilac);
+  background: var(--lilac-wash);
+  border-radius: 0 6px 6px 0;
+}
+.site-look .prose-sm {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ---------- Readings ---------- */
+.site-look .reading-section {
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+  font: 400 21px/1.25 var(--serif);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+.site-look .reading-section .reading-tag {
+  align-self: center;
+}
+.site-look .reading-section-time {
+  font: 400 13.5px/1 var(--sans);
+  letter-spacing: 0;
+  color: var(--muted-ink);
+}
+.site-look .reading-heading {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--purple);
+}
+.site-look .reading-tag {
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--lilac-wash);
+  font: 500 12px/20px var(--sans);
+  letter-spacing: 0.02em;
+  color: var(--purple);
+}
+.site-look .card {
+  background: #fff;
+  border-color: var(--line-soft);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(24, 20, 31, 0.03);
+  transition: border-color 0.2s;
+}
+.site-look .card:hover {
+  border-color: var(--line-strong);
+}
+.site-look li.card,
+.site-look li > .card {
+  padding: 14px 18px;
+}
+.site-look .reading-title {
+  font: 400 18px/1.35 var(--serif);
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+.site-look a.reading-title:hover {
+  color: var(--purple);
+}
+.site-look .reading-time {
+  padding: 5px 10px;
+  border: 1px solid var(--line-soft);
+  background: transparent;
+  font: 500 12.5px/1 var(--sans);
+  color: var(--muted-ink);
+}
+.site-look .reading-toggle {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--purple);
+}
+.site-look .reading-toggle:hover {
+  color: var(--purple-deep);
+}
+
+/* ---------- A peek at next week ---------- */
+.site-look #next-week {
+  border-color: var(--line-strong);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.55);
+  padding: 22px 24px;
+}
+.site-look #next-week h3 {
+  align-items: center;
+  gap: 10px;
+  font: 400 21px/1.25 var(--serif);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+/* "Subject to change": the site's gold badge. */
+.site-look #next-week h3 > span {
+  height: 22px;
+  padding: 0 9px;
+  background: #ffe6b8;
+  font: 500 12px/22px var(--sans);
+  letter-spacing: 0.02em;
+  color: #7a4600;
+}
+
+@media (max-width: 640px) {
+  .site-look .cur-tracks {
+    width: 100%;
+    align-items: stretch;
+  }
+  /* Equal halves, the same height even when one label wraps. */
+  .site-look .cur-tracks a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 0;
+    padding-left: 12px;
+    padding-right: 12px;
+    text-align: center;
+  }
+  .site-look .cur-panel {
+    padding: 16px 16px 24px;
+  }
+  .site-look .cur-shard {
+    width: 88px;
+    height: 88px;
+    margin: 30px -6px 4px 12px;
+  }
+  .site-look .cur-pdfs a {
+    padding: 0 8px;
+  }
+  .site-look .cur-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-look .cur-pager .is-next {
+    grid-column: 1;
+  }
+  .site-look .cur-wash.is-top {
+    left: -40%;
+    top: -100px;
+  }
+  .site-look li.card,
+  .site-look li > .card {
+    padding: 12px 14px;
+  }
+  .site-look .reading-title {
+    font-size: 17px;
+  }
+  .site-look #next-week {
+    padding: 18px;
+  }
+}
