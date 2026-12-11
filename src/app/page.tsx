@@ -360,9 +360,20 @@ export default async function Portal({ searchParams }: { searchParams: Promise<P
         {viewer.preview && viewer.account.role === "facilitator" && viewer.account.personId && !viewer.account.personId.startsWith("demo") && (
           <PreviewPicker
             current={viewer.account.personId}
-            facilitators={roster.facilitators
-              .map((f) => ({ id: f.id, name: f.name, cohorts: roster.cohorts.filter((c) => f.cohortIds.includes(c.id)).map(cohortName).join(", ") }))
+            base="/preview/facilitator?as="
+            fallback="a facilitator"
+            items={roster.facilitators
+              .map((f) => ({ id: f.id, name: f.name, detail: roster.cohorts.filter((c) => f.cohortIds.includes(c.id)).map(cohortName).join(", ") }))
               .sort((a, b) => a.name.localeCompare(b.name))}
+          />
+        )}
+        {/* A stand-in fellow can be put in any cohort. */}
+        {viewer.preview && isFellow && (
+          <PreviewPicker
+            current={cohort?.id ?? ""}
+            base="/preview/fellow?cohort="
+            fallback="a cohort"
+            items={roster.cohorts.map((c) => ({ id: c.id, name: cohortName(c), detail: [c.track && trackShort(c.track), meetingTime(c)].filter(Boolean).join(" · ") }))}
           />
         )}
         {viewer.preview && (

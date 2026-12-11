@@ -906,6 +906,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     if (preview === "admin" && localDemo()) return adminViewer({ ...PREVIEW_ACCOUNT, email: "demo@taisi.ca", role: "admin" });
     if (preview === "fellow" || preview === "facilitator") return previewViewer(preview);
     if (preview.startsWith("facilitator:")) return previewViewer("facilitator", preview.slice("facilitator:".length));
+    if (preview.startsWith("fellow:")) return previewViewer("fellow", "", preview.slice("fellow:".length));
   }
   if (!account) return null;
   if (account.role === "admin") return adminViewer(account);
@@ -962,15 +963,17 @@ export const DEMO_FELLOWS: Fellow[] = ["Ada Okafor", "Ben Tremblay", "Chloe Nguy
 const PREVIEW_ACCOUNT: Account = { id: "demo", email: "demo", role: "fellow", personId: "", hash: "", dismissed: [] };
 
 // `asId` previews that facilitator with their own cohorts (their private
-// notes and guide edits stay hidden; see the cohort page).
-async function previewViewer(role: "fellow" | "facilitator", asId = ""): Promise<Viewer> {
+// notes and guide edits stay hidden; see the cohort page). `cohortId` puts
+// the stand-in in that cohort instead of the first.
+async function previewViewer(role: "fellow" | "facilitator", asId = "", cohortId = ""): Promise<Viewer> {
   const roster = await getRoster();
   const real = asId ? roster.facilitators.find((f) => f.id === asId) : undefined;
   if (real) {
     const theirs = roster.cohorts.filter((c) => real.cohortIds.includes(c.id));
     return { account: { ...PREVIEW_ACCOUNT, role: "facilitator", personId: real.id }, person: real, cohorts: theirs, preview: true };
   }
-  const cohorts = roster.cohorts.slice(0, 1);
+  const picked = roster.cohorts.find((c) => c.id === cohortId);
+  const cohorts = picked ? [picked] : roster.cohorts.slice(0, 1);
   const person: Person | Fellow =
     role === "fellow"
       ? { ...standIn(`${DEMO_FELLOW_PREFIX}fellow`, "Preview fellow"), cohortIds: cohorts.map((c) => c.id) }
@@ -1004,6 +1007,61 @@ export async function surveyWeeks(track: string, cohortId: string): Promise<Surv
         .filter((r) => r.week === w.number && r.section === "Core" && !r.partOf && !r.insteadOf && forTrack(r, track) && forCohort(r, cohortId))
         .map((r) => r.title.split(" – ")[0]),
     }));
+}
+
+// Every end of fellowship response, for the admin Feedback tab: the answers
+// by question id (see src/lib/finalSurvey.ts), the fellow's answers to the
+// same items in the confirmation form (`start`, by item, or null if no
+// confirmation is found), and their week 6 session feedback. Read fresh.
+export type FinalSurveyRow = {
+  id: string;
+  fellowId: string;
+  name: string;
+  cohortId: string;
+  track: string;
+  sentAt: string;
+  answers: Record<string, number | string | string[]>;
+  comments: string;
+  start: (number | null)[] | null;
+  session: Answer[];
+};
+export async function getFinalSurveys(): Promise<FinalSurveyRow[]> {
+  const [rows, confirmations, roster, named] = await Promise.all([
+    list(T.finalSurvey, { cache: "none" }),
+    getConfirmations(),
+    getRoster(),
+    getNamedFeedback(),
+  ]);
+  return rows
+    .map((r) => {
+      const fellowId = ids(r.fields[F.finalSurvey.fellow])[0] ?? str(r.fields[F.finalSurvey.key]);
+      const fellow = roster.fellows.find((f) => f.id === fellowId);
+      const name = fellow?.name ?? str(r.fields[F.finalSurvey.name]);
+      const answers: FinalSurveyRow["answers"] = {};
+      for (const [qid, field] of Object.entries(F.finalSurvey.answers)) {
+        const v = r.fields[field];
+        if (typeof v === "number") answers[qid] = v;
+        else if (Array.isArray(v)) answers[qid] = v.map(choice).filter(Boolean);
+        else if (choice(v) || str(v).trim()) answers[qid] = choice(v) || str(v).trim();
+      }
+      // Their confirmation: the one linked to them, else one sent with their email.
+      const emails = new Set(fellow?.emails ?? []);
+      const confirmation =
+        confirmations.findLast((c) => c.fellowIds.includes(fellowId)) ?? confirmations.findLast((c) => !c.fellowIds.length && emails.has(c.answers.email));
+      return {
+        id: r.id,
+        fellowId,
+        name,
+        cohortId: ids(r.fields[F.finalSurvey.cohort])[0] ?? "",
+        track: str(r.fields[F.finalSurvey.track]),
+        sentAt: str(r.fields[F.finalSurvey.sentAt]) || r.createdTime,
+        answers,
+        comments: str(r.fields[F.finalSurvey.comments]),
+        start: confirmation?.answers.survey ?? null,
+        session: named.get(`${name.trim().toLowerCase()}|6`) ?? [],
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Whether a fellow has sent the end of fellowship feedback.

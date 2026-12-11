@@ -227,6 +227,13 @@ export default function People({
                         <a href={`/?cohort=${g.id}`} className="font-semibold text-accent hover:underline">
                           Cohort page
                         </a>
+                        <a
+                          href={`/preview/fellow?cohort=${g.id}`}
+                          className="font-semibold text-accent hover:underline"
+                          title={`See the portal as a fellow in ${g.label} sees it. Nothing done there is saved.`}
+                        >
+                          Preview as a fellow
+                        </a>
                         <DocLink key={g.cohort.sessionDoc} cohortId={g.id} cohortName={g.label} doc={g.cohort.sessionDoc} />
                         <button type="button" className="font-semibold text-muted hover:text-accent" onClick={() => setDetails(g)}>
                           Edit details

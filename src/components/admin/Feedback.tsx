@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Chips from "@/components/Chips";
-import type { FacilitatorReport, ReadingLogRow, SessionFeedback } from "@/lib/data";
+import type { FacilitatorReport, FinalSurveyRow, ReadingLogRow, SessionFeedback } from "@/lib/data";
+import FinalSurveyResults from "./FinalSurveyResults";
 
 type Named = { id: string; name: string };
 type ReadingRef = { id: string; title: string; week: number };
@@ -15,7 +16,10 @@ export default function AdminFeedback({
   logs,
   cohorts,
   readings,
+  final,
 }: {
+  // End of fellowship feedback, one row per fellow.
+  final: FinalSurveyRow[];
   session: SessionFeedback[];
   reports: FacilitatorReport[];
   anonymous: { id: string; date: string; message: string }[];
@@ -23,7 +27,7 @@ export default function AdminFeedback({
   cohorts: Named[];
   readings: ReadingRef[];
 }) {
-  const [view, setView] = useState<"session" | "reports" | "readings" | "anonymous">("session");
+  const [view, setView] = useState<"session" | "final" | "reports" | "readings" | "anonymous">("session");
   const [cohort, setCohort] = useState("");
   const [week, setWeek] = useState("");
   const cohortName = (id: string) => cohorts.find((c) => c.id === id)?.name ?? "No cohort";
@@ -31,6 +35,7 @@ export default function AdminFeedback({
 
   const tabs = [
     ["session", `From fellows (${session.length})`],
+    ["final", `End of fellowship (${final.length})`],
     ["reports", `From facilitators (${reports.length})`],
     ["readings", `Readings (${logs.length})`],
     ["anonymous", `Anonymous (${anonymous.length})`],
@@ -123,6 +128,7 @@ export default function AdminFeedback({
           </Entries>
         )}
         {view === "readings" && <ReadingStats logs={logs} readings={readings} />}
+        {view === "final" && <FinalSurveyResults rows={final} cohorts={cohorts} />}
       </div>
     </div>
   );
